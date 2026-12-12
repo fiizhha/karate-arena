@@ -195,6 +195,13 @@ Untuk akses online tanpa mengelola server, gunakan **GitHub + Vercel + Supabase*
 Panduan langkah demi langkah, termasuk pembuatan skema, RLS, environment variables, dan
 troubleshooting ada di [`docs/deploy-vercel-supabase.md`](docs/deploy-vercel-supabase.md).
 
+### Produksi
+
+- Web admin + live score: <https://tatami-arena.vercel.app>
+- Health API: <https://tatami-arena.vercel.app/api/health>
+
+Push ke branch `main` otomatis memicu deployment baru di Vercel.
+
 ## Deployment produksi (VPS + domain)
 
 Prasyarat: Docker + Docker Compose, DNS domain diarahkan ke VPS, port 80/443 terbuka.
