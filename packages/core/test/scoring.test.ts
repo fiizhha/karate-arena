@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { formatClock, computeWkfScore, createKataState, createKumiteState, addKumiteScore, addPenalty, startKumite, syncKumiteClock, calculateKumiteWinner, setKataJudgeScore } from '../src/scoring';
+
+describe('kumite scoring', () => {
+  it('awards senshu to the first scorer', () => {
+    let state = createKumiteState('m1', 180);
+    state = addKumiteScore(state, 'aka', 1);
+    expect(state.aka.score).toBe(1);
+    expect(state.aka.senshu).toBe(true);
+    expect(state.ao.senshu).toBe(false);
+  });
+
+  it('updates immutably while the clock is idle or paused', () => {
+    const idle = createKumiteState('m1', 180);
+    const scored = addKumiteScore(idle, 'aka', 1);
+    expect(scored).not.toBe(idle);
+    expect(scored.aka.score).toBe(1);
+    expect(idle.aka.score).toBe(0);
+
+    const started = startKumite(idle);
+    expect(started).not.toBe(idle);
+    expect(started.running).toBe(true);
+    expect(idle.running).toBe(false);
+  });
+
+  it('awards penalty points to the opponent', () => {
+    let state = createKumiteState('m1', 180);
+    state = addPenalty(state, 'aka', 'keikoku');
+    expect(state.ao.score).toBe(1);
+    state = addPenalty(state, 'aka', 'hansoku_chui');
+    expect(state.ao.score).toBe(3);
+  });
+
+  it('awards senshu to the first scorer when the first point comes from a penalty', () => {
+    let state = createKumiteState('m1', 180);
+    state = addPenalty(state, 'aka', 'keikoku');
+    expect(state.ao.senshu).toBe(true);
+    expect(state.aka.senshu).toBe(false);
+  });
+
+  it('ends the match on hansoku', () => {
+    let state = createKumiteState('m1', 180);
+    state = addPenalty(state, 'ao', 'hansoku');
+    expect(state.status).toBe('ended');
+    expect(state.winner).toBe('aka');
+  });
+
+  it('uses senshu to break a tie', () => {
+    let state = createKumiteState('m1', 180);
+    state = addKumiteScore(state, 'ao', 1);
+    state = addKumiteScore(state, 'aka', 1);
+    expect(calculateKumiteWinner(state)).toBe('ao');
+  });
+
+  it('revokes senshu on chukoku in the final 15 seconds (Atoshi Baraku)', () => {
+    let state = createKumiteState('m1', 60);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = addPenalty(state, 'aka', 'chukoku', 46_000);
+    expect(state.remainingMs).toBe(14_000);
+    expect(state.aka.senshu).toBe(false);
+  });
+
+  it('keeps senshu on chukoku with more than 15 seconds remaining', () => {
+    let state = createKumiteState('m1', 60);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = addPenalty(state, 'aka', 'chukoku', 40_000);
+    expect(state.remainingMs).toBe(20_000);
+    expect(state.aka.senshu).toBe(true);
+  });
+
+  it('revokes senshu on a direct hansoku chui at any time', () => {
+    let state = createKumiteState('m1', 60);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = addPenalty(state, 'aka', 'hansoku_chui', 20_000);
+    expect(state.remainingMs).toBe(40_000);
+    expect(state.aka.senshu).toBe(false);
+    expect(state.ao.score).toBe(2);
+  });
+
+  it('revokes senshu on keikoku in the final 15 seconds', () => {
+    let state = createKumiteState('m1', 60);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = addPenalty(state, 'aka', 'keikoku', 46_000);
+    expect(state.remainingMs).toBe(14_000);
+    expect(state.aka.senshu).toBe(false);
+    expect(state.ao.score).toBe(1);
+  });
+
+  it('keeps senshu on keikoku with more than 15 seconds remaining', () => {
+    let state = createKumiteState('m1', 60);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = addPenalty(state, 'aka', 'keikoku', 40_000);
+    expect(state.remainingMs).toBe(20_000);
+    expect(state.aka.senshu).toBe(true);
+  });
+
+  it('automatically awards the opponent the win on shikkaku', () => {
+    let state = createKumiteState('m1', 180);
+    state = addKumiteScore(state, 'aka', 1);
+    state = addPenalty(state, 'aka', 'shikkaku');
+    expect(state.status).toBe('ended');
+    expect(state.running).toBe(false);
+    expect(state.aka.senshu).toBe(false);
+    expect(state.winner).toBe('ao');
+  });
+
+  it('runs a countdown clock', () => {
+    let state = createKumiteState('m1', 3);
+    state = startKumite(state, 1000);
+    expect(state.running).toBe(true);
+    state = syncKumiteClock(state, 2100);
+    expect(state.remainingMs).toBe(1900);
+    expect(formatClock(state.remainingMs)).toBe('0:01.9');
+  });
+});
+
+describe('kata scoring', () => {
+  it('drops the highest and lowest and applies 70/30', () => {
+    const scores = [
+      { technical: 8, athletic: 8 },
+      { technical: 8.5, athletic: 8.5 },
+      { technical: 9, athletic: 9 },
+      { technical: 9.5, athletic: 8 },
+      { technical: 9, athletic: 8.5 },
+    ];
+    expect(computeWkfScore(scores)).toBe(8.68);
+  });
+
+  it('updates totals from judge inputs', () => {
+    let state = createKataState('k1', 'wkf', 5);
+    for (let i = 0; i < 5; i += 1) {
+      state = setKataJudgeScore(state, 'aka', i, 8 + i * 0.1, 8 + i * 0.1);
+    }
+    expect(state.aka.total).toBeGreaterThan(8);
+  });
+});
+
+describe('clock formatting', () => {
+  it('formats three minutes', () => {
+    expect(formatClock(180000)).toBe('3:00.0');
+    expect(formatClock(0)).toBe('0:00.0');
+    expect(formatClock(61000)).toBe('1:01.0');
+  });
+});

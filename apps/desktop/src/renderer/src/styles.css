@@ -1,0 +1,145 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import 'tailwindcss';
+@source "../../../../../packages/scoreboard/src";
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Inter Variable', sans-serif;
+
+  --color-paper: #f6f3ec;
+  --color-paper-deep: #ece7db;
+  --color-ink: #0f172a;
+  --color-ink-soft: #1e293b;
+  --color-aka: #dc2626;
+  --color-aka-soft: #fee2e2;
+  --color-ao: #2563eb;
+  --color-ao-soft: #dbeafe;
+  --color-gold: #d97706;
+  --color-gold-soft: #fef3c7;
+  --color-line: #e2dccd;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    overflow: hidden;
+    background-image:
+      radial-gradient(circle at 10% 0%, rgba(220, 38, 38, 0.05), transparent 24rem),
+      radial-gradient(circle at 92% 0%, rgba(37, 99, 235, 0.06), transparent 28rem);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  ::selection {
+    background: #fecaca;
+    color: #7f1d1d;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .op-card {
+    @apply rounded-2xl border border-line bg-white;
+    box-shadow:
+      0 1px 1px rgba(15, 23, 42, 0.03),
+      0 12px 32px -28px rgba(15, 23, 42, 0.4);
+  }
+
+  .op-input {
+    @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-ao focus:outline-none focus:ring-2 focus:ring-ao/15;
+  }
+
+  .op-label {
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500;
+  }
+
+  .score-key {
+    @apply flex h-12 items-center justify-center rounded-xl border text-lg font-bold tabular-nums transition active:scale-[0.97];
+  }
+
+  .score-key-aka {
+    @apply border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100;
+  }
+
+  .score-key-ao {
+    @apply border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100;
+  }
+
+  .penalty-key {
+    @apply rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-bold text-amber-800 transition hover:border-amber-300 hover:bg-amber-100 active:scale-[0.97];
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  .animate-rise {
+    animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .animate-fade {
+    animation: fade 0.22s ease-out both;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

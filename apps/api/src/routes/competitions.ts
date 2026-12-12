@@ -1,0 +1,368 @@
+import { and, asc, count, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { getDb } from '../db';
+import { athletes, competitions, contingents, entries, events } from '../db/schema';
+import { badRequest, notFound } from '../lib/http';
+import { newId } from '../lib/ids';
+import { emitCompetition } from '../realtime';
+import { placeEventOnTatami } from '../lib/schedule-service';
+
+const competitionSchema = z.object({
+  name: z.string().min(3, 'Nama kompetisi minimal 3 karakter.'),
+  venue: z.string().optional().nullable(),
+  city: z.string().optional().nullable(),
+  organizer: z.string().optional().nullable(),
+  startDate: z.string().optional().nullable(),
+  endDate: z.string().optional().nullable(),
+  logoUrl: z.string().optional().nullable(),
+  status: z.enum(['draft', 'open', 'running', 'completed']).optional(),
+});
+
+const competitionPatchSchema = competitionSchema.partial();
+
+const eventSchema = z.object({
+  name: z.string().min(3, 'Nama nomor pertandingan minimal 3 karakter.'),
+  code: z.string().optional().nullable(),
+  discipline: z.enum(['kata', 'kumite']).default('kata'),
+  gender: z.enum(['male', 'female', 'mixed']).default('mixed'),
+  ageGroup: z.string().optional().nullable(),
+  weightClass: z.string().optional().nullable(),
+  bracketSize: z.number().int().min(2).max(128).optional().nullable(),
+  thirdPlaceMode: z.enum(['two_bronze', 'bronze_match']).default('two_bronze'),
+  kataMode: z.enum(['wkf', 'flag']).default('wkf'),
+  matchDurationSec: z.number().int().min(30).max(600).default(180),
+  judgesCount: z.number().int().min(1).max(7).default(5),
+  tatami: z.number().int().min(1).max(20).optional().nullable(),
+  status: z.enum(['draft', 'open', 'drawn', 'running', 'completed']).optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+const eventPatchSchema = eventSchema.partial();
+
+const entrySchema = z.object({
+  athleteIds: z.array(z.string().min(1)).min(1, 'Pilih minimal satu atlet.'),
+  seed: z.number().int().min(1).optional().nullable(),
+});
+
+export function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
+async function uniqueSlug(base: string): Promise<string> {
+  const db = await getDb();
+  const clean = slugify(base) || 'kompetisi';
+  let candidate = clean;
+  let suffix = 2;
+  for (;;) {
+    const [existing] = await db
+      .select({ id: competitions.id })
+      .from(competitions)
+      .where(eq(competitions.slug, candidate))
+      .limit(1);
+    if (!existing) return candidate;
+    candidate = `${clean}-${suffix}`;
+    suffix += 1;
+  }
+}
+
+export async function competitionRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/competitions', { preHandler: app.authenticate }, async () => {
+    const db = await getDb();
+    const rows = await db
+      .select({
+        ...getTableColumns(competitions),
+        eventCount: sql<number>`(SELECT COUNT(*)::int FROM events WHERE events.competition_id = competitions.id)`,
+        athleteCount: sql<number>`(SELECT COUNT(*)::int FROM athletes WHERE athletes.competition_id = competitions.id)`,
+      })
+      .from(competitions)
+      .orderBy(desc(competitions.createdAt));
+    return { competitions: rows };
+  });
+
+  app.post('/competitions', { preHandler: app.requireAdmin }, async (request, reply) => {
+    const body = competitionSchema.parse(request.body);
+    const db = await getDb();
+    const id = newId();
+    const slug = await uniqueSlug(body.name);
+    const [row] = await db
+      .insert(competitions)
+      .values({
+        id,
+        slug,
+        name: body.name,
+        venue: body.venue ?? null,
+        city: body.city ?? null,
+        organizer: body.organizer ?? null,
+        startDate: body.startDate ?? null,
+        endDate: body.endDate ?? null,
+        logoUrl: body.logoUrl ?? null,
+        status: body.status ?? 'draft',
+      })
+      .returning();
+    reply.code(201);
+    return { competition: row };
+  });
+
+  app.get('/competitions/:id', { preHandler: app.authenticate }, async (request) => {
+    const { id } = request.params as { id: string };
+    const db = await getDb();
+    const [competition] = await db
+      .select({
+        ...getTableColumns(competitions),
+        eventCount: sql<number>`(SELECT COUNT(*)::int FROM events WHERE events.competition_id = competitions.id)`,
+        athleteCount: sql<number>`(SELECT COUNT(*)::int FROM athletes WHERE athletes.competition_id = competitions.id)`,
+      })
+      .from(competitions)
+      .where(eq(competitions.id, id))
+      .limit(1);
+    if (!competition) notFound('Kompetisi tidak ditemukan.');
+    const eventRows = await db
+      .select({
+        ...getTableColumns(events),
+        entryCount: sql<number>`(SELECT COUNT(*)::int FROM entries WHERE entries.event_id = events.id)`,
+        drawStatus: sql<string | null>`(SELECT status FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
+        matchCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id)`,
+        completedCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status IN ('completed','walkover','empty'))`,
+      })
+      .from(events)
+      .where(eq(events.competitionId, id))
+      .orderBy(asc(events.sortOrder), asc(events.createdAt));
+    return { competition, events: eventRows };
+  });
+
+  app.patch('/competitions/:id', { preHandler: app.requireAdmin }, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = competitionPatchSchema.parse(request.body);
+    const db = await getDb();
+    const [updated] = await db
+      .update(competitions)
+      .set({
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.venue !== undefined ? { venue: body.venue } : {}),
+        ...(body.city !== undefined ? { city: body.city } : {}),
+        ...(body.organizer !== undefined ? { organizer: body.organizer } : {}),
+        ...(body.startDate !== undefined ? { startDate: body.startDate } : {}),
+        ...(body.endDate !== undefined ? { endDate: body.endDate } : {}),
+        ...(body.logoUrl !== undefined ? { logoUrl: body.logoUrl } : {}),
+        ...(body.status !== undefined ? { status: body.status } : {}),
+      })
+      .where(eq(competitions.id, id))
+      .returning();
+    if (!updated) notFound('Kompetisi tidak ditemukan.');
+    return { competition: updated };
+  });
+
+  app.delete('/competitions/:id', { preHandler: app.requireAdmin }, async (request) => {
+    const { id } = request.params as { id: string };
+    const db = await getDb();
+    const deleted = await db.delete(competitions).where(eq(competitions.id, id)).returning({ id: competitions.id });
+    if (deleted.length === 0) notFound('Kompetisi tidak ditemukan.');
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- events
+  app.get('/competitions/:id/events', { preHandler: app.authenticate }, async (request) => {
+    const { id } = request.params as { id: string };
+    const db = await getDb();
+    const rows = await db
+      .select({
+        ...getTableColumns(events),
+        entryCount: sql<number>`(SELECT COUNT(*)::int FROM entries WHERE entries.event_id = events.id)`,
+        drawStatus: sql<string | null>`(SELECT status FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
+        drawId: sql<string | null>`(SELECT id FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
+        matchCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id)`,
+        completedCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status IN ('completed','walkover','empty'))`,
+      })
+      .from(events)
+      .where(eq(events.competitionId, id))
+      .orderBy(asc(events.sortOrder), asc(events.createdAt));
+    return { events: rows };
+  });
+
+  app.post('/competitions/:id/events', { preHandler: app.requireAdmin }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = eventSchema.parse(request.body);
+    if (body.bracketSize && (body.bracketSize & (body.bracketSize - 1)) !== 0) {
+      badRequest('Ukuran bagan harus pangkat dua (2, 4, 8, 16, 32, 64, 128).');
+    }
+    const db = await getDb();
+    const [competition] = await db
+      .select({ id: competitions.id, slug: competitions.slug })
+      .from(competitions)
+      .where(eq(competitions.id, id))
+      .limit(1);
+    if (!competition) notFound('Kompetisi tidak ditemukan.');
+    const [{ value: existingCount }] = await db
+      .select({ value: count() })
+      .from(events)
+      .where(eq(events.competitionId, id));
+    const eventId = newId();
+    const [row] = await db
+      .insert(events)
+      .values({
+        id: eventId,
+        competitionId: id,
+        name: body.name,
+        code: body.code ?? null,
+        discipline: body.discipline,
+        gender: body.gender,
+        ageGroup: body.ageGroup ?? null,
+        weightClass: body.weightClass ?? null,
+        bracketSize: body.bracketSize ?? null,
+        thirdPlaceMode: body.thirdPlaceMode,
+        kataMode: body.kataMode,
+        matchDurationSec: body.matchDurationSec,
+        judgesCount: body.judgesCount,
+        tatami: body.tatami ?? null,
+        status: body.status ?? 'open',
+        sortOrder: body.sortOrder ?? Number(existingCount) + 1,
+      })
+      .returning();
+    emitCompetition(competition.slug, 'schedule:update', {
+      competitionId: id,
+      eventId,
+    });
+    reply.code(201);
+    return { event: row };
+  });
+
+  app.get('/events/:id', { preHandler: app.authenticate }, async (request) => {
+    const { id } = request.params as { id: string };
+    const db = await getDb();
+    const [row] = await db
+      .select({
+        ...getTableColumns(events),
+        competitionName: competitions.name,
+        competitionSlug: competitions.slug,
+        competitionVenue: competitions.venue,
+      })
+      .from(events)
+      .innerJoin(competitions, eq(events.competitionId, competitions.id))
+      .where(eq(events.id, id))
+      .limit(1);
+    if (!row) notFound('Nomor pertandingan tidak ditemukan.');
+    const entryRows = await db
+      .select({
+        entryId: entries.id,
+        athleteId: athletes.id,
+        name: athletes.name,
+        contingent: contingents.name,
+        contingentId: contingents.id,
+        seed: entries.seed,
+        status: entries.status,
+      })
+      .from(entries)
+      .innerJoin(athletes, eq(entries.athleteId, athletes.id))
+      .leftJoin(contingents, eq(athletes.contingentId, contingents.id))
+      .where(eq(entries.eventId, id))
+      .orderBy(asc(athletes.name));
+    return { event: row, entries: entryRows };
+  });
+
+  app.patch('/events/:id', { preHandler: app.requireAdmin }, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = eventPatchSchema.parse(request.body);
+    if (body.bracketSize && (body.bracketSize & (body.bracketSize - 1)) !== 0) {
+      badRequest('Ukuran bagan harus pangkat dua (2, 4, 8, 16, 32, 64, 128).');
+    }
+    const db = await getDb();
+    const [current] = await db
+      .select({
+        tatami: events.tatami,
+        competitionId: events.competitionId,
+        slug: competitions.slug,
+      })
+      .from(events)
+      .innerJoin(competitions, eq(events.competitionId, competitions.id))
+      .where(eq(events.id, id))
+      .limit(1);
+    if (!current) notFound('Nomor pertandingan tidak ditemukan.');
+    if (body.tatami !== undefined && (body.tatami ?? null) !== current.tatami) {
+      await placeEventOnTatami(db, id, body.tatami ?? null);
+    }
+    const [updated] = await db
+      .update(events)
+      .set({
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.code !== undefined ? { code: body.code } : {}),
+        ...(body.discipline !== undefined ? { discipline: body.discipline } : {}),
+        ...(body.gender !== undefined ? { gender: body.gender } : {}),
+        ...(body.ageGroup !== undefined ? { ageGroup: body.ageGroup } : {}),
+        ...(body.weightClass !== undefined ? { weightClass: body.weightClass } : {}),
+        ...(body.bracketSize !== undefined ? { bracketSize: body.bracketSize } : {}),
+        ...(body.thirdPlaceMode !== undefined ? { thirdPlaceMode: body.thirdPlaceMode } : {}),
+        ...(body.kataMode !== undefined ? { kataMode: body.kataMode } : {}),
+        ...(body.matchDurationSec !== undefined ? { matchDurationSec: body.matchDurationSec } : {}),
+        ...(body.judgesCount !== undefined ? { judgesCount: body.judgesCount } : {}),
+        ...(body.status !== undefined ? { status: body.status } : {}),
+        ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
+      })
+      .where(eq(events.id, id))
+      .returning();
+    if (!updated) notFound('Nomor pertandingan tidak ditemukan.');
+    emitCompetition(current.slug, 'schedule:update', {
+      competitionId: current.competitionId,
+      eventId: id,
+    });
+    return { event: updated };
+  });
+
+  app.delete('/events/:id', { preHandler: app.requireAdmin }, async (request) => {
+    const { id } = request.params as { id: string };
+    const db = await getDb();
+    const deleted = await db.delete(events).where(eq(events.id, id)).returning({ id: events.id });
+    if (deleted.length === 0) notFound('Nomor pertandingan tidak ditemukan.');
+    return { ok: true };
+  });
+
+  app.post('/events/:id/entries', { preHandler: app.requireAdmin }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = entrySchema.parse(request.body);
+    const db = await getDb();
+    const [event] = await db
+      .select({ id: events.id, competitionId: events.competitionId })
+      .from(events)
+      .where(eq(events.id, id))
+      .limit(1);
+    if (!event) notFound('Nomor pertandingan tidak ditemukan.');
+    const athleteRows = await db
+      .select({ id: athletes.id, competitionId: athletes.competitionId })
+      .from(athletes)
+      .where(inArray(athletes.id, body.athleteIds));
+    const valid = athleteRows.filter((row) => row.competitionId === event.competitionId);
+    const inserted: string[] = [];
+    for (const athlete of valid) {
+      const [existing] = await db
+        .select({ id: entries.id })
+        .from(entries)
+        .where(and(eq(entries.eventId, id), eq(entries.athleteId, athlete.id)))
+        .limit(1);
+      if (existing) continue;
+      const entryId = newId();
+      await db.insert(entries).values({
+        id: entryId,
+        eventId: id,
+        athleteId: athlete.id,
+        seed: body.seed ?? null,
+      });
+      inserted.push(entryId);
+    }
+    reply.code(201);
+    return { added: inserted.length, entryIds: inserted };
+  });
+
+  app.delete('/entries/:id', { preHandler: app.requireAdmin }, async (request) => {
+    const { id } = request.params as { id: string };
+    const db = await getDb();
+    const deleted = await db.delete(entries).where(eq(entries.id, id)).returning({ id: entries.id });
+    if (deleted.length === 0) notFound('Peserta tidak ditemukan.');
+    return { ok: true };
+  });
+}

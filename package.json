@@ -1,0 +1,30 @@
+{
+  "name": "karate-arena",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Tatami Arena — karate tournament drawing, scoring board, and live results.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @karate/api\" \"npm run dev -w @karate/web\"",
+    "dev:api": "npm run dev -w @karate/api",
+    "dev:web": "npm run dev -w @karate/web",
+    "dev:desktop": "npm run dev -w @karate/desktop",
+    "build": "npm run build -w @karate/web && npm run build -w @karate/api",
+    "build:desktop": "npm run build -w @karate/desktop",
+    "start": "npm run start -w @karate/api",
+    "seed": "npm run seed -w @karate/api",
+    "db:setup": "npm run db:setup -w @karate/api",
+    "test": "vitest run",
+    "typecheck": "npm run typecheck -w @karate/api && npm run typecheck -w @karate/web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

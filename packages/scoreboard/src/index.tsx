@@ -1,0 +1,500 @@
+import clsx from 'clsx';
+import { formatClock } from '@karate/core';
+
+export type ScoreboardSide = 'aka' | 'ao';
+
+export interface ScoreboardAthlete {
+  name: string;
+  contingent: string;
+  score: number;
+  senshu?: boolean;
+  penalties?: string[];
+  vrUsed?: number;
+  total?: number;
+  votes?: number;
+  judges?: Array<{ technical: number; athletic: number }>;
+}
+
+export interface ScoreboardNextUp {
+  eventName: string;
+  roundLabel: string;
+  a: string;
+  b: string;
+}
+
+export interface ScoreboardData {
+  kind: 'kumite' | 'kata' | 'idle';
+  competitionName: string;
+  eventName?: string;
+  roundLabel?: string;
+  matchNo?: number;
+  tatami?: number | null;
+  status?: 'idle' | 'running' | 'paused' | 'ended' | 'scoring';
+  clockMs?: number;
+  durationMs?: number;
+  running?: boolean;
+  kataMode?: 'wkf' | 'flag';
+  judgesCount?: number;
+  aka?: ScoreboardAthlete | null;
+  ao?: ScoreboardAthlete | null;
+  winner?: ScoreboardSide | 'draw' | null;
+  message?: string;
+  nextUp?: ScoreboardNextUp | null;
+}
+
+const SIDE_STYLES = {
+  aka: {
+    label: 'AKA',
+    accent: 'text-red-400',
+    chip: 'bg-red-500/15 text-red-200 ring-red-400/30',
+    panel:
+      'border-red-500/35 bg-[linear-gradient(160deg,rgba(220,38,38,0.28),rgba(69,10,10,0.18)_55%,rgba(5,11,24,0.2))]',
+    glow: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_80px_-20px_rgba(239,68,68,0.55)]',
+    bar: 'bg-red-500',
+  },
+  ao: {
+    label: 'AO',
+    accent: 'text-blue-400',
+    chip: 'bg-blue-500/15 text-blue-200 ring-blue-400/30',
+    panel:
+      'border-blue-500/35 bg-[linear-gradient(160deg,rgba(37,99,235,0.28),rgba(15,23,42,0.25)_55%,rgba(5,11,24,0.2))]',
+    glow: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_80px_-20px_rgba(59,130,246,0.55)]',
+    bar: 'bg-blue-500',
+  },
+} as const;
+
+function PenaltyChips({ penalties }: { penalties?: string[] }) {
+  if (!penalties?.length) return <span className="text-white/25">—</span>;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {penalties.map((penalty, index) => (
+        <span
+          key={`${penalty}-${index}`}
+          className="rounded-md bg-amber-400/15 px-1.5 py-0.5 font-display text-[13px] font-bold leading-none text-amber-300 ring-1 ring-amber-300/30"
+        >
+          {penalty}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function JudgeGrid({
+  judges,
+  judgesCount,
+  tone,
+}: {
+  judges?: Array<{ technical: number; athletic: number }>;
+  judgesCount: number;
+  tone: 'aka' | 'ao';
+}) {
+  const scores = Array.from({ length: judgesCount }, (_, index) => judges?.[index]);
+  return (
+    <div
+      className={clsx(
+        'grid gap-1.5',
+        judgesCount > 5 ? 'grid-cols-7' : 'grid-cols-5',
+      )}
+    >
+      {scores.map((judge, index) => (
+        <div
+          key={index}
+          className="rounded-lg border border-white/10 bg-white/[0.045] px-1 py-1.5 text-center"
+        >
+          <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/35">
+            J{index + 1}
+          </p>
+          <p
+            className={clsx(
+              'font-display text-[clamp(1rem,1.5vw,1.5rem)] font-bold leading-none',
+              tone === 'aka' ? 'text-red-100' : 'text-blue-100',
+            )}
+          >
+            {judge?.technical ? judge.technical.toFixed(1) : '–'}
+          </p>
+          <p className="mt-0.5 text-[9px] leading-none text-white/40">
+            A {judge?.athletic ? judge.athletic.toFixed(1) : '–'}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AthletePanel({
+  side,
+  athlete,
+  kataMode,
+  judgesCount,
+  winner,
+  leading,
+}: {
+  side: ScoreboardSide;
+  athlete?: ScoreboardAthlete | null;
+  kataMode?: 'wkf' | 'flag';
+  judgesCount: number;
+  winner?: ScoreboardSide | 'draw' | null;
+  leading: boolean;
+}) {
+  const styles = SIDE_STYLES[side];
+  const won = winner === side;
+  return (
+    <section
+      className={clsx(
+        'relative flex min-w-0 flex-col overflow-hidden rounded-2xl border p-4 sm:p-5',
+        styles.panel,
+        styles.glow,
+        won && 'ring-2 ring-amber-300/80',
+        !leading && winner && !won && 'opacity-75',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={clsx(
+            'rounded-full px-2.5 py-1 font-display text-[13px] font-bold uppercase tracking-[0.22em] ring-1',
+            styles.chip,
+          )}
+        >
+          {styles.label}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {athlete?.senshu ? (
+            <span className="rounded-full bg-amber-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300 ring-1 ring-amber-300/30">
+              Senshu
+            </span>
+          ) : null}
+          {won ? (
+            <span className="rounded-full bg-amber-300 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-950">
+              Pemenang
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-3 min-h-0">
+        <h2 className="font-display text-[clamp(2rem,3.6vw,4.2rem)] font-bold uppercase leading-[0.92] tracking-[-0.01em] text-white">
+          {athlete?.name ?? 'Menunggu'}
+        </h2>
+        <p className="mt-1 truncate text-[clamp(0.7rem,1vw,1rem)] font-medium uppercase tracking-[0.18em] text-white/45">
+          {athlete?.contingent ?? 'Peserta belum ditentukan'}
+        </p>
+      </div>
+
+      {kataMode === 'flag' ? (
+        <div className="mt-auto pt-4">
+          <div className="flex items-end justify-between">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+              Perolehan bendera
+            </p>
+            <p
+              className={clsx(
+                'font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.8] tabular-nums',
+                styles.accent,
+              )}
+            >
+              {athlete?.votes ?? 0}
+            </p>
+          </div>
+          <div className="mt-3 flex items-center gap-1.5">
+            {Array.from({ length: judgesCount }, (_, index) => (
+              <span
+                key={index}
+                className={clsx(
+                  'h-2.5 flex-1 rounded-full',
+                  index < (athlete?.votes ?? 0) ? styles.bar : 'bg-white/10',
+                )}
+              />
+            ))}
+          </div>
+        </div>
+      ) : kataMode === 'wkf' ? (
+        <div className="mt-auto pt-4">
+          <div className="flex items-end justify-between gap-3">
+            <p className="pb-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+              Total penilaian
+            </p>
+            <p
+              className={clsx(
+                'font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.8] tabular-nums',
+                styles.accent,
+              )}
+            >
+              {(athlete?.total ?? 0).toFixed(2)}
+            </p>
+          </div>
+          <div className="mt-3">
+            <JudgeGrid judges={athlete?.judges} judgesCount={judgesCount} tone={side} />
+          </div>
+        </div>
+      ) : (
+        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+              Penalti
+            </p>
+            <div className="mt-2">
+              <PenaltyChips penalties={athlete?.penalties} />
+            </div>
+            <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">
+              Video review · {athlete?.vrUsed ?? 0}
+            </p>
+          </div>
+          <p
+            className={clsx(
+              'font-display text-[clamp(6rem,13vw,12rem)] font-bold leading-[0.72] tabular-nums',
+              styles.accent,
+            )}
+          >
+            {athlete?.score ?? 0}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LiveDot({ label = 'Live' }: { label?: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
+      <span className="relative flex size-2">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400/70" />
+        <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+      </span>
+      {label}
+    </span>
+  );
+}
+
+export function Scoreboard({ data }: { data: ScoreboardData }) {
+  const isKumite = data.kind === 'kumite';
+  const isKata = data.kind === 'kata';
+  const judgesCount = data.judgesCount ?? 5;
+  const clock = data.clockMs ?? 0;
+  const critical = isKumite && clock <= 30_000 && data.status !== 'ended';
+  const timeUp = isKumite && clock <= 0 && data.status !== 'ended';
+  const winner = data.status === 'ended' ? data.winner : null;
+  const akaLeading = (data.aka?.score ?? 0) > (data.ao?.score ?? 0);
+  const aoLeading = (data.ao?.score ?? 0) > (data.aka?.score ?? 0);
+
+  return (
+    <div className="relative flex h-dvh w-screen select-none flex-col overflow-hidden bg-[#050b18] text-white">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse at 8% 0%, rgba(220,38,38,0.2), transparent 34%), radial-gradient(ellipse at 92% 0%, rgba(37,99,235,0.2), transparent 34%), radial-gradient(ellipse at 50% 110%, rgba(217,119,6,0.12), transparent 40%)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.16]"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+          maskImage: 'radial-gradient(ellipse at center, black 35%, transparent 80%)',
+        }}
+      />
+
+      <header className="relative z-10 flex items-center justify-between gap-4 border-b border-white/10 px-5 py-3 sm:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid size-9 shrink-0 grid-cols-2 gap-0.5 rounded-lg bg-white/[0.06] p-1 ring-1 ring-white/10">
+            <span className="rounded-[2px] bg-red-500" />
+            <span className="rounded-[2px] bg-white/80" />
+            <span className="rounded-[2px] bg-white/80" />
+            <span className="rounded-[2px] bg-blue-500" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-display text-sm font-bold uppercase tracking-[0.22em] text-white">
+              Tatami Arena
+            </p>
+            <p className="truncate text-[10px] uppercase tracking-[0.18em] text-white/40">
+              {data.competitionName}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 sm:gap-3">
+          {data.tatami ? (
+            <span className="rounded-full bg-amber-300 px-4 py-1.5 font-display text-sm font-bold uppercase tracking-[0.16em] text-amber-950">
+              Tatami {data.tatami}
+            </span>
+          ) : null}
+          <LiveDot label={data.status === 'ended' ? 'Selesai' : 'Live'} />
+        </div>
+      </header>
+
+      {data.kind === 'idle' ? (
+        <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center">
+          <div className="grid size-16 grid-cols-2 gap-1 rounded-2xl bg-white/[0.06] p-2 ring-1 ring-white/10">
+            <span className="rounded bg-red-500" />
+            <span className="rounded bg-white/85" />
+            <span className="rounded bg-white/85" />
+            <span className="rounded bg-blue-500" />
+          </div>
+          <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.4em] text-amber-300/80">
+            Tatami Arena
+          </p>
+          <h1 className="mt-3 font-display text-[clamp(3rem,7vw,7rem)] font-bold uppercase leading-none">
+            Menunggu Pertandingan
+          </h1>
+          <p className="mt-4 max-w-xl text-sm text-white/50">
+            {data.message ?? 'Papan skor akan aktif saat operator memulai pertandingan.'}
+          </p>
+          {data.nextUp ? (
+            <div className="mt-10 w-full max-w-2xl rounded-2xl border border-white/10 bg-white/[0.04] p-5 text-left">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+                Berikutnya · {data.nextUp.roundLabel}
+              </p>
+              <p className="mt-1 font-display text-xl font-semibold uppercase text-white/80">
+                {data.nextUp.eventName}
+              </p>
+              <p className="mt-3 font-display text-2xl font-bold uppercase">
+                <span className="text-red-400">{data.nextUp.a}</span>
+                <span className="px-3 text-white/25">vs</span>
+                <span className="text-blue-400">{data.nextUp.b}</span>
+              </p>
+            </div>
+          ) : null}
+        </main>
+      ) : (
+        <main className="relative z-10 grid flex-1 grid-cols-[1fr_minmax(220px,0.55fr)_1fr] gap-3 px-3 pb-3 pt-3 sm:gap-4 sm:px-4">
+          <AthletePanel
+            side="aka"
+            athlete={data.aka}
+            kataMode={isKata ? data.kataMode : undefined}
+            judgesCount={judgesCount}
+            winner={winner}
+            leading={akaLeading || !aoLeading}
+          />
+
+          <section className="flex min-w-0 flex-col items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center">
+            <div className="w-full">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-[0.22em] text-white/40">
+                {data.roundLabel ?? 'Pertandingan'}
+                {data.matchNo ? ` · M${data.matchNo}` : ''}
+              </p>
+              <p className="mt-1 line-clamp-2 font-display text-[clamp(0.9rem,1.4vw,1.35rem)] font-semibold uppercase leading-tight text-white/85">
+                {data.eventName ?? '—'}
+              </p>
+            </div>
+
+            {isKumite ? (
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p
+                  className={clsx(
+                    'font-display text-[clamp(3.4rem,5.6vw,7rem)] font-bold leading-none tabular-nums tracking-tight',
+                    critical ? 'text-red-400' : 'text-white',
+                    data.status === 'paused' && 'opacity-50',
+                  )}
+                >
+                  {formatClock(clock)}
+                </p>
+                <div className="mt-3 h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className={clsx(
+                      'h-full rounded-full transition-[width] duration-200',
+                      critical ? 'bg-red-500' : 'bg-emerald-400',
+                    )}
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        Math.min(100, (clock / Math.max(1, data.durationMs ?? 180_000)) * 100),
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <p
+                  className={clsx(
+                    'mt-3 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.24em] ring-1',
+                    data.status === 'running'
+                      ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/30'
+                      : data.status === 'ended'
+                        ? 'bg-white/10 text-white/60 ring-white/15'
+                        : 'bg-amber-400/10 text-amber-300 ring-amber-400/30',
+                  )}
+                >
+                  {data.status === 'running'
+                    ? 'Berjalan'
+                    : data.status === 'ended'
+                      ? 'Selesai'
+                      : timeUp
+                        ? 'Waktu habis'
+                        : 'Jeda'}
+                </p>
+              </div>
+            ) : (
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="font-display text-[clamp(3rem,6vw,6rem)] font-bold uppercase leading-none text-amber-300">
+                  Kata
+                </p>
+                <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-white/40">
+                  {data.kataMode === 'flag' ? 'Voting bendera' : 'WKF · 5 juri'}
+                </p>
+                {winner ? (
+                  <div className="mt-5 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-amber-300/70">
+                      Pemenang
+                    </p>
+                    <p className="mt-1 font-display text-xl font-bold uppercase text-amber-200">
+                      {winner === 'draw'
+                        ? 'Seri'
+                        : winner === 'aka'
+                          ? data.aka?.name
+                          : data.ao?.name}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            <div className="w-full">
+              {winner && isKumite ? (
+                <div className="mb-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-amber-300/70">
+                    Pemenang
+                  </p>
+                  <p className="mt-0.5 truncate font-display text-lg font-bold uppercase text-amber-200">
+                    {winner === 'draw'
+                      ? 'Seri'
+                      : winner === 'aka'
+                        ? data.aka?.name
+                        : data.ao?.name}
+                  </p>
+                </div>
+              ) : null}
+              {data.nextUp ? (
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left">
+                  <p className="text-[8px] font-semibold uppercase tracking-[0.22em] text-white/35">
+                    Berikutnya
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] font-medium text-white/70">
+                    {data.nextUp.a} vs {data.nextUp.b}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[9px] uppercase tracking-[0.22em] text-white/25">
+                  Tatami Arena
+                </p>
+              )}
+            </div>
+          </section>
+
+          <AthletePanel
+            side="ao"
+            athlete={data.ao}
+            kataMode={isKata ? data.kataMode : undefined}
+            judgesCount={judgesCount}
+            winner={winner}
+            leading={aoLeading || !akaLeading}
+          />
+        </main>
+      )}
+
+      <footer className="relative z-10 flex items-center justify-between border-t border-white/10 px-5 py-2 text-[9px] uppercase tracking-[0.22em] text-white/30 sm:px-8">
+        <span>Tatami Arena · Papan Skor Resmi</span>
+        <span>{data.status === 'ended' ? 'Hasil tersimpan' : 'Siaran langsung'}</span>
+      </footer>
+    </div>
+  );
+}

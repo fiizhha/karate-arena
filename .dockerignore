@@ -1,0 +1,16 @@
+node_modules
+**/node_modules
+**/dist
+**/out
+**/release
+apps/api/data
+apps/api/uploads
+.vite
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+coverage

@@ -1,0 +1,1786 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowLeft,
+  CalendarClock,
+  Check,
+  ChevronRight,
+  CircleDot,
+  ExternalLink,
+  FileSpreadsheet,
+  LayoutGrid,
+  ListOrdered,
+  Loader2,
+  Lock,
+  Medal as MedalIcon,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Settings2,
+  Sheet,
+  Sparkles,
+  Swords,
+  Trash2,
+  Trophy,
+  Users,
+  Wand2,
+} from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { formatDate } from '@karate/core';
+import { ApiError, api, formatApiError } from '../lib/api';
+import { useToast } from '../lib/toast';
+import { useRoom } from '../lib/socket';
+import { eventMeta, genderLabel } from '../lib/labels';
+import type {
+  Athlete,
+  Draw,
+  DrawSlot,
+  EntryRow,
+  EventResult,
+  EventSummary,
+  Gender,
+  KataMode,
+  MatchRow,
+  SheetExportResult,
+  ThirdPlaceMode,
+} from '../lib/types';
+import { BracketView } from '../components/Bracket';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DrawStatusBadge, EventStatusBadge, MatchStatusBadge, MedalBadge } from '../components/StatusBadge';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+  Tabs,
+  Textarea,
+  buttonClass,
+} from '../components/ui';
+
+interface EventDetail
+  extends Omit<EventSummary, 'competitionName' | 'competitionSlug' | 'competitionVenue'> {
+  competitionName?: string | null;
+  competitionSlug?: string | null;
+  competitionVenue?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface EventResponse {
+  event: EventDetail;
+  entries: EntryRow[];
+}
+
+interface DrawResponse {
+  event: EventSummary;
+  draw: Draw | null;
+  slots: DrawSlot[];
+  matches: MatchRow[];
+  results: EventResult[];
+}
+
+const TABS = [
+  { value: 'bagan', label: 'Bagan' },
+  { value: 'peserta', label: 'Peserta' },
+  { value: 'jadwal', label: 'Jadwal' },
+  { value: 'pengaturan', label: 'Pengaturan' },
+];
+
+export function EventPage() {
+  const { competitionId = '', eventId = '' } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') ?? 'bagan';
+
+  const [selectedMatch, setSelectedMatch] = useState<MatchRow | null>(null);
+  const [addEntriesOpen, setAddEntriesOpen] = useState(false);
+  const [removeEntry, setRemoveEntry] = useState<EntryRow | null>(null);
+  const [redrawOpen, setRedrawOpen] = useState(false);
+  const [resetDrawOpen, setResetDrawOpen] = useState(false);
+  const [deleteEventOpen, setDeleteEventOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [lastSheetExport, setLastSheetExport] = useState<SheetExportResult | null>(null);
+  const [sheetNotConfigured, setSheetNotConfigured] = useState(false);
+  const [drawForm, setDrawForm] = useState({
+    size: '',
+    seededCount: '0',
+    separateClubs: true,
+    publish: true,
+  });
+  const [settings, setSettings] = useState({
+    name: '',
+    discipline: 'kata' as 'kata' | 'kumite',
+    gender: 'mixed' as Gender,
+    ageGroup: '',
+    weightClass: '',
+    bracketSize: '',
+    thirdPlaceMode: 'two_bronze' as ThirdPlaceMode,
+    kataMode: 'wkf' as KataMode,
+    matchDurationSec: '180',
+    judgesCount: '5',
+    tatami: '',
+    status: 'open',
+  });
+
+  const setTab = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', value);
+    setSearchParams(next, { replace: true });
+  };
+
+  const eventQuery = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => api<EventResponse>(`/events/${eventId}`),
+    enabled: Boolean(eventId),
+  });
+  const event = eventQuery.data?.event;
+  const entries = eventQuery.data?.entries ?? [];
+
+  const drawQuery = useQuery({
+    queryKey: ['draw', eventId],
+    queryFn: () => api<DrawResponse>(`/events/${eventId}/draw`),
+    enabled: Boolean(eventId),
+  });
+  const draw = drawQuery.data?.draw ?? null;
+  const matches = drawQuery.data?.matches ?? [];
+  const slots = drawQuery.data?.slots ?? [];
+  const results = drawQuery.data?.results ?? [];
+
+  const athletesQuery = useQuery({
+    queryKey: ['athletes', event?.competitionId],
+    queryFn: () =>
+      api<{ athletes: Athlete[] }>(`/competitions/${event?.competitionId}/athletes`),
+    enabled: Boolean(event?.competitionId) && addEntriesOpen,
+  });
+
+  useRoom(`event:${eventId}`, {
+    'match:update': () => {
+      void queryClient.invalidateQueries({ queryKey: ['draw', eventId] });
+      void queryClient.invalidateQueries({ queryKey: ['event', eventId] });
+    },
+    'match:state': () => {
+      void queryClient.invalidateQueries({ queryKey: ['draw', eventId] });
+    },
+    'draw:update': () => {
+      void queryClient.invalidateQueries({ queryKey: ['draw', eventId] });
+      void queryClient.invalidateQueries({ queryKey: ['event', eventId] });
+    },
+    'results:update': () => {
+      void queryClient.invalidateQueries({ queryKey: ['draw', eventId] });
+    },
+  });
+
+  useEffect(() => {
+    if (!event) return;
+    setSettings({
+      name: event.name,
+      discipline: event.discipline,
+      gender: event.gender,
+      ageGroup: event.ageGroup ?? '',
+      weightClass: event.weightClass ?? '',
+      bracketSize: event.bracketSize ? String(event.bracketSize) : '',
+      thirdPlaceMode: event.thirdPlaceMode,
+      kataMode: event.kataMode,
+      matchDurationSec: String(event.matchDurationSec),
+      judgesCount: String(event.judgesCount),
+      tatami: event.tatami != null ? String(event.tatami) : '',
+      status: event.status,
+    });
+    document.title = `${event.name} — Tatami Arena`;
+  }, [event]);
+
+  const invalidateAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ['event', eventId] });
+    void queryClient.invalidateQueries({ queryKey: ['draw', eventId] });
+    void queryClient.invalidateQueries({ queryKey: ['competition', competitionId] });
+    void queryClient.invalidateQueries({ queryKey: ['competitions'] });
+  };
+
+  const drawMutation = useMutation({
+    mutationFn: (force: boolean) =>
+      api<DrawResponse>(`/events/${eventId}/draw`, {
+        method: 'POST',
+        body: JSON.stringify({
+          size: drawForm.size ? Number(drawForm.size) : null,
+          seededCount: Number(drawForm.seededCount) || 0,
+          separateClubs: drawForm.separateClubs,
+          publish: drawForm.publish,
+          force,
+        }),
+      }),
+    onSuccess: () => {
+      invalidateAll();
+      setRedrawOpen(false);
+      toast('Bagan berhasil diundi.', {
+        tone: 'success',
+        description: drawForm.publish ? 'Bagan sudah terbit dan tampil di halaman live.' : 'Bagan tersimpan sebagai draf.',
+      });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: () => api(`/events/${eventId}/draw/publish`, { method: 'POST' }),
+    onSuccess: () => {
+      invalidateAll();
+      toast('Bagan diterbitkan.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const resetDrawMutation = useMutation({
+    mutationFn: () => api(`/events/${eventId}/draw`, { method: 'DELETE' }),
+    onSuccess: () => {
+      invalidateAll();
+      setResetDrawOpen(false);
+      toast('Bagan direset.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const removeEntryMutation = useMutation({
+    mutationFn: (entryId: string) => api(`/entries/${entryId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      invalidateAll();
+      setRemoveEntry(null);
+      toast('Peserta dikeluarkan dari nomor.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: () =>
+      api(`/events/${eventId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: settings.name.trim(),
+          discipline: settings.discipline,
+          gender: settings.gender,
+          ageGroup: settings.ageGroup.trim() || null,
+          weightClass: settings.weightClass.trim() || null,
+          bracketSize: settings.bracketSize ? Number(settings.bracketSize) : null,
+          thirdPlaceMode: settings.thirdPlaceMode,
+          kataMode: settings.kataMode,
+          matchDurationSec: Number(settings.matchDurationSec) || 180,
+          judgesCount: Number(settings.judgesCount) || 5,
+          tatami: settings.tatami ? Number(settings.tatami) : null,
+          status: settings.status,
+        }),
+      }),
+    onSuccess: () => {
+      invalidateAll();
+      toast('Nomor pertandingan disimpan.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const deleteEventMutation = useMutation({
+    mutationFn: () => api(`/events/${eventId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['competition', competitionId] });
+      void queryClient.invalidateQueries({ queryKey: ['competitions'] });
+      toast('Nomor pertandingan dihapus.', { tone: 'success' });
+      navigate(`/kompetisi/${competitionId}?tab=nomor`);
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const entryMap = useMemo(() => new Map(entries.map((entry) => [entry.entryId, entry])), [entries]);
+
+  const scheduleGroups = useMemo(() => {
+    const groups = new Map<number, MatchRow[]>();
+    for (const match of matches) {
+      const key = match.tatami ?? 0;
+      const list = groups.get(key) ?? [];
+      list.push(match);
+      groups.set(key, list);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) => (a.orderNo ?? 999) - (b.orderNo ?? 999) || a.matchNo - b.matchNo);
+    }
+    return [...groups.entries()].sort((a, b) => a[0] - b[0]);
+  }, [matches]);
+
+  const bracketSize = Number(draw?.settings?.bracketSize ?? event?.bracketSize ?? 0) || 0;
+  const byeCount = slots.filter((slot) => !slot.entry).length;
+  const progress = useMemo(() => {
+    const total = matches.length;
+    const done = matches.filter((match) =>
+      ['completed', 'walkover', 'empty'].includes(match.status),
+    ).length;
+    return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 };
+  }, [matches]);
+
+  const medalists = useMemo(
+    () =>
+      results
+        .map((result) => ({ ...result, entry: entryMap.get(result.entryId) }))
+        .sort((a, b) => a.rank - b.rank),
+    [results, entryMap],
+  );
+
+  const onExport = async () => {
+    if (!event) return;
+    setExporting(true);
+    try {
+      const result = await api<SheetExportResult>(`/events/${eventId}/export/sheets`, {
+        method: 'POST',
+      });
+      setLastSheetExport(result);
+      setSheetNotConfigured(false);
+      toast(`Bagan ${event.name} dikirim ke spreadsheet panitia.`, {
+        tone: 'success',
+        description: result.sheetName ? `Tab "${result.sheetName}" sudah diperbarui.` : undefined,
+      });
+    } catch (error) {
+      setSheetNotConfigured(error instanceof ApiError && error.code === 'sheet_not_configured');
+      toast(formatApiError(error), { tone: 'error' });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (eventQuery.isLoading) {
+    return (
+      <div className="grid place-items-center rounded-3xl border border-line bg-white/60 py-24">
+        <Spinner className="size-8" />
+      </div>
+    );
+  }
+
+  if (eventQuery.isError || !event) {
+    return (
+      <div className="space-y-4">
+        <Link to={`/kompetisi/${competitionId}`} className={buttonClass('secondary', 'sm')}>
+          <ArrowLeft className="size-4" /> Kembali
+        </Link>
+        <EmptyState
+          icon={AlertTriangle}
+          title="Nomor tidak ditemukan"
+          description={formatApiError(eventQuery.error)}
+          action={
+            <Button onClick={() => void eventQuery.refetch()} icon={RefreshCw}>
+              Coba lagi
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const isKata = event.discipline === 'kata';
+  const entriesLocked = draw?.status === 'published';
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        back={
+          <Link
+            to={`/kompetisi/${competitionId}?tab=nomor`}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-ink"
+          >
+            <ArrowLeft className="size-3.5" /> {event.competitionName ?? 'Kompetisi'}
+          </Link>
+        }
+        eyebrow={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <Badge tone={isKata ? 'violet' : 'red'}>
+              {isKata ? <Sparkles className="size-3" /> : <Swords className="size-3" />}
+              {isKata ? 'Kata' : 'Kumite'}
+            </Badge>
+            <EventStatusBadge status={event.status} />
+          </span>
+        }
+        title={event.name}
+        description={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{eventMeta(event)}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Users className="size-3.5 text-slate-400" />
+              {entries.length} peserta
+            </span>
+            {event.competitionSlug ? (
+              <a
+                href={`/live/${event.competitionSlug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 font-semibold text-ao hover:underline"
+              >
+                <CircleDot className="size-3.5" /> Lihat halaman live
+              </a>
+            ) : null}
+          </span>
+        }
+        actions={
+          <>
+            <Link to={`/kompetisi/${competitionId}/import`}>
+              <Button variant="secondary" icon={FileSpreadsheet}>
+                Impor peserta
+              </Button>
+            </Link>
+            <Button variant="secondary" icon={Sheet} loading={exporting} onClick={onExport}>
+              Export ke Sheets
+            </Button>
+            <Button
+              variant="secondary"
+              icon={Plus}
+              onClick={() => setAddEntriesOpen(true)}
+              disabled={entriesLocked}
+              title={entriesLocked ? 'Reset bagan untuk menambah peserta' : undefined}
+            >
+              Tambah peserta
+            </Button>
+          </>
+        }
+      />
+
+      {lastSheetExport ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-emerald-700 ring-1 ring-emerald-200">
+            <Sheet className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-semibold text-emerald-900">
+              Bagan sudah diekspor ke Google Sheets
+            </p>
+            <p className="text-[11px] text-emerald-800/80">
+              Tab “{lastSheetExport.sheetName}” pada spreadsheet panitia sudah diperbarui.
+            </p>
+          </div>
+          {lastSheetExport.sheetUrl || lastSheetExport.spreadsheetUrl ? (
+            <a
+              href={lastSheetExport.sheetUrl ?? lastSheetExport.spreadsheetUrl ?? '#'}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass('secondary', 'sm')}
+            >
+              Buka spreadsheet <ExternalLink className="size-3.5" />
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
+      {sheetNotConfigured ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <AlertTriangle className="size-5 shrink-0 text-amber-600" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-semibold text-amber-900">
+              Integrasi Google Sheets belum diatur
+            </p>
+            <p className="text-[11px] text-amber-800/80">
+              Hubungkan spreadsheet panitia sekali di pengaturan kompetisi, lalu ekspor lagi.
+            </p>
+          </div>
+          <Link
+            to={`/kompetisi/${competitionId}?tab=pengaturan`}
+            className={buttonClass('secondary', 'sm')}
+          >
+            Buka pengaturan
+          </Link>
+        </div>
+      ) : null}
+
+      <Card className="overflow-hidden p-0">
+        <Tabs
+          items={TABS.map((item) =>
+            item.value === 'peserta' ? { ...item, count: entries.length } : item,
+          )}
+          value={tab}
+          onChange={setTab}
+          className="px-3 pt-1 sm:px-5"
+        />
+      </Card>
+
+      {tab === 'bagan' ? (
+        <div className="grid gap-5 xl:grid-cols-[1fr_310px]">
+          <Card className="min-w-0 p-4 sm:p-5">
+            {!draw ? (
+              <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="grid size-10 place-items-center rounded-2xl bg-ink text-white">
+                      <LayoutGrid className="size-5" />
+                    </span>
+                    <div>
+                      <p className="eyebrow">Undian</p>
+                      <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                        Buat bagan
+                      </h2>
+                    </div>
+                  </div>
+                  <p className="mt-3 max-w-xl text-[12px] leading-relaxed text-slate-500">
+                    Peserta akan diacak dengan unggulan ditempatkan pada posisi standar. Bye
+                    diberikan ke unggulan teratas, dan atlet dari kontingen yang sama diusahakan
+                    tidak bertemu di babak pertama.
+                  </p>
+
+                  {entries.length < 2 ? (
+                    <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[12px] leading-relaxed text-amber-900">
+                      Minimal 2 peserta diperlukan untuk membuat bagan. Saat ini baru{' '}
+                      {entries.length} peserta terdaftar.
+                    </div>
+                  ) : (
+                    <div className="mt-5 grid gap-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Field
+                          label="Ukuran bagan"
+                          htmlFor="draw-size"
+                          hint={`${entries.length} peserta terdaftar. Kosongkan untuk otomatis.`}
+                        >
+                          <Select
+                            id="draw-size"
+                            value={drawForm.size}
+                            onChange={(event) =>
+                              setDrawForm({ ...drawForm, size: event.target.value })
+                            }
+                          >
+                            <option value="">Otomatis</option>
+                            {[4, 8, 16, 32, 64, 128]
+                              .filter((size) => size >= entries.length)
+                              .map((size) => (
+                                <option key={size} value={size}>
+                                  {size} slot
+                                </option>
+                              ))}
+                          </Select>
+                        </Field>
+                        <Field
+                          label="Jumlah unggulan"
+                          htmlFor="draw-seeds"
+                          hint="Unggulan menerima bye lebih dulu."
+                        >
+                          <Input
+                            id="draw-seeds"
+                            type="number"
+                            min={0}
+                            max={Math.min(entries.length, 32)}
+                            value={drawForm.seededCount}
+                            onChange={(event) =>
+                              setDrawForm({ ...drawForm, seededCount: event.target.value })
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <label className="flex items-start gap-3 rounded-xl border border-line bg-[#fbfaf6] p-3.5">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 size-4 accent-ink"
+                          checked={drawForm.separateClubs}
+                          onChange={(event) =>
+                            setDrawForm({ ...drawForm, separateClubs: event.target.checked })
+                          }
+                        />
+                        <span>
+                          <span className="block text-[12px] font-semibold text-ink">
+                            Pisahkan kontingen
+                          </span>
+                          <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                            Atlet satu kontingen tidak bertemu di babak pertama bila memungkinkan.
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex items-start gap-3 rounded-xl border border-line bg-[#fbfaf6] p-3.5">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 size-4 accent-ink"
+                          checked={drawForm.publish}
+                          onChange={(event) =>
+                            setDrawForm({ ...drawForm, publish: event.target.checked })
+                          }
+                        />
+                        <span>
+                          <span className="block text-[12px] font-semibold text-ink">
+                            Terbitkan langsung
+                          </span>
+                          <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                            Bagan langsung tampil di halaman live penonton.
+                          </span>
+                        </span>
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          icon={Wand2}
+                          loading={drawMutation.isPending}
+                          onClick={() => drawMutation.mutate(false)}
+                        >
+                          Undi bagan
+                        </Button>
+                        <Button variant="secondary" onClick={() => setTab('peserta')}>
+                          Periksa peserta
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-line bg-[#fbfaf6] p-4">
+                  <p className="eyebrow">Ringkasan</p>
+                  <div className="mt-3 space-y-3">
+                    {[
+                      { label: 'Peserta', value: entries.length, icon: Users },
+                      {
+                        label: 'Kontingen',
+                        value: new Set(entries.map((entry) => entry.contingentId).filter(Boolean)).size,
+                        icon: Trophy,
+                      },
+                      {
+                        label: 'Format juara 3',
+                        value: event.thirdPlaceMode === 'two_bronze' ? '2 perunggu' : '1 perunggu',
+                        icon: MedalIcon,
+                      },
+                      {
+                        label: 'Mode kata',
+                        value: isKata ? (event.kataMode === 'wkf' ? 'WKF 5 juri' : 'Flag vote') : '—',
+                        icon: Sparkles,
+                      },
+                    ].map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <div key={item.label} className="flex items-center gap-2.5">
+                          <span className="grid size-8 place-items-center rounded-lg bg-white text-slate-500 ring-1 ring-line">
+                            <Icon className="size-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                              {item.label}
+                            </p>
+                            <p className="text-[12px] font-semibold text-ink">{item.value}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <Divider className="my-4" />
+                  <p className="text-[10.5px] leading-relaxed text-slate-500">
+                    Setelah bagan terbit, daftar peserta terkunci. Reset bagan untuk melakukan
+                    perubahan besar.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DrawStatusBadge status={draw.status} />
+                    <Badge tone="neutral">Versi {draw.version}</Badge>
+                    <Badge tone="neutral">{bracketSize || matches.length} slot</Badge>
+                    {byeCount > 0 ? <Badge tone="amber">{byeCount} bye</Badge> : null}
+                    <span className="text-[11px] text-slate-500">
+                      {progress.done}/{progress.total} pertandingan selesai
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {draw.status === 'draft' ? (
+                      <Button
+                        size="sm"
+                        icon={Check}
+                        loading={publishMutation.isPending}
+                        onClick={() => publishMutation.mutate()}
+                      >
+                        Terbitkan
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={RotateCcw}
+                      onClick={() => setRedrawOpen(true)}
+                    >
+                      Undi ulang
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      icon={Trash2}
+                      onClick={() => setResetDrawOpen(true)}
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-line bg-[#fdfcf9] p-3 sm:p-4">
+                  <BracketView
+                    matches={matches}
+                    onMatchClick={(match) => setSelectedMatch(match)}
+                  />
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                      Progres bagan
+                    </p>
+                    <p className="text-[11.5px] text-slate-500">
+                      Klik pertandingan untuk mencatat atau mereset hasil. Penempatan dan urutan
+                      tatami diatur dari halaman Jadwal kompetisi.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="h-2 w-32 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+                        style={{ width: `${progress.percent}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] font-bold tabular-nums text-slate-600">
+                      {progress.percent}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Card>
+
+          <div className="space-y-4">
+            <Card className="p-4">
+              <div className="flex items-center justify-between">
+                <p className="eyebrow">Informasi nomor</p>
+                {isKata ? <Sparkles className="size-4 text-violet-500" /> : <Swords className="size-4 text-aka" />}
+              </div>
+              <div className="mt-3 space-y-2.5 text-[11.5px]">
+                <InfoRow label="Disiplin" value={isKata ? 'Kata' : 'Kumite'} />
+                <InfoRow label="Gender" value={genderLabel(event.gender)} />
+                <InfoRow label="Tatami" value={event.tatami != null ? `Tatami ${event.tatami}` : 'Menyusul'} />
+                <InfoRow label="Kelompok umur" value={event.ageGroup ?? '—'} />
+                {!isKata ? <InfoRow label="Kelas berat" value={event.weightClass ?? '—'} /> : null}
+                <InfoRow
+                  label="Durasi"
+                  value={
+                    isKata
+                      ? `${event.judgesCount} juri`
+                      : `${Math.round(event.matchDurationSec / 60)} menit`
+                  }
+                />
+                <InfoRow
+                  label="Juara 3"
+                  value={event.thirdPlaceMode === 'two_bronze' ? 'Dua perunggu' : 'Perebutan juara 3'}
+                />
+              </div>
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="eyebrow">Hasil akhir</p>
+                  <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                    Peraih medali
+                  </h3>
+                </div>
+                <Trophy className="size-5 text-gold" />
+              </div>
+              <div className="mt-3">
+                {medalists.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-4 text-[11px] leading-relaxed text-slate-500">
+                    Medali muncul otomatis setelah pertandingan final dan perebutan juara 3 selesai.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {medalists.map((medalist) => (
+                      <div
+                        key={medalist.entryId}
+                        className="flex items-center gap-2.5 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2"
+                      >
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                          {medalist.rank}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[11.5px] font-semibold text-ink">
+                            {medalist.entry?.name ?? medalist.athleteName ?? 'Atlet'}
+                          </p>
+                          <p className="truncate text-[10px] text-slate-400">
+                            {medalist.entry?.contingent ?? medalist.contingent ?? '—'}
+                          </p>
+                        </div>
+                        <MedalBadge medal={medalist.medal} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            {draw?.status === 'draft' ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <p className="flex items-center gap-2 text-[11.5px] font-bold text-amber-900">
+                  <Lock className="size-4" /> Bagan masih draf
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
+                  Penonton belum bisa melihat bagan ini. Terbitkan setelah panitia memverifikasi
+                  undian.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'peserta' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="eyebrow">Pendaftaran</p>
+              <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                Peserta nomor
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {entriesLocked ? (
+                <Badge tone="amber">
+                  <Lock className="size-3" /> Terkunci — bagan terbit
+                </Badge>
+              ) : null}
+              <Button
+                icon={Plus}
+                onClick={() => setAddEntriesOpen(true)}
+                disabled={entriesLocked}
+                title={entriesLocked ? 'Reset bagan untuk menambah peserta' : undefined}
+              >
+                Tambah peserta
+              </Button>
+            </div>
+          </div>
+
+          {entries.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Belum ada peserta"
+              description="Tambahkan atlet dari database kompetisi atau impor daftar peserta dari spreadsheet."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button icon={Plus} onClick={() => setAddEntriesOpen(true)}>
+                    Pilih atlet
+                  </Button>
+                  <Link to={`/kompetisi/${competitionId}/import`}>
+                    <Button variant="secondary" icon={FileSpreadsheet}>
+                      Impor peserta
+                    </Button>
+                  </Link>
+                </div>
+              }
+            />
+          ) : (
+            <div className="table-wrap">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th className="w-12">#</th>
+                    <th>Atlet</th>
+                    <th>Kontingen</th>
+                    <th>Unggulan</th>
+                    <th>Status</th>
+                    <th className="text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((entry, index) => (
+                    <tr key={entry.entryId}>
+                      <td className="text-[11px] tabular-nums text-slate-400">{index + 1}</td>
+                      <td>
+                        <div className="flex items-center gap-2.5">
+                          <Avatar name={entry.name} size="sm" />
+                          <span className="text-[12px] font-semibold text-ink">{entry.name}</span>
+                        </div>
+                      </td>
+                      <td className="text-[11.5px] text-slate-600">{entry.contingent ?? '—'}</td>
+                      <td>
+                        {entry.seed ? (
+                          <Badge tone="gold">#{entry.seed}</Badge>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td>
+                        <Badge tone={entry.status === 'active' ? 'green' : 'neutral'}>
+                          {entry.status === 'active' ? 'Aktif' : entry.status}
+                        </Badge>
+                      </td>
+                      <td>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setRemoveEntry(entry)}
+                            disabled={entriesLocked}
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label={`Keluarkan ${entry.name}`}
+                            title={entriesLocked ? 'Reset bagan untuk mengubah peserta' : 'Keluarkan peserta'}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'jadwal' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="eyebrow">Urutan bagan</p>
+              <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                Jadwal per tatami
+              </h2>
+              <p className="mt-1 text-[11.5px] text-slate-500">
+                Hanya tampilan. Penempatan tatami dan urutan pertandingan diatur dari halaman
+                Jadwal kompetisi.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to={`/kompetisi/${competitionId}?tab=jadwal`}
+                className={buttonClass('secondary', 'sm')}
+              >
+                <ListOrdered className="size-3.5" /> Atur jadwal
+              </Link>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={RefreshCw}
+                loading={drawQuery.isFetching}
+                onClick={() => void drawQuery.refetch()}
+              >
+                Muat ulang
+              </Button>
+            </div>
+          </div>
+
+          {matches.length === 0 ? (
+            <EmptyState
+              icon={CalendarClock}
+              title="Jadwal belum ada"
+              description="Buat dan terbitkan bagan terlebih dahulu. Pertandingan akan muncul di sini untuk diatur."
+              action={<Button onClick={() => setTab('bagan')} icon={LayoutGrid}>Buka bagan</Button>}
+            />
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+              {scheduleGroups.map(([tatami, list]) => (
+                <Card key={tatami} className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="eyebrow">Tatami</p>
+                      <h3 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                        {tatami === 0 ? 'Belum ditentukan' : `Tatami ${tatami}`}
+                      </h3>
+                    </div>
+                    <Badge tone={tatami === 0 ? 'neutral' : 'ink'}>{list.length} match</Badge>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {list.map((match) => (
+                      <div
+                        key={match.id}
+                        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2 text-left"
+                      >
+                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
+                          {match.orderNo ?? '—'}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[11px] font-semibold text-ink">
+                            {match.a?.name ?? 'BYE'} vs {match.b?.name ?? 'BYE'}
+                          </p>
+                          <p className="text-[9.5px] uppercase tracking-wider text-slate-400">
+                            M{match.matchNo} • {match.label}
+                            {match.status === 'walkover' || match.status === 'empty'
+                              ? ' • Bye'
+                              : ''}
+                          </p>
+                        </div>
+                        <MatchStatusBadge status={match.status} />
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {tab === 'pengaturan' ? (
+        <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+          <Card className="p-5">
+            <div className="flex items-center gap-2">
+              <Settings2 className="size-5 text-slate-400" />
+              <div>
+                <p className="eyebrow">Nomor pertandingan</p>
+                <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                  Pengaturan
+                </h2>
+              </div>
+            </div>
+            <div className="mt-5 grid gap-4">
+              <Field label="Nama nomor" htmlFor="event-settings-name">
+                <Input
+                  id="event-settings-name"
+                  value={settings.name}
+                  onChange={(event) => setSettings({ ...settings, name: event.target.value })}
+                />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Disiplin" htmlFor="event-settings-discipline">
+                  <Select
+                    id="event-settings-discipline"
+                    value={settings.discipline}
+                    onChange={(event) =>
+                      setSettings({
+                        ...settings,
+                        discipline: event.target.value as 'kata' | 'kumite',
+                      })
+                    }
+                  >
+                    <option value="kata">Kata</option>
+                    <option value="kumite">Kumite</option>
+                  </Select>
+                </Field>
+                <Field label="Gender" htmlFor="event-settings-gender">
+                  <Select
+                    id="event-settings-gender"
+                    value={settings.gender}
+                    onChange={(event) =>
+                      setSettings({ ...settings, gender: event.target.value as Gender })
+                    }
+                  >
+                    <option value="male">Putra</option>
+                    <option value="female">Putri</option>
+                    <option value="mixed">Campuran</option>
+                  </Select>
+                </Field>
+                <Field label="Status" htmlFor="event-settings-status">
+                  <Select
+                    id="event-settings-status"
+                    value={settings.status}
+                    onChange={(event) => setSettings({ ...settings, status: event.target.value })}
+                  >
+                    <option value="draft">Draf</option>
+                    <option value="open">Pendaftaran</option>
+                    <option value="drawn">Bagan terbit</option>
+                    <option value="running">Berjalan</option>
+                    <option value="completed">Selesai</option>
+                  </Select>
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Kelompok umur" htmlFor="event-settings-age">
+                  <Input
+                    id="event-settings-age"
+                    value={settings.ageGroup}
+                    onChange={(event) => setSettings({ ...settings, ageGroup: event.target.value })}
+                    placeholder="PRA PEMULA"
+                  />
+                </Field>
+                <Field label="Kelas berat" htmlFor="event-settings-weight">
+                  <Input
+                    id="event-settings-weight"
+                    value={settings.weightClass}
+                    onChange={(event) =>
+                      setSettings({ ...settings, weightClass: event.target.value })
+                    }
+                    placeholder="-30 kg"
+                  />
+                </Field>
+                <Field
+                  label="Tatami"
+                  htmlFor="event-settings-tatami"
+                  hint="Kosongkan untuk menempatkan dari halaman Jadwal."
+                >
+                  <Input
+                    id="event-settings-tatami"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={settings.tatami}
+                    onChange={(event) => setSettings({ ...settings, tatami: event.target.value })}
+                    placeholder="Menyusul"
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field
+                  label="Ukuran bagan"
+                  htmlFor="event-settings-size"
+                  hint="Perubahan tidak mengubah bagan yang sudah ada."
+                >
+                  <Select
+                    id="event-settings-size"
+                    value={settings.bracketSize}
+                    onChange={(event) =>
+                      setSettings({ ...settings, bracketSize: event.target.value })
+                    }
+                  >
+                    <option value="">Otomatis</option>
+                    {[4, 8, 16, 32, 64, 128].map((size) => (
+                      <option key={size} value={size}>
+                        {size} slot
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Juara 3" htmlFor="event-settings-bronze">
+                  <Select
+                    id="event-settings-bronze"
+                    value={settings.thirdPlaceMode}
+                    onChange={(event) =>
+                      setSettings({
+                        ...settings,
+                        thirdPlaceMode: event.target.value as ThirdPlaceMode,
+                      })
+                    }
+                  >
+                    <option value="two_bronze">Dua perunggu</option>
+                    <option value="bronze_match">Perebutan juara 3</option>
+                  </Select>
+                </Field>
+                <Field label="Mode kata" htmlFor="event-settings-kata">
+                  <Select
+                    id="event-settings-kata"
+                    value={settings.kataMode}
+                    onChange={(event) =>
+                      setSettings({ ...settings, kataMode: event.target.value as KataMode })
+                    }
+                  >
+                    <option value="wkf">WKF 5 juri</option>
+                    <option value="flag">Flag vote</option>
+                  </Select>
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Durasi kumite (detik)" htmlFor="event-settings-duration">
+                  <Input
+                    id="event-settings-duration"
+                    type="number"
+                    min={30}
+                    max={600}
+                    value={settings.matchDurationSec}
+                    onChange={(event) =>
+                      setSettings({ ...settings, matchDurationSec: event.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Jumlah juri kata" htmlFor="event-settings-judges">
+                  <Input
+                    id="event-settings-judges"
+                    type="number"
+                    min={1}
+                    max={7}
+                    value={settings.judgesCount}
+                    onChange={(event) =>
+                      setSettings({ ...settings, judgesCount: event.target.value })
+                    }
+                  />
+                </Field>
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  icon={Check}
+                  loading={settingsMutation.isPending}
+                  disabled={settings.name.trim().length < 3}
+                  onClick={() => settingsMutation.mutate()}
+                >
+                  Simpan pengaturan
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <div className="space-y-5">
+            <Card className="p-5">
+              <div className="flex items-center gap-2">
+                <ListOrdered className="size-5 text-slate-400" />
+                <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                  Format pertandingan
+                </h2>
+              </div>
+              <div className="mt-3 space-y-2.5 text-[11.5px]">
+                <InfoRow label="Disiplin" value={isKata ? 'Kata' : 'Kumite'} />
+                <InfoRow
+                  label="Penilaian"
+                  value={
+                    isKata
+                      ? event.kataMode === 'wkf'
+                        ? 'WKF — 5 juri, teknik & atletik'
+                        : 'Flag vote — juri mengangkat bendera'
+                      : 'Poin langsung, waktu bersih'
+                  }
+                />
+                <InfoRow
+                  label="Papan skor"
+                  value="Aplikasi desktop operator + layar tatami"
+                />
+              </div>
+            </Card>
+
+            <Card className="border-red-200 p-5">
+              <div className="flex items-center gap-2">
+                <Trash2 className="size-5 text-aka" />
+                <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                  Hapus nomor
+                </h2>
+              </div>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-500">
+                Menghapus nomor akan menghapus seluruh peserta, bagan, dan hasil pada nomor ini.
+              </p>
+              <Button
+                variant="danger"
+                size="sm"
+                className="mt-3"
+                onClick={() => setDeleteEventOpen(true)}
+              >
+                Hapus nomor pertandingan
+              </Button>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
+      <MatchModal
+        match={selectedMatch}
+        event={event}
+        onClose={() => setSelectedMatch(null)}
+        onChanged={() => {
+          invalidateAll();
+          setSelectedMatch(null);
+        }}
+      />
+
+      <AddEntriesModal
+        open={addEntriesOpen}
+        onClose={() => setAddEntriesOpen(false)}
+        eventId={eventId}
+        athletes={athletesQuery.data?.athletes ?? []}
+        loading={athletesQuery.isLoading}
+        entries={entries}
+        onAdded={() => {
+          invalidateAll();
+          setAddEntriesOpen(false);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(removeEntry)}
+        onClose={() => setRemoveEntry(null)}
+        onConfirm={() => removeEntry && removeEntryMutation.mutate(removeEntry.entryId)}
+        loading={removeEntryMutation.isPending}
+        title="Keluarkan peserta?"
+        description={removeEntry?.name}
+      >
+        Peserta akan dihapus dari nomor ini. Data atlet tetap tersimpan di database kompetisi.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={redrawOpen}
+        onClose={() => setRedrawOpen(false)}
+        onConfirm={() => drawMutation.mutate(true)}
+        loading={drawMutation.isPending}
+        title="Undi ulang bagan?"
+        description="Semua hasil pertandingan pada bagan ini akan dihapus."
+        confirmLabel="Undi ulang"
+      >
+        Bagan baru akan dibuat dengan pengaturan undian saat ini. Hasil, jadwal, dan medali lama
+        pada nomor ini akan hilang.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={resetDrawOpen}
+        onClose={() => setResetDrawOpen(false)}
+        onConfirm={() => resetDrawMutation.mutate()}
+        loading={resetDrawMutation.isPending}
+        title="Reset bagan?"
+        description="Bagan dan seluruh hasil akan dihapus."
+        confirmLabel="Reset bagan"
+      >
+        Nomor akan kembali ke status pendaftaran. Peserta tetap tersimpan dan bisa diundi ulang
+        setelah data diperbaiki.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={deleteEventOpen}
+        onClose={() => setDeleteEventOpen(false)}
+        onConfirm={() => deleteEventMutation.mutate()}
+        loading={deleteEventMutation.isPending}
+        title="Hapus nomor pertandingan?"
+        description={event.name}
+        confirmLabel="Hapus permanen"
+      >
+        Seluruh peserta, bagan, jadwal, dan hasil pada nomor ini akan dihapus permanen.
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <span className="text-slate-500">{label}</span>
+      <span className="text-right font-semibold text-ink">{value}</span>
+    </div>
+  );
+}
+
+function SideCard({
+  side,
+  entry,
+  winner,
+  selected,
+  onSelect,
+  disabled,
+}: {
+  side: 'aka' | 'ao';
+  entry: MatchRow['a'];
+  winner: boolean;
+  selected: boolean;
+  onSelect?: () => void;
+  disabled?: boolean;
+}) {
+  const isAka = side === 'aka';
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={disabled || !entry || !onSelect}
+      className={clsx(
+        'relative w-full overflow-hidden rounded-2xl border p-4 text-left transition',
+        isAka ? 'border-red-200 bg-red-50/70' : 'border-blue-200 bg-blue-50/70',
+        selected && (isAka ? 'ring-2 ring-aka' : 'ring-2 ring-ao'),
+        !entry && 'opacity-60',
+        onSelect && entry && !disabled && 'hover:brightness-[0.98]',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={clsx(
+            'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em]',
+            isAka ? 'bg-aka text-white' : 'bg-ao text-white',
+          )}
+        >
+          {isAka ? 'Aka' : 'Ao'}
+        </span>
+        {winner ? (
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+            <Check className="size-3" /> Pemenang
+          </span>
+        ) : selected ? (
+          <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-500">
+            Dipilih
+          </span>
+        ) : null}
+      </div>
+      <p className={clsx('mt-2 text-[15px] font-bold leading-tight text-ink', !entry && 'italic font-medium text-slate-400')}>
+        {entry?.name ?? 'BYE'}
+      </p>
+      <p className="mt-0.5 truncate text-[10.5px] uppercase tracking-wide text-slate-500">
+        {entry?.contingent ?? 'tanpa lawan'}
+      </p>
+    </button>
+  );
+}
+
+function MatchModal({
+  match,
+  event,
+  onClose,
+  onChanged,
+}: {
+  match: MatchRow | null;
+  event: EventDetail;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [winner, setWinner] = useState<'aka' | 'ao' | null>(null);
+  const [scoreA, setScoreA] = useState('0');
+  const [scoreB, setScoreB] = useState('0');
+  const [resetArmed, setResetArmed] = useState(false);
+
+  useEffect(() => {
+    if (!match) return;
+    setWinner(null);
+    setScoreA(String(match.scoreA ?? 0));
+    setScoreB(String(match.scoreB ?? 0));
+    setResetArmed(false);
+  }, [match]);
+
+  const invalidate = () => {
+    if (!match) return;
+    void queryClient.invalidateQueries({ queryKey: ['draw', match.eventId] });
+    void queryClient.invalidateQueries({ queryKey: ['event', match.eventId] });
+    void queryClient.invalidateQueries({ queryKey: ['competition', event.competitionId] });
+  };
+
+  const startMutation = useMutation({
+    mutationFn: () => api(`/matches/${match?.id}/start`, { method: 'POST' }),
+    onSuccess: () => {
+      invalidate();
+      toast('Pertandingan dimulai.', { tone: 'success' });
+      onChanged();
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const resultMutation = useMutation({
+    mutationFn: () =>
+      api(`/matches/${match?.id}/result`, {
+        method: 'POST',
+        body: JSON.stringify({
+          winner,
+          scoreA: Number(scoreA) || 0,
+          scoreB: Number(scoreB) || 0,
+          result: {
+            kind: event.discipline,
+            savedBy: 'web-admin',
+            savedAt: new Date().toISOString(),
+          },
+        }),
+      }),
+    onSuccess: () => {
+      invalidate();
+      toast('Hasil pertandingan disimpan.', { tone: 'success' });
+      onChanged();
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: () => api(`/matches/${match?.id}/reset`, { method: 'POST' }),
+    onSuccess: () => {
+      invalidate();
+      toast('Hasil pertandingan direset.', { tone: 'success' });
+      onChanged();
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  if (!match) return null;
+
+  const terminal = ['completed', 'walkover', 'empty'].includes(match.status);
+  const canPlay = Boolean(match.a && match.b);
+  const akaWins = Boolean(match.winner && match.a && match.winner.entryId === match.a.entryId);
+  const aoWins = Boolean(match.winner && match.b && match.winner.entryId === match.b.entryId);
+  const winnerLabel = match.winner?.name;
+
+  return (
+    <Modal
+      open={Boolean(match)}
+      onClose={onClose}
+      title={`Pertandingan ${match.matchNo}`}
+      description={`${match.label} • ${event.name}`}
+      size="lg"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Tutup
+          </Button>
+          {!terminal && canPlay ? (
+            <>
+              {match.status !== 'live' ? (
+                <Button
+                  variant="secondary"
+                  icon={CircleDot}
+                  loading={startMutation.isPending}
+                  onClick={() => startMutation.mutate()}
+                >
+                  Mulai pertandingan
+                </Button>
+              ) : null}
+              <Button
+                icon={Check}
+                loading={resultMutation.isPending}
+                disabled={!winner}
+                onClick={() => resultMutation.mutate()}
+              >
+                Simpan hasil
+              </Button>
+            </>
+          ) : null}
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <MatchStatusBadge status={match.status} />
+          {match.isBronze ? <Badge tone="amber">Perebutan juara 3</Badge> : null}
+          <span className="text-[11px] text-slate-500">
+            {match.startedAt
+              ? `Mulai ${new Date(match.startedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+              : 'Belum dimulai'}
+          </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+          <SideCard
+            side="aka"
+            entry={match.a}
+            winner={akaWins}
+            selected={winner === 'aka'}
+            onSelect={terminal ? undefined : () => setWinner('aka')}
+            disabled={!canPlay}
+          />
+          <div className="text-center font-display text-2xl font-bold text-slate-300">VS</div>
+          <SideCard
+            side="ao"
+            entry={match.b}
+            winner={aoWins}
+            selected={winner === 'ao'}
+            onSelect={terminal ? undefined : () => setWinner('ao')}
+            disabled={!canPlay}
+          />
+        </div>
+
+        {!canPlay && !terminal ? (
+          <div className="rounded-xl border border-line bg-[#fbfaf6] p-3 text-[11.5px] leading-relaxed text-slate-500">
+            Pertandingan ini menunggu peserta dari babak sebelumnya. Hasil bisa dicatat setelah
+            kedua sisi terisi.
+          </div>
+        ) : null}
+
+        {terminal ? (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-700">
+                  Hasil tercatat
+                </p>
+                <p className="mt-1 text-[14px] font-bold text-emerald-950">
+                  {winnerLabel ?? (match.status === 'walkover' ? match.a?.name ?? match.b?.name : '—')}
+                </p>
+                <p className="text-[11px] text-emerald-800">
+                  Skor {match.scoreA ?? 0} — {match.scoreB ?? 0}
+                </p>
+              </div>
+              {!resetArmed ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={RotateCcw}
+                  onClick={() => setResetArmed(true)}
+                >
+                  Reset hasil
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setResetArmed(false)}>
+                    Batal
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    loading={resetMutation.isPending}
+                    onClick={() => resetMutation.mutate()}
+                  >
+                    Ya, reset
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : canPlay ? (
+          <div className="grid gap-3 rounded-2xl border border-line bg-[#fbfaf6] p-4 sm:grid-cols-2">
+            <Field label="Skor Aka" htmlFor="score-aka">
+              <Input
+                id="score-aka"
+                type="number"
+                min={0}
+                max={999}
+                value={scoreA}
+                onChange={(event) => setScoreA(event.target.value)}
+              />
+            </Field>
+            <Field label="Skor Ao" htmlFor="score-ao">
+              <Input
+                id="score-ao"
+                type="number"
+                min={0}
+                max={999}
+                value={scoreB}
+                onChange={(event) => setScoreB(event.target.value)}
+              />
+            </Field>
+            <p className="text-[11px] leading-relaxed text-slate-500 sm:col-span-2">
+              Pilih pemenang dengan menekan kartu Aka atau Ao di atas, lalu simpan hasil. Untuk
+              pertandingan Kumite, skor diisi sesuai poin akhir.
+            </p>
+          </div>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
+function AddEntriesModal({
+  open,
+  onClose,
+  eventId,
+  athletes,
+  entries,
+  loading,
+  onAdded,
+}: {
+  open: boolean;
+  onClose: () => void;
+  eventId: string;
+  athletes: Athlete[];
+  entries: EntryRow[];
+  loading: boolean;
+  onAdded: () => void;
+}) {
+  const { toast } = useToast();
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (open) {
+      setSearch('');
+      setSelected(new Set());
+    }
+  }, [open]);
+
+  const entered = useMemo(() => new Set(entries.map((entry) => entry.athleteId)), [entries]);
+  const candidates = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return athletes
+      .filter((athlete) => !entered.has(athlete.id))
+      .filter((athlete) => {
+        if (!term) return true;
+        return (
+          athlete.name.toLowerCase().includes(term) ||
+          (athlete.contingentName ?? '').toLowerCase().includes(term)
+        );
+      });
+  }, [athletes, entered, search]);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      api(`/events/${eventId}/entries`, {
+        method: 'POST',
+        body: JSON.stringify({ athleteIds: [...selected] }),
+      }),
+    onSuccess: () => {
+      toast(`${selected.size} peserta ditambahkan.`, { tone: 'success' });
+      onAdded();
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const toggle = (id: string) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Tambah peserta"
+      description="Pilih atlet dari database kompetisi. Atlet yang sudah terdaftar tidak ditampilkan."
+      size="lg"
+      footer={
+        <>
+          <span className="mr-auto text-[11px] font-semibold text-slate-500">
+            {selected.size} dipilih
+          </span>
+          <Button variant="ghost" onClick={onClose}>
+            Batal
+          </Button>
+          <Button
+            icon={Plus}
+            loading={mutation.isPending}
+            disabled={selected.size === 0}
+            onClick={() => mutation.mutate()}
+          >
+            Tambahkan
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Cari atlet atau kontingen..."
+            className="pl-9"
+            autoFocus
+          />
+        </div>
+
+        {loading ? (
+          <div className="grid place-items-center py-12">
+            <Loader2 className="size-6 animate-spin text-slate-400" />
+          </div>
+        ) : candidates.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-line bg-[#fbfaf6] px-4 py-8 text-center text-[12px] leading-relaxed text-slate-500">
+            {athletes.length === 0
+              ? 'Belum ada atlet di kompetisi ini. Tambahkan atlet lewat tab Peserta di workspace kompetisi.'
+              : 'Semua atlet sudah terdaftar di nomor ini, atau tidak ada yang cocok dengan pencarian.'}
+          </div>
+        ) : (
+          <div className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-1 scrollbar-thin">
+            {candidates.map((athlete) => {
+              const checked = selected.has(athlete.id);
+              return (
+                <button
+                  key={athlete.id}
+                  type="button"
+                  onClick={() => toggle(athlete.id)}
+                  className={clsx(
+                    'flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition',
+                    checked
+                      ? 'border-ink bg-ink text-white'
+                      : 'border-line bg-[#fdfcf9] hover:border-slate-300 hover:bg-white',
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      'grid size-5 shrink-0 place-items-center rounded-md border',
+                      checked ? 'border-white/40 bg-white text-ink' : 'border-slate-300 bg-white',
+                    )}
+                  >
+                    {checked ? <Check className="size-3.5" /> : null}
+                  </span>
+                  <Avatar name={athlete.name} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-semibold">{athlete.name}</span>
+                    <span
+                      className={clsx(
+                        'block truncate text-[10px]',
+                        checked ? 'text-white/55' : 'text-slate-400',
+                      )}
+                    >
+                      {athlete.contingentName ?? 'Tanpa kontingen'}
+                      {athlete.gender ? ` • ${genderLabel(athlete.gender)}` : ''}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
