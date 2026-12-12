@@ -114,6 +114,7 @@ function mapPublicMatch(
     result: row.result,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
+    updatedAt: row.updatedAt,
   };
 }
 

@@ -122,6 +122,7 @@ export interface KumiteResult {
   aoScore: number;
   senshu: Side | null;
   penalties: { aka: PenaltyType[]; ao: PenaltyType[] };
+  vrUsed: { aka: number; ao: number };
   durationMs: number;
   elapsedMs: number;
   manualWinner: boolean;

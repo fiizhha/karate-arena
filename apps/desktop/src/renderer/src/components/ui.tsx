@@ -96,14 +96,14 @@ export function Brand({ dark = false, compact = false }: { dark?: boolean; compa
 const STATUS_STYLES: Record<MatchStatus, { label: string; className: string; dot?: boolean }> = {
   live: {
     label: 'Berjalan',
-    className: 'bg-red-50 text-red-700 ring-red-200',
+    className: 'bg-red-500/15 text-red-300 ring-red-400/30',
     dot: true,
   },
-  ready: { label: 'Siap', className: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  pending: { label: 'Menunggu', className: 'bg-slate-100 text-slate-600 ring-slate-200' },
-  completed: { label: 'Selesai', className: 'bg-ink text-white ring-ink' },
-  walkover: { label: 'WO', className: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  empty: { label: 'Kosong', className: 'bg-slate-50 text-slate-400 ring-slate-200' },
+  ready: { label: 'Siap', className: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/25' },
+  pending: { label: 'Menunggu', className: 'bg-white/[0.06] text-white/50 ring-white/10' },
+  completed: { label: 'Selesai', className: 'bg-white/10 text-white/70 ring-white/15' },
+  walkover: { label: 'WO', className: 'bg-amber-400/10 text-amber-300 ring-amber-400/25' },
+  empty: { label: 'Kosong', className: 'bg-white/[0.04] text-white/35 ring-white/10' },
 };
 
 export function StatusPill({ status, className }: { status: MatchStatus; className?: string }) {
@@ -139,8 +139,8 @@ export function DisciplinePill({
       className={clsx(
         'inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] ring-1',
         discipline === 'kata'
-          ? 'bg-amber-50 text-amber-700 ring-amber-200'
-          : 'bg-blue-50 text-blue-700 ring-blue-200',
+          ? 'bg-amber-400/10 text-amber-300 ring-amber-400/25'
+          : 'bg-blue-500/15 text-blue-300 ring-blue-400/30',
         className,
       )}
     >

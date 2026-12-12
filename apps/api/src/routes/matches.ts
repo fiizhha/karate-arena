@@ -261,6 +261,44 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
+  /**
+   * Operator escape hatch for a match that was started by mistake. Unlike
+   * /reset (admin-only, keeps the bracket consistent after a saved result),
+   * this only clears the in-progress/live state and returns the match to the
+   * queue. Saved results must still be reset by an admin from the web app.
+   */
+  app.post('/matches/:id/cancel', { preHandler: authenticateOperator }, async (request) => {
+    const { id } = request.params as { id: string };
+    const db = await getDb();
+    const bundle = await matchBundle(db, id);
+    if (!assertDeviceScope(request, bundle.event.competitionId)) {
+      forbidden('Perangkat tidak terdaftar pada kompetisi ini.');
+    }
+    const row = bundle.info.row;
+    if (isTerminalStatus(row.status as MatchStatus)) {
+      conflict('Pertandingan sudah selesai. Minta admin mereset hasilnya.');
+    }
+    assertDeviceTatami(request, row.tatami);
+    const nextStatus = row.entryAId && row.entryBId ? 'ready' : 'pending';
+    await db
+      .update(matches)
+      .set({
+        status: nextStatus,
+        startedAt: null,
+        scoreA: null,
+        scoreB: null,
+        result: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(matches.id, id));
+    emitEvent(bundle.event.id, 'match:update', {
+      eventId: bundle.event.id,
+      matchId: id,
+      status: 'reset',
+    });
+    return { ok: true, matchId: id, status: nextStatus };
+  });
+
   app.post('/matches/:id/reset', { preHandler: app.requireAdmin }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();

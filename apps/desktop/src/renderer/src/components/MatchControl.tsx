@@ -7,6 +7,7 @@ import {
   Sparkles,
   TimerReset,
   Trophy,
+  XCircle,
 } from 'lucide-react';
 import {
   addKumiteScore,
@@ -18,10 +19,14 @@ import {
   createKumiteState,
   endKumite,
   pauseKumite,
+  removeKumiteScore,
   resetKumiteTimer,
   setKataJudgeScore,
+  setKataJudges,
+  setKataMode,
   setKataVotes,
   setKataWinner,
+  setKumiteDuration,
   setKumiteWinner,
   setSenshu,
   startKumite,
@@ -35,6 +40,7 @@ import {
 import type { ScoreboardNextUp } from '@karate/scoreboard';
 import {
   ApiError,
+  cancelMatch,
   startMatch,
   submitLiveState,
   submitResult,
@@ -147,6 +153,7 @@ export function MatchControl({
     match.discipline === 'kata' ? hydrateKata(match) : null,
   );
   const [saving, setSaving] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const kumiteRef = useRef(kumite);
   const kataRef = useRef(kata);
@@ -271,6 +278,26 @@ export function MatchControl({
     pushState(next, immediate);
   };
 
+  /**
+   * Timer/duration changes before the match starts are local setup only.
+   * Sending them to /state would stamp a start time on a match the operator
+   * has not begun yet. Once the match is running, paused, or ended, every
+   * clock change has to reach the API and the public scoreboard.
+   */
+  const updateKumiteSetup = (next: KumiteState) => {
+    setKumite(next);
+    if (kumite?.status !== 'idle' || next.status !== 'idle') {
+      pushState(next, true);
+    }
+  };
+
+  const updateKataSetup = (next: KataState) => {
+    setKata(next);
+    if (kata?.status !== 'idle' || next.status !== 'idle') {
+      pushState(next, true);
+    }
+  };
+
   const beginMatch = () => {
     if (!kumite) return;
     updateKumite(startKumite(kumite), true);
@@ -372,6 +399,40 @@ export function MatchControl({
     }
   };
 
+  const resetLocal = () => {
+    if (kumite) {
+      setKumite(createKumiteState(match.id, match.durationSec));
+      return;
+    }
+    if (kata) {
+      setKata(createKataState(match.id, match.kataMode, match.judgesCount));
+    }
+  };
+
+  const cancelCurrentMatch = async () => {
+    if (cancelling) return;
+    if (!window.confirm('Batalkan pertandingan ini? Skor dan timer akan dikosongkan, dan match kembali ke antrean tatami.')) {
+      return;
+    }
+    if (!online) {
+      notify('Batalkan pertandingan membutuhkan koneksi ke server. Periksa jaringan terlebih dahulu.', 'error');
+      return;
+    }
+    setCancelling(true);
+    window.clearTimeout(syncTimer.current);
+    pendingSync.current = false;
+    try {
+      await cancelMatch(session.token, match.id);
+      resetLocal();
+      onSaved();
+      notify(`M${match.matchNo} dibatalkan dan dikembalikan ke antrean.`, 'success');
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : 'Gagal membatalkan pertandingan.', 'error');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl animate-fade">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -379,30 +440,35 @@ export function MatchControl({
           <div className="flex flex-wrap items-center gap-2">
             <DisciplinePill discipline={match.discipline} />
             <StatusPill status={match.status} />
-            <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-white/35">
               M{match.matchNo} · {match.label}
             </span>
             {match.isBronze ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-amber-700 ring-1 ring-amber-200">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-amber-300 ring-1 ring-amber-400/25">
                 <Trophy className="size-2.5" /> Juara 3
               </span>
             ) : null}
           </div>
-          <h1 className="mt-1.5 font-display text-[2rem] font-bold uppercase leading-none tracking-tight">
+          <h1 className="mt-1.5 font-display text-[2rem] font-bold uppercase leading-none tracking-tight text-white">
             {match.eventName}
           </h1>
-          <p className="mt-1 text-[12px] text-slate-500">
+          <p className="mt-1 text-[12px] text-white/40">
             {match.a?.contingent || 'AKA'} vs {match.b?.contingent || 'AO'}
             {match.tatami ? ` · Tatami ${match.tatami}` : ' · Belum dijadwalkan'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700 ring-1 ring-emerald-200">
-            <span className="size-1.5 rounded-full bg-emerald-500" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300 ring-1 ring-emerald-400/25">
+            <span className="size-1.5 rounded-full bg-emerald-400" />
             Tatami {session.device.tatami}
           </span>
-          <Button variant="outline" size="sm" onClick={onOpenDisplay}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onOpenDisplay}
+            className="border-white/15 bg-white/[0.06] text-white/80 hover:border-white/25 hover:bg-white/10"
+          >
             <MonitorPlay className="size-3.5" />
             {displayOpen ? 'Layar aktif' : 'Buka layar'}
           </Button>
@@ -414,6 +480,7 @@ export function MatchControl({
           match={match}
           state={kumite}
           onScore={(side, points) => updateKumite(addKumiteScore(kumite, side, points))}
+          onRemoveScore={(side) => updateKumite(removeKumiteScore(kumite, side))}
           onPenalty={(side, type) => {
             const next = addPenalty(kumite, side, type);
             updateKumite(next, next.status === 'ended');
@@ -426,8 +493,9 @@ export function MatchControl({
             else if (kumite.status === 'idle') beginMatch();
             else updateKumite(startKumite(kumite), true);
           }}
-          onResetTimer={() => updateKumite(resetKumiteTimer(kumite), true)}
-          onAdjust={(delta) => updateKumite(adjustKumiteClock(kumite, delta), true)}
+          onResetTimer={() => updateKumiteSetup(resetKumiteTimer(kumite))}
+          onAdjust={(delta) => updateKumiteSetup(adjustKumiteClock(kumite, delta))}
+          onDuration={(seconds) => updateKumiteSetup(setKumiteDuration(kumite, seconds))}
           onEnd={() => updateKumite(endKumite(kumite), true)}
           onWinner={(winner) => updateKumite(setKumiteWinner(kumite, winner), true)}
         />
@@ -439,17 +507,19 @@ export function MatchControl({
             updateKata(setKataJudgeScore(kata, side, index, technical, athletic))
           }
           onVotes={(side, votes) => updateKata(setKataVotes(kata, side, votes))}
+          onMode={(mode) => updateKataSetup(setKataMode(kata, mode))}
+          onJudges={(count) => updateKataSetup(setKataJudges(kata, count))}
           onWinner={(winner) => updateKata(setKataWinner(kata, winner), true)}
         />
       ) : null}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/60 px-4 py-3">
-        <div className="flex items-center gap-2 text-[11px] text-slate-500">
-          <Sparkles className="size-3.5 text-amber-500" />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+        <div className="flex items-center gap-2 text-[11px] text-white/40">
+          <Sparkles className="size-3.5 text-amber-400" />
           {online ? (
             <span>Perubahan skor dikirim langsung ke halaman live.</span>
           ) : (
-            <span className="flex items-center gap-1.5 text-amber-700">
+            <span className="flex items-center gap-1.5 text-amber-300">
               <CloudOff className="size-3.5" /> Offline — penilaian tetap tersimpan lokal.
             </span>
           )}
@@ -458,24 +528,32 @@ export function MatchControl({
           <Button
             variant="ghost"
             size="sm"
+            onClick={() => void cancelCurrentMatch()}
+            disabled={cancelling || saving}
+            className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+            title="Batalkan pertandingan dan kembalikan ke antrean"
+          >
+            <XCircle className="size-3.5" />
+            {cancelling ? 'Membatalkan...' : 'Batalkan'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => {
               if (kumite) {
-                const fresh = createKumiteState(match.id, match.durationSec);
-                setKumite(fresh);
-                pushState(fresh, true);
+                setKumite(createKumiteState(match.id, match.durationSec));
               } else if (kata) {
-                const fresh = createKataState(match.id, match.kataMode, match.judgesCount);
-                setKata(fresh);
-                pushState(fresh, true);
+                setKata(createKataState(match.id, match.kataMode, match.judgesCount));
               }
             }}
             title="Kosongkan penilaian lokal"
+            className="text-white/50 hover:bg-white/10 hover:text-white"
           >
             <TimerReset className="size-3.5" />
             Bersihkan
           </Button>
           <Button
-            variant="primary"
+            variant="gold"
             onClick={() => void (kumite ? saveKumite() : saveKata())}
             disabled={saving || !(kumite ? kumite.winner : kata?.winner)}
           >
@@ -485,7 +563,7 @@ export function MatchControl({
         </div>
       </div>
 
-      <p className="mt-3 text-center text-[10px] uppercase tracking-[0.16em] text-slate-400">
+      <p className="mt-3 text-center text-[10px] uppercase tracking-[0.16em] text-white/25">
         {kumite
           ? 'Skor otomatis menjadi senshu untuk poin pertama · Penalti menyesuaikan aturan WKF'
           : 'Nilai teknik dan atletik dibulatkan ke satu desimal · Pemenang dihitung otomatis'}

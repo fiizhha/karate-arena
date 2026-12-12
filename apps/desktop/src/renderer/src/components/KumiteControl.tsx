@@ -23,17 +23,20 @@ import type { OperatorMatch } from '../lib/pack';
 import { Button, SectionLabel } from './ui';
 
 const PENALTIES: PenaltyType[] = ['chukoku', 'keikoku', 'hansoku_chui', 'hansoku', 'shikkaku'];
+const DURATION_PRESETS = [60, 90, 120, 150, 180] as const;
 
 interface KumiteControlProps {
   match: OperatorMatch;
   state: KumiteState;
   onScore: (side: Side, points: 1 | 2 | 3) => void;
+  onRemoveScore: (side: Side) => void;
   onPenalty: (side: Side, type: PenaltyType) => void;
   onSenshu: (side: Side) => void;
   onVideoReview: (side: Side) => void;
   onToggleTimer: () => void;
   onResetTimer: () => void;
   onAdjust: (deltaMs: number) => void;
+  onDuration: (seconds: number) => void;
   onEnd: () => void;
   onWinner: (winner: Side | 'draw') => void;
 }
@@ -43,6 +46,7 @@ function SidePanel({
   match,
   state,
   onScore,
+  onRemoveScore,
   onPenalty,
   onSenshu,
   onVideoReview,
@@ -51,6 +55,7 @@ function SidePanel({
   match: OperatorMatch;
   state: KumiteState;
   onScore: (side: Side, points: 1 | 2 | 3) => void;
+  onRemoveScore: (side: Side) => void;
   onPenalty: (side: Side, type: PenaltyType) => void;
   onSenshu: (side: Side) => void;
   onVideoReview: (side: Side) => void;
@@ -65,9 +70,9 @@ function SidePanel({
       className={clsx(
         'relative overflow-hidden rounded-2xl border p-3.5',
         isAka
-          ? 'border-red-200 bg-[linear-gradient(160deg,rgba(254,226,226,0.75),rgba(255,255,255,0.9))]'
-          : 'border-blue-200 bg-[linear-gradient(160deg,rgba(219,234,254,0.75),rgba(255,255,255,0.9))]',
-        won && 'ring-2 ring-amber-400/80',
+          ? 'border-red-400/25 bg-[linear-gradient(160deg,rgba(220,38,38,0.16),rgba(13,21,38,0.9)_58%)]'
+          : 'border-blue-400/25 bg-[linear-gradient(160deg,rgba(37,99,235,0.16),rgba(13,21,38,0.9)_58%)]',
+        won && 'ring-2 ring-amber-300/70',
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -75,15 +80,15 @@ function SidePanel({
           className={clsx(
             'rounded-full px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] ring-1',
             isAka
-              ? 'bg-red-100 text-red-700 ring-red-200'
-              : 'bg-blue-100 text-blue-700 ring-blue-200',
+              ? 'bg-red-500/15 text-red-300 ring-red-400/30'
+              : 'bg-blue-500/15 text-blue-300 ring-blue-400/30',
           )}
         >
           {isAka ? 'AKA' : 'AO'}
         </span>
         <div className="flex items-center gap-1">
           {data.senshu ? (
-            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-700 ring-1 ring-amber-200">
+            <span className="rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-300 ring-1 ring-amber-400/30">
               Senshu
             </span>
           ) : null}
@@ -96,20 +101,20 @@ function SidePanel({
       </div>
 
       <div className="mt-2 min-h-[46px]">
-        <p className="truncate font-display text-[1.35rem] font-bold uppercase leading-tight text-ink">
+        <p className="truncate font-display text-[1.35rem] font-bold uppercase leading-tight text-white">
           {athlete?.name ?? 'Menunggu'}
         </p>
-        <p className="truncate text-[10px] uppercase tracking-[0.12em] text-slate-400">
+        <p className="truncate text-[10px] uppercase tracking-[0.12em] text-white/40">
           {athlete?.contingent ?? 'Peserta belum ditentukan'}
         </p>
       </div>
 
       <div className="mt-1 flex items-end justify-between">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">Skor</p>
+        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Skor</p>
         <p
           className={clsx(
             'font-display text-[4.2rem] font-bold leading-[0.8] tabular-nums',
-            isAka ? 'text-red-600' : 'text-blue-600',
+            isAka ? 'text-red-400' : 'text-blue-400',
           )}
         >
           {data.score}
@@ -117,28 +122,38 @@ function SidePanel({
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-1.5">
-        {([1, 2, 3] as const).map((points) => (
+        {(
+          [
+            [1, 'YUKO'],
+            [2, 'WAZA-ARI'],
+            [3, 'IPPON'],
+          ] as const
+        ).map(([points, label]) => (
           <button
             key={points}
             type="button"
             onClick={() => onScore(side, points)}
-            className={clsx('score-key', isAka ? 'score-key-aka' : 'score-key-ao')}
-            aria-label={`Tambah ${points} poin untuk ${isAka ? 'AKA' : 'AO'}`}
+            className={clsx(
+              'score-key flex-col gap-0.5 text-[11px] leading-none',
+              isAka ? 'score-key-aka' : 'score-key-ao',
+            )}
+            aria-label={`Tambah ${label} (${points} poin) untuk ${isAka ? 'AKA' : 'AO'}`}
           >
-            +{points}
+            <span>{label}</span>
+            <span className="text-[10px] font-bold opacity-60">+{points}</span>
           </button>
         ))}
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-1.5">
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
         <button
           type="button"
           onClick={() => onSenshu(side)}
           className={clsx(
             'flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-semibold transition active:scale-[0.97]',
             data.senshu
-              ? 'border-amber-300 bg-amber-100 text-amber-800'
-              : 'border-line bg-white text-slate-600 hover:border-amber-200 hover:bg-amber-50',
+              ? 'border-amber-300/50 bg-amber-400/15 text-amber-200'
+              : 'border-white/10 bg-white/[0.04] text-white/60 hover:border-amber-300/30 hover:bg-amber-400/10 hover:text-amber-200',
           )}
         >
           <Flag className="size-3.5" />
@@ -147,17 +162,26 @@ function SidePanel({
         <button
           type="button"
           onClick={() => onVideoReview(side)}
-          className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-white text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.97]"
+          className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-white/60 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white active:scale-[0.97]"
         >
           <Video className="size-3.5" />
           VR · {data.vrUsed}
+        </button>
+        <button
+          type="button"
+          onClick={() => onRemoveScore(side)}
+          disabled={data.score <= 0}
+          title="Koreksi: kurangi 1 poin. Penalti tidak berubah."
+          className="flex h-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-white/60 transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+        >
+          −1
         </button>
       </div>
 
       <div className="mt-2.5">
         <div className="flex items-center justify-between">
           <SectionLabel>Penalti</SectionLabel>
-          <span className="text-[9px] text-slate-400">
+          <span className="text-[9px] text-white/35">
             {data.penalties.length > 0
               ? data.penalties.map((penalty) => PENALTY_SHORT[penalty.type]).join(' · ')
               : 'Belum ada'}
@@ -185,12 +209,14 @@ export function KumiteControl({
   match,
   state,
   onScore,
+  onRemoveScore,
   onPenalty,
   onSenshu,
   onVideoReview,
   onToggleTimer,
   onResetTimer,
   onAdjust,
+  onDuration,
   onEnd,
   onWinner,
 }: KumiteControlProps) {
@@ -209,6 +235,7 @@ export function KumiteControl({
           match={match}
           state={state}
           onScore={onScore}
+          onRemoveScore={onRemoveScore}
           onPenalty={onPenalty}
           onSenshu={onSenshu}
           onVideoReview={onVideoReview}
@@ -265,6 +292,32 @@ export function KumiteControl({
               {state.running ? <Pause className="size-4" /> : <Play className="size-4" />}
               {state.running ? 'Jeda' : state.status === 'idle' ? 'Mulai' : 'Lanjutkan'}
             </Button>
+            <div className="grid grid-cols-5 gap-1">
+              {DURATION_PRESETS.map((seconds) => {
+                const active = state.durationMs === seconds * 1000;
+                return (
+                  <button
+                    key={seconds}
+                    type="button"
+                    onClick={() => onDuration(seconds)}
+                    disabled={state.status !== 'idle'}
+                    title={
+                      state.status === 'idle'
+                        ? `Atur durasi ${seconds} detik`
+                        : 'Jeda dan reset pertandingan untuk mengubah durasi'
+                    }
+                    className={clsx(
+                      'h-7 rounded-md text-[9px] font-bold tabular-nums transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35',
+                      active
+                        ? 'bg-amber-300 text-amber-950'
+                        : 'bg-white/[0.06] text-white/60 hover:bg-white/10',
+                    )}
+                  >
+                    {`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
+                  </button>
+                );
+              })}
+            </div>
             <div className="grid grid-cols-3 gap-1">
               <button
                 type="button"
@@ -312,18 +365,19 @@ export function KumiteControl({
           match={match}
           state={state}
           onScore={onScore}
+          onRemoveScore={onRemoveScore}
           onPenalty={onPenalty}
           onSenshu={onSenshu}
           onVideoReview={onVideoReview}
         />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/70 px-4 py-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="size-4 text-amber-600" />
+          <ShieldAlert className="size-4 text-amber-400" />
           <div>
             <SectionLabel>Pemenang</SectionLabel>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-white/40">
               {state.manualWinner
                 ? 'Dipilih manual oleh operator'
                 : autoWinner === 'draw'
@@ -348,11 +402,11 @@ export function KumiteControl({
                 'max-w-[170px] truncate rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition',
                 state.winner === value
                   ? value === 'aka'
-                    ? 'border-red-600 bg-red-600 text-white'
+                    ? 'border-red-500 bg-red-600 text-white'
                     : value === 'ao'
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-ink bg-ink text-white'
-                  : 'border-line bg-white text-slate-600 hover:border-slate-300',
+                      ? 'border-blue-500 bg-blue-600 text-white'
+                      : 'border-white/40 bg-white/15 text-white'
+                  : 'border-white/10 bg-white/[0.04] text-white/60 hover:border-white/25 hover:text-white',
               )}
             >
               {value === 'aka' ? `AKA · ${label}` : value === 'ao' ? `AO · ${label}` : label}

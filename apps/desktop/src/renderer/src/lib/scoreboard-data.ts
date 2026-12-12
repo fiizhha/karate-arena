@@ -90,6 +90,7 @@ export function resultScoreboardData(
         aoTotal?: number;
         senshu?: 'aka' | 'ao' | null;
         penalties?: { aka?: PenaltyType[]; ao?: PenaltyType[] };
+        vrUsed?: { aka?: number; ao?: number };
         judges?: { aka?: Array<{ technical: number; athletic: number }>; ao?: Array<{ technical: number; athletic: number }> };
         votes?: { aka?: number; ao?: number };
         mode?: 'wkf' | 'flag';
@@ -145,11 +146,13 @@ export function resultScoreboardData(
       score: result?.akaScore ?? match.scoreA ?? 0,
       senshu: result?.senshu === 'aka',
       penalties: (result?.penalties?.aka ?? []).map((penalty) => PENALTY_SHORT[penalty]),
+      vrUsed: result?.vrUsed?.aka ?? 0,
     }),
     ao: sideAthlete(match.b?.name ?? 'AO', match.b?.contingent ?? '', {
       score: result?.aoScore ?? match.scoreB ?? 0,
       senshu: result?.senshu === 'ao',
       penalties: (result?.penalties?.ao ?? []).map((penalty) => PENALTY_SHORT[penalty]),
+      vrUsed: result?.vrUsed?.ao ?? 0,
     }),
     winner,
     nextUp,

@@ -119,6 +119,7 @@ export interface MatchRow {
   orderNo: number | null;
   startedAt: string | null;
   completedAt: string | null;
+  updatedAt?: string | null;
 }
 
 export interface DrawSlot {

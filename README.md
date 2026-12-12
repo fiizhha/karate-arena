@@ -140,6 +140,22 @@ berdasarkan skor/senshu atau keputusan operator. Senshu dicabut bila pemegangnya
 di 15 detik terakhir (Atoshi Baraku) atau langsung mendapat hansoku chui/hansoku; shikkaku langsung
 memberikan kemenangan kepada lawan. Waktu dapat dijeda, direset, dan disesuaikan.
 
+Operator juga dapat:
+
+- **Mengoreksi skor** dengan tombol `−1` pada panel AKA/AO tanpa mereset pertandingan. Senshu ikut
+  dibersihkan bila koreksi menghabiskan skor kedua pihak.
+- **Memilih durasi** 1:00–3:00 langsung dari panel waktu. Durasi hanya dapat diubah saat pertandingan
+  belum berjalan, dan berlaku untuk pertandingan tersebut tanpa mengubah pengaturan nomor.
+- **Membatalkan pertandingan** yang belum disimpan. Pertandingan kembali ke antrean tatami, skor dan
+  timer dikosongkan; hasil yang sudah tersimpan tetap hanya dapat direset oleh admin.
+- Label penalti ringkas `C1/C2/C3/H/S` dipakai di panel operator, papan skor, dan halaman live agar
+  muat di layar tatami.
+
+Papan skor desktop menampilkan penalti dalam lima slot tetap dan penanda senshu berbentuk segitiga.
+Saat hasil disimpan, layar penonton beralih ke layar pemenang berisi nama, kontingen, dan skor akhir.
+Halaman live web menampilkan jam yang terus berjalan dari snapshot operator, penalti, senshu, dan
+jumlah video review untuk setiap tatami.
+
 ### Ekspor bagan ke Google Sheets
 
 Spreadsheet panitia menjadi tujuan ekspor. Karena aplikasi tidak menyimpan kredensial Google,

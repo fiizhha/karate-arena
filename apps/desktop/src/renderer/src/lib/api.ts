@@ -133,6 +133,13 @@ export function startMatch(token: string, matchId: string): Promise<{ ok: boolea
   return request(`/matches/${matchId}/start`, { method: 'POST', token });
 }
 
+export function cancelMatch(
+  token: string,
+  matchId: string,
+): Promise<{ ok: boolean; matchId: string; status: string }> {
+  return request(`/matches/${matchId}/cancel`, { method: 'POST', token });
+}
+
 export function submitLiveState(
   token: string,
   matchId: string,

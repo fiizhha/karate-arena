@@ -204,16 +204,24 @@ export function OperatorScreen({
     : '—';
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-paper">
-      <header className="flex h-[64px] shrink-0 items-center justify-between gap-4 border-b border-line bg-white/90 px-5 backdrop-blur">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-[#070c17] text-white">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse at 12% 0%, rgba(220,38,38,0.09), transparent 34%), radial-gradient(ellipse at 88% 0%, rgba(37,99,235,0.1), transparent 34%)',
+        }}
+      />
+      <header className="relative z-10 flex h-[64px] shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-[#0a1120]/90 px-5 backdrop-blur">
         <div className="flex min-w-0 items-center gap-4">
-          <Brand compact />
-          <div className="h-8 w-px bg-line" />
+          <Brand compact dark />
+          <div className="h-8 w-px bg-white/10" />
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold leading-tight text-ink">
+            <p className="truncate text-[13px] font-semibold leading-tight text-white">
               {session.competition.name}
             </p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-slate-400">
+            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-white/40">
               <Radio className="size-3" />
               {deviceLabel(session)}
             </p>
@@ -225,20 +233,30 @@ export function OperatorScreen({
             className={clsx(
               'hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ring-1 sm:inline-flex',
               online
-                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-                : 'bg-amber-50 text-amber-700 ring-amber-200',
+                ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/25'
+                : 'bg-amber-400/10 text-amber-300 ring-amber-400/25',
             )}
           >
             {online ? <Wifi className="size-3" /> : <WifiOff className="size-3" />}
             {online ? 'Tersambung' : 'Offline'}
           </span>
           {queueCount > 0 ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-700 ring-1 ring-amber-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-300 ring-1 ring-amber-400/25">
               <CloudOff className="size-3" />
               {queueCount} antrean
             </span>
           ) : null}
-          <Button variant={displayOpen ? 'primary' : 'outline'} size="sm" onClick={() => void (displayOpen ? closeDisplay() : openDisplay())} title={displayOpen ? 'Tutup layar penonton' : 'Buka layar penonton'}>
+          <Button
+            variant={displayOpen ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => void (displayOpen ? closeDisplay() : openDisplay())}
+            title={displayOpen ? 'Tutup layar penonton' : 'Buka layar penonton'}
+            className={
+              displayOpen
+                ? 'bg-amber-400 text-amber-950 hover:bg-amber-300'
+                : 'border-white/15 bg-white/[0.06] text-white/80 hover:border-white/25 hover:bg-white/10'
+            }
+          >
             <MonitorPlay className="size-3.5" />
             {displayOpen ? 'Layar aktif' : 'Tampilan'}
           </Button>
@@ -248,6 +266,7 @@ export function OperatorScreen({
             onClick={onRefresh}
             title="Muat ulang data turnamen"
             aria-label="Muat ulang data turnamen"
+            className="text-white/60 hover:bg-white/10 hover:text-white"
           >
             <RefreshCw className={clsx('size-4', refreshing && 'animate-spin')} />
           </Button>
@@ -257,6 +276,7 @@ export function OperatorScreen({
             onClick={onUnpair}
             title="Putuskan perangkat"
             aria-label="Putuskan perangkat"
+            className="text-white/60 hover:bg-white/10 hover:text-white"
           >
             <LogOut className="size-4" />
           </Button>
@@ -264,7 +284,7 @@ export function OperatorScreen({
       </header>
 
       {!online || syncError ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2 text-[12px] text-amber-800">
+        <div className="relative z-10 flex shrink-0 items-center gap-2 border-b border-amber-400/20 bg-amber-400/[0.08] px-5 py-2 text-[12px] text-amber-200">
           <CloudOff className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             {syncError ?? 'Mode offline — penilaian tetap berjalan dan akan disinkronkan otomatis.'}
@@ -275,29 +295,29 @@ export function OperatorScreen({
           <button
             type="button"
             onClick={onRefresh}
-            className="rounded-md px-2 py-0.5 font-semibold underline decoration-amber-400 underline-offset-2 hover:bg-amber-100"
+            className="rounded-md px-2 py-0.5 font-semibold underline decoration-amber-400/60 underline-offset-2 hover:bg-amber-400/10"
           >
             Coba lagi
           </button>
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[340px] shrink-0 flex-col border-r border-line bg-[#fbfaf6]/80">
-          <div className="border-b border-line/80 px-4 pb-3 pt-4">
+      <div className="relative z-10 flex min-h-0 flex-1">
+        <aside className="flex w-[340px] shrink-0 flex-col border-r border-white/10 bg-[#0a1120]/60">
+          <div className="border-b border-white/10 px-4 pb-3 pt-4">
             <div className="flex items-center justify-between">
               <div>
                 <SectionLabel>Jadwal pertandingan</SectionLabel>
-                <p className="mt-1 font-display text-xl font-bold uppercase leading-none">
+                <p className="mt-1 font-display text-xl font-bold uppercase leading-none text-white">
                   {visibleMatches.length} nomor
                 </p>
               </div>
-              <div className="flex size-9 items-center justify-center rounded-xl bg-white ring-1 ring-line">
-                <CalendarClock className="size-4 text-slate-500" />
+              <div className="flex size-9 items-center justify-center rounded-xl bg-white/[0.06] ring-1 ring-white/10">
+                <CalendarClock className="size-4 text-white/50" />
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-paper-deep/70 p-1">
+            <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-white/[0.05] p-1">
               {(
                 [
                   ['all', `Semua ${matches.length}`],
@@ -312,8 +332,8 @@ export function OperatorScreen({
                   className={clsx(
                     'rounded-md px-1 py-1.5 text-[10.5px] font-semibold transition',
                     filter === value
-                      ? 'bg-white text-ink shadow-sm ring-1 ring-line'
-                      : 'text-slate-500 hover:text-ink',
+                      ? 'bg-white/10 text-white shadow-sm ring-1 ring-white/10'
+                      : 'text-white/45 hover:text-white',
                   )}
                 >
                   {label}
@@ -324,11 +344,13 @@ export function OperatorScreen({
             <select
               value={eventFilter}
               onChange={(event) => setEventFilter(event.target.value)}
-              className="mt-2 w-full rounded-lg border border-line bg-white px-2.5 py-2 text-[11.5px] font-medium text-slate-600 focus:border-ao focus:outline-none"
+              className="mt-2 w-full rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-2 text-[11.5px] font-medium text-white/70 focus:border-blue-400/60 focus:outline-none"
             >
-              <option value="all">Semua nomor pertandingan</option>
+              <option value="all" className="bg-[#0d1526]">
+                Semua nomor pertandingan
+              </option>
               {events.map(([id, name]) => (
-                <option key={id} value={id}>
+                <option key={id} value={id} className="bg-[#0d1526]">
                   {name}
                 </option>
               ))}
@@ -338,8 +360,8 @@ export function OperatorScreen({
           <div className="scrollbar-thin min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2.5 py-3">
             {visibleMatches.length === 0 ? (
               <div className="px-3 py-10 text-center">
-                <p className="text-[12px] font-semibold text-slate-500">Tidak ada pertandingan</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                <p className="text-[12px] font-semibold text-white/60">Tidak ada pertandingan</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-white/35">
                   Ubah filter, atau minta admin menerbitkan bagan dan menjadwalkan tatami ini.
                 </p>
               </div>
@@ -355,8 +377,8 @@ export function OperatorScreen({
             )}
           </div>
 
-          <div className="border-t border-line/80 px-4 py-2.5">
-            <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <div className="border-t border-white/10 px-4 py-2.5">
+            <div className="flex items-center justify-between text-[10px] text-white/35">
               <span>{liveCount} berjalan</span>
               <span>{doneCount} selesai</span>
             </div>
@@ -418,7 +440,7 @@ export function OperatorScreen({
         </main>
       </div>
 
-      <footer className="flex h-8 shrink-0 items-center justify-between border-t border-line bg-white px-5 text-[10px] text-slate-400">
+      <footer className="relative z-10 flex h-8 shrink-0 items-center justify-between border-t border-white/10 bg-[#0a1120] px-5 text-[10px] text-white/35">
         <span className="flex items-center gap-1.5">
           <span className={clsx('size-1.5 rounded-full', online ? 'bg-emerald-500' : 'bg-amber-500')} />
           Terakhir sinkron {lastSyncLabel}
@@ -458,19 +480,19 @@ function MatchCard({
       className={clsx(
         'w-full rounded-xl border px-3 py-2.5 text-left transition',
         active
-          ? 'border-ink/80 bg-white shadow-[0_8px_24px_-18px_rgba(15,23,42,0.6)] ring-1 ring-ink/10'
-          : 'border-transparent bg-white/55 hover:border-line hover:bg-white',
+          ? 'border-amber-300/40 bg-white/[0.07] shadow-[0_10px_30px_-24px_rgba(0,0,0,0.9)] ring-1 ring-amber-300/20'
+          : 'border-transparent bg-white/[0.025] hover:border-white/10 hover:bg-white/[0.05]',
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-display text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400">
+        <span className="truncate font-display text-[11px] font-bold uppercase tracking-[0.1em] text-white/40">
           M{match.matchNo} · {match.label}
         </span>
         <StatusPill status={match.status} />
       </div>
       <div className="mt-1 flex items-center gap-1.5">
         <DisciplinePill discipline={match.discipline} className="scale-90 origin-left" />
-        <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+        <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-white/35">
           {match.eventName}
         </p>
       </div>
@@ -478,7 +500,7 @@ function MatchCard({
         <p
           className={clsx(
             'flex items-center gap-1.5 truncate text-[12.5px]',
-            akaWins ? 'font-bold text-ink' : 'text-slate-700',
+            akaWins ? 'font-bold text-white' : 'text-white/75',
           )}
         >
           <span className="size-1.5 shrink-0 rounded-full bg-aka" />
@@ -487,19 +509,19 @@ function MatchCard({
         <p
           className={clsx(
             'flex items-center gap-1.5 truncate text-[12.5px]',
-            aoWins ? 'font-bold text-ink' : 'text-slate-700',
+            aoWins ? 'font-bold text-white' : 'text-white/75',
           )}
         >
           <span className="size-1.5 shrink-0 rounded-full bg-ao" />
           {match.b?.name ?? 'Menunggu'}
         </p>
       </div>
-      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+      <div className="mt-2 flex items-center justify-between text-[10px] text-white/35">
         <span>{match.tatami ? `Tatami ${match.tatami}` : 'Belum dijadwalkan'}</span>
         {match.status === 'live' ? (
-          <span className="font-bold uppercase tracking-[0.12em] text-red-600">Live</span>
+          <span className="font-bold uppercase tracking-[0.12em] text-red-400">Live</span>
         ) : match.status === 'completed' || match.status === 'walkover' ? (
-          <span className="font-semibold tabular-nums text-slate-500">
+          <span className="font-semibold tabular-nums text-white/50">
             {match.scoreA ?? 0} — {match.scoreB ?? 0}
           </span>
         ) : match.orderNo != null ? (
@@ -524,22 +546,30 @@ function LoadingPanel({
   return (
     <div className="grid h-full min-h-[420px] place-items-center">
       <div className="max-w-sm text-center">
-        <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-white ring-1 ring-line">
-          <RefreshCw className={clsx('size-6 text-slate-400', refreshing && 'animate-spin')} />
+        <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-white/[0.06] ring-1 ring-white/10">
+          <RefreshCw className={clsx('size-6 text-white/40', refreshing && 'animate-spin')} />
         </div>
-        <h2 className="mt-4 font-display text-2xl font-bold uppercase">
+        <h2 className="mt-4 font-display text-2xl font-bold uppercase text-white">
           {refreshing ? 'Menyiapkan tatami' : 'Data belum tersedia'}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500">
+        <p className="mt-2 text-sm leading-relaxed text-white/45">
           {syncError ??
             'Mengunduh bagan dan jadwal terbaru dari server turnamen. Data akan tersimpan untuk mode offline.'}
         </p>
         <div className="mt-5 flex justify-center gap-2">
-          <Button variant="primary" onClick={onRefresh} disabled={refreshing}>
+          <Button
+            variant="gold"
+            onClick={onRefresh}
+            disabled={refreshing}
+          >
             <RefreshCw className={clsx('size-4', refreshing && 'animate-spin')} />
             Coba lagi
           </Button>
-          <Button variant="ghost" onClick={onUnpair}>
+          <Button
+            variant="ghost"
+            onClick={onUnpair}
+            className="text-white/50 hover:bg-white/10 hover:text-white"
+          >
             Putuskan
           </Button>
         </div>
@@ -578,17 +608,17 @@ function WelcomePanel({
           className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-ao/10 blur-3xl"
         />
         <div className="relative flex items-start gap-5">
-          <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-ink text-white shadow-lg">
+          <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/[0.07] text-amber-300 shadow-lg ring-1 ring-white/10">
             <Swords className="size-6" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-slate-400">
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">
               Tatami {session.device.tatami}
             </p>
-            <h1 className="mt-1 font-display text-[2.2rem] font-bold uppercase leading-none">
+            <h1 className="mt-1 font-display text-[2.2rem] font-bold uppercase leading-none text-white">
               Pilih pertandingan
             </h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-500">
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/45">
               Pilih nomor dari daftar jadwal di kiri untuk mulai menilai. Pertandingan yang
               berjalan otomatis dipilih saat aplikasi dibuka.
             </p>
@@ -597,12 +627,12 @@ function WelcomePanel({
 
         <div className="relative mt-6 grid grid-cols-3 gap-2">
           {[
-            ['Total', matches.length, 'text-ink'],
-            ['Berjalan', live.length, 'text-red-600'],
-            ['Selesai', completed.length, 'text-emerald-700'],
+            ['Total', matches.length, 'text-white'],
+            ['Berjalan', live.length, 'text-red-400'],
+            ['Selesai', completed.length, 'text-emerald-300'],
           ].map(([label, value, tone]) => (
-            <div key={String(label)} className="rounded-xl border border-line bg-[#fbfaf6] px-3 py-2.5">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">{label}</p>
+            <div key={String(label)} className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">{label}</p>
               <p className={clsx('mt-0.5 font-display text-2xl font-bold leading-none', tone)}>
                 {value}
               </p>
@@ -613,7 +643,12 @@ function WelcomePanel({
 
       <div className="mt-4 flex items-center justify-between px-1">
         <SectionLabel>Saran berikutnya</SectionLabel>
-        <Button variant="ghost" size="sm" onClick={onRefresh}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onRefresh}
+          className="text-white/50 hover:bg-white/10 hover:text-white"
+        >
           <RefreshCw className={clsx('size-3.5', refreshing && 'animate-spin')} />
           Segarkan
         </Button>
@@ -622,9 +657,9 @@ function WelcomePanel({
       <div className="mt-2 space-y-2">
         {suggestions.length === 0 ? (
           <div className="op-card px-5 py-8 text-center">
-            <Trophy className="mx-auto size-7 text-amber-500" />
-            <p className="mt-2 text-sm font-semibold text-ink">Belum ada pertandingan siap</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
+            <Trophy className="mx-auto size-7 text-amber-400" />
+            <p className="mt-2 text-sm font-semibold text-white">Belum ada pertandingan siap</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-white/40">
               Minta admin menerbitkan bagan dan menetapkan peserta. Setelah itu jadwal akan muncul
               di sini secara otomatis.
             </p>
@@ -635,22 +670,22 @@ function WelcomePanel({
               key={match.id}
               type="button"
               onClick={() => onSelect(match.id)}
-              className="op-card flex w-full items-center gap-4 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-slate-300"
+              className="op-card flex w-full items-center gap-4 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-white/20"
             >
-              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-paper-deep/60 font-display text-sm font-bold text-slate-500">
+              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/[0.06] font-display text-sm font-bold text-white/60">
                 M{match.matchNo}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <DisciplinePill discipline={match.discipline} />
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-white/35">
                     {match.eventName}
                   </p>
                 </div>
-                <p className="mt-1 truncate text-[13px] font-medium text-slate-700">
-                  <span className="font-semibold text-aka">{match.a?.name ?? 'Menunggu'}</span>
-                  <span className="px-1.5 text-slate-300">vs</span>
-                  <span className="font-semibold text-ao">{match.b?.name ?? 'Menunggu'}</span>
+                <p className="mt-1 truncate text-[13px] font-medium text-white/70">
+                  <span className="font-semibold text-red-400">{match.a?.name ?? 'Menunggu'}</span>
+                  <span className="px-1.5 text-white/20">vs</span>
+                  <span className="font-semibold text-blue-400">{match.b?.name ?? 'Menunggu'}</span>
                 </p>
               </div>
               <StatusPill status={match.status} />

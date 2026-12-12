@@ -132,6 +132,36 @@ export function addKumiteScore(
   return next;
 }
 
+/**
+ * Removes points from a side without touching the penalty list. This is the
+ * operator's score-correction path (the "-1" key on the scoring panel): a
+ * mistyped yuko/waza-ari/ippon can be taken back without resetting the whole
+ * match. Senshu is cleared when the correction leaves the side without any
+ * scoring action, because senshu cannot belong to a side that has no score
+ * while the opponent also has none. If the opponent still has points, the
+ * operator can re-assign senshu manually with the Senshu button.
+ */
+export function removeKumiteScore(
+  state: KumiteState,
+  side: Side,
+  points = 1,
+  at = nowMs(),
+): KumiteState {
+  const next = syncKumiteClock(state, at);
+  const target = side === 'aka' ? next.aka : next.ao;
+  const opponent = side === 'aka' ? next.ao : next.aka;
+  const amount = Math.max(1, Math.round(points));
+  target.score = Math.max(0, target.score - amount);
+  if (target.score === 0 && opponent.score === 0) {
+    next.aka.senshu = false;
+    next.ao.senshu = false;
+  } else if (target.senshu && target.score === 0) {
+    target.senshu = false;
+  }
+  next.updatedAt = at;
+  return next;
+}
+
 export function setSenshu(state: KumiteState, side: Side, value?: boolean): KumiteState {
   const next = cloneKumiteState(state);
   const target = side === 'aka' ? next.aka : next.ao;
@@ -141,6 +171,29 @@ export function setSenshu(state: KumiteState, side: Side, value?: boolean): Kumi
     other.senshu = false;
   }
   next.updatedAt = nowMs();
+  return next;
+}
+
+/**
+ * Applies a duration chosen by the operator for this match only. The event
+ * setting remains untouched; the chosen duration is persisted inside the
+ * match state/result JSON when the result is saved.
+ */
+export function setKumiteDuration(
+  state: KumiteState,
+  durationSec: number,
+  at = nowMs(),
+): KumiteState {
+  if (state.status === 'ended') return state;
+  const durationMs = Math.max(1, Math.round(durationSec * 1000));
+  const next = cloneKumiteState(state);
+  next.durationMs = durationMs;
+  next.remainingMs = durationMs;
+  next.remainingAtStart = durationMs;
+  next.startedAt = null;
+  next.running = false;
+  next.status = 'idle';
+  next.updatedAt = at;
   return next;
 }
 
@@ -236,6 +289,7 @@ export function toKumiteResult(state: KumiteState): KumiteResult {
       aka: synced.aka.penalties.map((p) => p.type),
       ao: synced.ao.penalties.map((p) => p.type),
     },
+    vrUsed: { aka: synced.aka.vrUsed, ao: synced.ao.vrUsed },
     durationMs: synced.durationMs,
     elapsedMs: Math.max(0, synced.durationMs - synced.remainingMs),
     manualWinner: synced.manualWinner,
@@ -250,10 +304,12 @@ export const PENALTY_LABEL: Record<PenaltyType, string> = {
   shikkaku: 'Shikkaku',
 };
 
+// WKF shorthand used on the public board and operator keys. C1/C2/C3 are more
+// explicit than C/K and match the OSS reference layout.
 export const PENALTY_SHORT: Record<PenaltyType, string> = {
-  chukoku: 'C',
-  keikoku: 'K',
-  hansoku_chui: 'HC',
+  chukoku: 'C1',
+  keikoku: 'C2',
+  hansoku_chui: 'C3',
   hansoku: 'H',
   shikkaku: 'S',
 };
@@ -347,6 +403,31 @@ export function setKataVotes(state: KataState, side: Side, votes: number): KataS
   const next = cloneKataState(state);
   const target = side === 'aka' ? next.aka : next.ao;
   target.votes = Math.max(0, Math.round(votes));
+  return recomputeKataWinner(next);
+}
+
+export function setKataMode(state: KataState, mode: KataMode): KataState {
+  if (state.status === 'ended') return state;
+  const next = cloneKataState(state);
+  next.mode = mode;
+  next.manualWinner = false;
+  return recomputeKataWinner(next);
+}
+
+export function setKataJudges(state: KataState, judgesCount: number): KataState {
+  if (state.status === 'ended') return state;
+  const count = Math.max(1, Math.min(7, Math.round(judgesCount)));
+  const next = cloneKataState(state);
+  next.judgesCount = count;
+  next.aka.scores = Array.from(
+    { length: count },
+    (_, index) => next.aka.scores[index] ?? { technical: 0, athletic: 0 },
+  );
+  next.ao.scores = Array.from(
+    { length: count },
+    (_, index) => next.ao.scores[index] ?? { technical: 0, athletic: 0 },
+  );
+  next.manualWinner = false;
   return recomputeKataWinner(next);
 }
 

@@ -17,7 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import { formatDate } from '@karate/core';
+import { formatClock, formatDate, PENALTY_SHORT, type PenaltyType } from '@karate/core';
 import { api, formatApiError } from '../../lib/api';
 import { useRoom } from '../../lib/socket';
 import { eventMeta } from '../../lib/labels';
@@ -823,8 +823,105 @@ export function LiveCompetitionPage() {
   );
 }
 
+interface LiveKumiteSide {
+  score?: number;
+  senshu?: boolean;
+  vrUsed?: number;
+  penalties?: Array<{ type?: string }>;
+}
+
+interface LiveKumiteState {
+  kind: 'kumite';
+  status?: string;
+  running?: boolean;
+  remainingMs?: number;
+  durationMs?: number;
+  aka?: LiveKumiteSide;
+  ao?: LiveKumiteSide;
+}
+
+interface LiveKataState {
+  kind: 'kata';
+  mode?: 'wkf' | 'flag';
+  status?: string;
+  aka?: { total?: number; votes?: number };
+  ao?: { total?: number; votes?: number };
+}
+
+type LiveSnapshot = LiveKumiteState | LiveKataState;
+
+function parseLiveState(result: Record<string, unknown> | null): LiveSnapshot | null {
+  if (!result || typeof result !== 'object') return null;
+  const kind = (result as { kind?: unknown }).kind;
+  return kind === 'kumite' || kind === 'kata' ? (result as unknown as LiveSnapshot) : null;
+}
+
+function penaltyLabel(type?: string): string {
+  return type && type in PENALTY_SHORT ? PENALTY_SHORT[type as PenaltyType] : '–';
+}
+
+function PenaltyStrip({
+  penalties,
+  align = 'left',
+}: {
+  penalties?: Array<{ type?: string }>;
+  align?: 'left' | 'right';
+}) {
+  if (!penalties?.length) return null;
+  return (
+    <div className={clsx('mt-2 flex flex-wrap gap-1', align === 'right' && 'justify-end')}>
+      {penalties.map((penalty, index) => (
+        <span
+          key={`${penalty.type ?? 'p'}-${index}`}
+          className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold leading-none text-amber-800 ring-1 ring-amber-200"
+          title={penalty.type}
+        >
+          {penaltyLabel(penalty.type)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function LiveClock({
+  state,
+  syncedAt,
+}: {
+  state: LiveKumiteState;
+  syncedAt?: string | null;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!state.running) return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [state.running]);
+
+  const base = Math.max(0, state.remainingMs ?? 0);
+  const synced = syncedAt ? new Date(syncedAt).getTime() : now;
+  const elapsed = state.running ? Math.max(0, now - synced) : 0;
+  const remaining = Math.max(0, base - elapsed);
+
+  return (
+    <span
+      className={clsx(
+        'font-display text-3xl font-bold leading-none tabular-nums tracking-tight',
+        remaining <= 30_000 ? 'text-rose-600' : 'text-ink',
+        !state.running && 'opacity-60',
+      )}
+    >
+      {formatClock(remaining)}
+    </span>
+  );
+}
+
 function LiveMatchCard({ match }: { match: PublicMatch }) {
   const isKata = match.discipline === 'kata';
+  const snapshot = parseLiveState(match.result);
+  const kumite = snapshot?.kind === 'kumite' ? snapshot : null;
+  const kata = snapshot?.kind === 'kata' ? snapshot : null;
+  const running = kumite ? kumite.running !== false : true;
   return (
     <article className="overflow-hidden rounded-3xl border border-rose-200 bg-white shadow-[0_20px_45px_-35px_rgba(190,18,60,0.6)]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 bg-rose-50/70 px-4 py-2.5">
@@ -846,61 +943,95 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-stretch">
         <div className="bg-gradient-to-br from-red-50 to-white p-4">
-          <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-aka">Aka</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-aka">Aka</p>
+            {kumite?.aka?.senshu ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-amber-800 ring-1 ring-amber-200">
+                Senshu
+              </span>
+            ) : null}
+          </div>
           <p className="mt-1.5 text-[15px] font-bold leading-tight text-ink">
             {match.a?.name ?? 'BYE'}
           </p>
           <p className="mt-0.5 truncate text-[10px] uppercase tracking-wide text-slate-400">
             {match.a?.contingent ?? '—'}
           </p>
+          <PenaltyStrip penalties={kumite?.aka?.penalties} />
         </div>
-        <div className="flex flex-col items-center justify-center border-x border-line/70 bg-[#fbfaf6] px-4 py-3">
+        <div className="flex min-w-[104px] flex-col items-center justify-center gap-1 border-x border-line/70 bg-[#fbfaf6] px-4 py-3">
           {isKata ? (
             <>
               <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                Kata
+                {kata?.mode === 'flag' ? 'Bendera' : 'Kata'}
               </span>
-              <span className="mt-1 font-display text-3xl font-bold leading-none text-ink">
-                {match.scoreA ?? 0}
-                <span className="mx-1 text-lg text-slate-300">:</span>
-                {match.scoreB ?? 0}
+              <span className="font-display text-xl font-bold leading-none tabular-nums text-ink">
+                {kata?.mode === 'flag'
+                  ? `${kata?.aka?.votes ?? match.scoreA ?? 0} : ${kata?.ao?.votes ?? match.scoreB ?? 0}`
+                  : `${(kata?.aka?.total ?? match.scoreA ?? 0).toFixed(2)} : ${(kata?.ao?.total ?? match.scoreB ?? 0).toFixed(2)}`}
+              </span>
+              <span className="text-[8.5px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                {kata?.mode === 'flag' ? 'Suara juri' : 'Total nilai'}
               </span>
             </>
           ) : (
-            <span className="font-display text-4xl font-bold leading-none tracking-tight text-ink">
-              <span className="text-aka">{match.scoreA ?? 0}</span>
-              <span className="mx-1.5 text-2xl text-slate-300">:</span>
-              <span className="text-ao">{match.scoreB ?? 0}</span>
-            </span>
+            <>
+              {kumite ? <LiveClock state={kumite} syncedAt={match.updatedAt} /> : null}
+              <span className="font-display text-3xl font-bold leading-none tracking-tight text-ink">
+                <span className="text-aka">{kumite?.aka?.score ?? match.scoreA ?? 0}</span>
+                <span className="mx-1.5 text-xl text-slate-300">:</span>
+                <span className="text-ao">{kumite?.ao?.score ?? match.scoreB ?? 0}</span>
+              </span>
+              <span className="text-[8.5px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                {running ? 'Waktu berjalan' : 'Jeda'}
+              </span>
+            </>
           )}
-          <span className="mt-1 text-[8.5px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            {isKata ? 'Penilaian juri' : 'Poin'}
-          </span>
         </div>
         <div className="bg-gradient-to-bl from-blue-50 to-white p-4 text-right">
-          <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-ao">Ao</p>
+          <div className="flex items-center justify-between gap-2">
+            {kumite?.ao?.senshu ? (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-amber-800 ring-1 ring-amber-200">
+                Senshu
+              </span>
+            ) : (
+              <span />
+            )}
+            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-ao">Ao</p>
+          </div>
           <p className="mt-1.5 text-[15px] font-bold leading-tight text-ink">
             {match.b?.name ?? 'BYE'}
           </p>
           <p className="mt-0.5 truncate text-[10px] uppercase tracking-wide text-slate-400">
             {match.b?.contingent ?? '—'}
           </p>
+          <PenaltyStrip penalties={kumite?.ao?.penalties} align="right" />
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-line bg-white px-4 py-2">
         <span className="inline-flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-rose-600">
-          <CircleDot className="size-3 animate-pulse" /> Pertandingan berlangsung
+          <CircleDot className="size-3 animate-pulse" />
+          {isKata
+            ? kata?.mode === 'flag'
+              ? `Voting bendera · ${kata?.aka?.votes ?? 0} : ${kata?.ao?.votes ?? 0}`
+              : 'Penilaian juri berlangsung'
+            : running
+              ? 'Pertandingan berlangsung'
+              : 'Waktu dijeda'}
         </span>
-        {match.startedAt ? (
-          <span className="text-[9.5px] tabular-nums text-slate-400">
-            Mulai{' '}
-            {new Date(match.startedAt).toLocaleTimeString('id-ID', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </span>
-        ) : null}
+        <div className="flex items-center gap-2 text-[9.5px] tabular-nums text-slate-400">
+          {kumite ? <span>VR {kumite.aka?.vrUsed ?? 0} : {kumite.ao?.vrUsed ?? 0}</span> : null}
+          {match.startedAt ? (
+            <span>
+              Mulai{' '}
+              {new Date(match.startedAt).toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+          ) : null}
+        </div>
       </div>
     </article>
   );

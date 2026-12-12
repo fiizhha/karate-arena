@@ -63,18 +63,32 @@ const SIDE_STYLES = {
   },
 } as const;
 
+const PENALTY_SLOTS = ['C1', 'C2', 'C3', 'H', 'S'] as const;
+
 function PenaltyChips({ penalties }: { penalties?: string[] }) {
-  if (!penalties?.length) return <span className="text-white/25">—</span>;
+  const counts = new Map<string, number>();
+  for (const penalty of penalties ?? []) {
+    counts.set(penalty, (counts.get(penalty) ?? 0) + 1);
+  }
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {penalties.map((penalty, index) => (
-        <span
-          key={`${penalty}-${index}`}
-          className="rounded-md bg-amber-400/15 px-1.5 py-0.5 font-display text-[13px] font-bold leading-none text-amber-300 ring-1 ring-amber-300/30"
-        >
-          {penalty}
-        </span>
-      ))}
+      {PENALTY_SLOTS.map((label) => {
+        const count = counts.get(label) ?? 0;
+        return (
+          <span
+            key={label}
+            className={clsx(
+              'grid h-6 min-w-8 place-items-center rounded-md px-1 font-display text-[12px] font-bold leading-none ring-1',
+              count > 0
+                ? 'bg-amber-400/20 text-amber-200 ring-amber-300/40'
+                : 'bg-white/[0.03] text-white/20 ring-white/10',
+            )}
+          >
+            {label}
+            {count > 1 ? <span className="ml-0.5 text-[8px]">×{count}</span> : null}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -239,14 +253,22 @@ function AthletePanel({
               Video review · {athlete?.vrUsed ?? 0}
             </p>
           </div>
-          <p
-            className={clsx(
-              'font-display text-[clamp(6rem,13vw,12rem)] font-bold leading-[0.72] tabular-nums',
-              styles.accent,
-            )}
-          >
-            {athlete?.score ?? 0}
-          </p>
+          <div className="relative shrink-0">
+            {athlete?.senshu ? (
+              <span
+                aria-label="Senshu"
+                className="absolute -left-5 top-1 size-0 border-x-[9px] border-b-[15px] border-x-transparent border-b-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.5)]"
+              />
+            ) : null}
+            <p
+              className={clsx(
+                'font-display text-[clamp(6rem,13vw,12rem)] font-bold leading-[0.72] tabular-nums',
+                styles.accent,
+              )}
+            >
+              {athlete?.score ?? 0}
+            </p>
+          </div>
         </div>
       )}
     </section>
@@ -262,6 +284,108 @@ function LiveDot({ label = 'Live' }: { label?: string }) {
       </span>
       {label}
     </span>
+  );
+}
+
+function TrophyMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+      <path d="M8 5H4.8A2.8 2.8 0 0 0 7 9h1M16 5h3.2A2.8 2.8 0 0 1 17 9h-1" />
+      <path d="M12 13v4M8.5 20h7M10 17h4l1 3H9l1-3Z" />
+    </svg>
+  );
+}
+
+function WinnerOverlay({ data, winner }: { data: ScoreboardData; winner: ScoreboardSide | 'draw' }) {
+  const side = winner === 'draw' ? null : winner;
+  const athlete = side === 'aka' ? data.aka : side === 'ao' ? data.ao : null;
+  const flagKata = data.kind === 'kata' && data.kataMode === 'flag';
+  const displayScore = (candidate?: ScoreboardAthlete | null) =>
+    flagKata ? candidate?.votes ?? 0 : candidate?.score ?? 0;
+  const accent = side === 'aka' ? 'text-red-300' : side === 'ao' ? 'text-blue-300' : 'text-white/70';
+  const accentRing =
+    side === 'aka'
+      ? 'bg-red-500/15 text-red-300 ring-red-400/40'
+      : side === 'ao'
+        ? 'bg-blue-500/15 text-blue-300 ring-blue-400/40'
+        : 'bg-white/10 text-white/70 ring-white/20';
+
+  return (
+    <div className="absolute inset-0 z-20 grid place-items-center px-6 text-center">
+      <div aria-hidden="true" className="absolute inset-0 bg-[#050b18]/90 backdrop-blur-[2px]" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0"
+        style={{
+          backgroundImage:
+            winner === 'aka'
+              ? 'radial-gradient(ellipse at 50% 42%, rgba(220,38,38,0.26), transparent 46%)'
+              : winner === 'ao'
+                ? 'radial-gradient(ellipse at 50% 42%, rgba(37,99,235,0.26), transparent 46%)'
+                : 'radial-gradient(ellipse at 50% 42%, rgba(245,158,11,0.18), transparent 46%)',
+        }}
+      />
+      <div className="relative flex flex-col items-center">
+        <span className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.32em] text-white/50">
+          {side ? `${SIDE_STYLES[side].label} · Pemenang` : 'Hasil pertandingan'}
+        </span>
+        <div
+          className={clsx(
+            'mt-7 grid size-20 place-items-center rounded-full ring-2 sm:size-24',
+            accentRing,
+          )}
+        >
+          <TrophyMark className="size-10 sm:size-12" />
+        </div>
+        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.42em] text-amber-300/80">
+          Pemenang
+        </p>
+        <h1
+          className={clsx(
+            'mt-3 max-w-[16ch] font-display text-[clamp(3.4rem,9vw,9rem)] font-bold uppercase leading-[0.84]',
+            side ? 'text-white' : 'text-amber-100',
+          )}
+        >
+          {winner === 'draw' ? 'Seri' : athlete?.name ?? 'Pemenang'}
+        </h1>
+        <p className="mt-3 text-[clamp(0.8rem,1.4vw,1.15rem)] font-medium uppercase tracking-[0.26em] text-white/45">
+          {winner === 'draw' ? 'Hasil imbang' : athlete?.contingent || '—'}
+        </p>
+
+        {winner !== 'draw' ? (
+          <div className="mt-8 flex items-stretch overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-2xl">
+            <div className={clsx('px-7 py-4 sm:px-9', side === 'aka' && 'bg-red-500/10')}>
+              <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-red-300/70">Aka</p>
+              <p className={clsx('mt-1 font-display text-4xl font-bold leading-none tabular-nums sm:text-5xl', side === 'aka' ? 'text-red-300' : 'text-white/45')}>
+                {displayScore(data.aka)}
+              </p>
+              <p className="mt-1 max-w-24 truncate text-[9px] uppercase tracking-[0.12em] text-white/35">
+                {data.aka?.name ?? 'AKA'}
+              </p>
+            </div>
+            <div className="grid place-items-center border-x border-white/10 px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-white/25">
+              vs
+            </div>
+            <div className={clsx('px-7 py-4 sm:px-9', side === 'ao' && 'bg-blue-500/10')}>
+              <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-blue-300/70">Ao</p>
+              <p className={clsx('mt-1 font-display text-4xl font-bold leading-none tabular-nums sm:text-5xl', side === 'ao' ? 'text-blue-300' : 'text-white/45')}>
+                {displayScore(data.ao)}
+              </p>
+              <p className="mt-1 max-w-24 truncate text-[9px] uppercase tracking-[0.12em] text-white/35">
+                {data.ao?.name ?? 'AO'}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        <p className={clsx('mt-7 text-[10px] font-semibold uppercase tracking-[0.28em]', accent)}>
+          Hasil resmi
+          {data.tatami ? ` · Tatami ${data.tatami}` : ''}
+          {data.eventName ? ` · ${data.eventName}` : ''}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -495,6 +619,8 @@ export function Scoreboard({ data }: { data: ScoreboardData }) {
         <span>Tatami Arena · Papan Skor Resmi</span>
         <span>{data.status === 'ended' ? 'Hasil tersimpan' : 'Siaran langsung'}</span>
       </footer>
+
+      {winner ? <WinnerOverlay data={data} winner={winner} /> : null}
     </div>
   );
 }

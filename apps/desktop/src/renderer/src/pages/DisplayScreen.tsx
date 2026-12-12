@@ -20,12 +20,12 @@ export function DisplayScreen() {
   }, []);
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[#050b18]">
+    <div className="group relative h-dvh w-screen overflow-hidden bg-[#050b18]">
       <Scoreboard data={data ?? FALLBACK} />
       <button
         type="button"
         onClick={() => void window.tatamiDesktop?.closeDisplay()}
-        className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70 opacity-0 backdrop-blur transition hover:bg-black/60 hover:text-white focus:opacity-100 group-hover:opacity-100"
+        className="absolute right-3 top-3 z-50 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70 opacity-0 backdrop-blur transition hover:bg-black/60 hover:text-white focus:opacity-100 group-hover:opacity-100"
         title="Tutup tampilan (F11 untuk layar penuh, Esc untuk keluar)"
       >
         <MonitorX className="size-3.5" />
