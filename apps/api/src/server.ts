@@ -34,7 +34,7 @@ export async function buildServer() {
   });
 
   const allowedOrigins = env.isProduction
-    ? [env.webOrigin, env.publicUrl, 'null']
+    ? [env.webOrigin, env.publicUrl, 'null', 'file://']
     : true;
 
   await app.register(cors, {

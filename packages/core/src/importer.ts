@@ -367,11 +367,25 @@ export function parseSheet(rows: Cell[][], sheetName?: string | null): ImportPre
 
   if (events.length === 0) {
     events = flatHeaderPresent ? parseRekapRows(rows) : parseFlatRows(rows);
-    format = events.length > 0 ? (flatHeaderPresent ? 'rekap' : 'flat') : 'unknown';
+    if (events.length > 0) {
+      format = flatHeaderPresent ? 'rekap' : 'flat';
+    } else if (structuredHeaderPresent) {
+      format = 'template';
+    } else if (flatHeaderPresent) {
+      format = 'flat';
+    } else {
+      format = 'unknown';
+    }
   }
 
   if (events.length === 0) {
-    warnings.push('Tidak ada tabel peserta yang dikenali. Pastikan ada baris header NO / NAMA / KONTINGEN.');
+    warnings.push(
+      structuredHeaderPresent
+        ? 'Template sudah dikenali, tetapi belum ada baris peserta yang diisi.'
+        : flatHeaderPresent
+          ? 'Header peserta sudah dikenali, tetapi belum ada baris peserta yang diisi.'
+          : 'Tidak ada tabel peserta yang dikenali. Pastikan ada baris header NO / NAMA / KONTINGEN.',
+    );
   }
 
   for (const event of events) {

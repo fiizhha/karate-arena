@@ -23,6 +23,9 @@ di Supabase. Aplikasi desktop operator tetap dapat digunakan dan diarahkan ke al
    | `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` |
    | `VITE_SUPABASE_ANON_KEY` | **Project Settings -> API -> anon public** |
 
+   Bila password database mengandung karakter khusus (`@`, `:`, `/`, `#`, `?`), tulis dalam
+   bentuk URL-encoded, misalnya `@` menjadi `%40`.
+
 ## 2. Buat skema dan akun admin
 
 Jalankan sekali dari komputer yang memiliki Node.js 22. Gunakan connection string **port 5432**
@@ -52,6 +55,10 @@ npm run db:setup
 
 Perintah ini membuat tabel, akun admin, dan (bila `SEED_DEMO=true`) data contoh. Untuk turnamen
 nyata biarkan `SEED_DEMO=false`.
+
+> Database Supabase baru mulai kosong. Data turnamen yang sudah tersimpan di PGlite lokal
+> **tidak** ikut terunggah; impor ulang peserta dengan template, atau selesaikan turnamen lokal
+> sebelum berpindah. Skrip migrasi data lama dapat ditambahkan terpisah bila diperlukan.
 
 ## 3. Aktifkan Realtime dan akses baca
 

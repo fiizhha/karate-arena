@@ -103,7 +103,7 @@ const TAB_ITEMS = [
   { value: 'pengaturan', label: 'Pengaturan' },
 ];
 
-const TATAMI_OPTIONS = Array.from({ length: 12 }, (_value, index) => index + 1);
+const TATAMI_OPTIONS = Array.from({ length: 20 }, (_value, index) => index + 1);
 
 export function CompetitionPage() {
   const { competitionId = '' } = useParams();
@@ -228,14 +228,25 @@ export function CompetitionPage() {
 
   const scheduleGroups = useMemo(() => {
     const matches = scheduleQuery.data?.matches ?? [];
-    const groups = new Map<number, ScheduleMatch[]>();
+    const groups = new Map<number, { events: EventSummary[]; matches: ScheduleMatch[] }>();
+    const groupFor = (tatami: number) => {
+      let group = groups.get(tatami);
+      if (!group) {
+        group = { events: [], matches: [] };
+        groups.set(tatami, group);
+      }
+      return group;
+    };
+    for (const event of events) {
+      if (event.tatami == null) continue;
+      groupFor(event.tatami).events.push(event);
+    }
     for (const match of matches) {
       if (match.tatami == null) continue;
-      const key = match.tatami;
-      (groups.get(key) ?? groups.set(key, []).get(key)!).push(match);
+      groupFor(match.tatami).matches.push(match);
     }
     return [...groups.entries()].sort((a, b) => a[0] - b[0]);
-  }, [scheduleQuery.data]);
+  }, [events, scheduleQuery.data]);
 
   const unplacedEvents = useMemo(() => events.filter((event) => event.tatami == null), [events]);
 
@@ -1126,9 +1137,14 @@ export function CompetitionPage() {
             />
           ) : (
             <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-              {scheduleGroups.map(([tatami, list]) => {
-                const tatamiEvents = [...new Map(list.map((match) => [match.eventId, match.eventName])).entries()];
+              {scheduleGroups.map(([tatami, group]) => {
+                const list = group.matches;
+                const tatamiEvents: Array<[string, string]> =
+                  group.events.length > 0
+                    ? group.events.map((event) => [event.id, event.name])
+                    : [...new Map(list.map((match) => [match.eventId, match.eventName])).entries()];
                 const live = list.some((match) => match.status === 'live');
+                const awaitingDraw = group.events.filter((event) => event.drawStatus !== 'published');
                 return (
                   <Card key={tatami} className="flex flex-col p-4">
                     <div className="flex items-start justify-between gap-2">
@@ -1175,6 +1191,13 @@ export function CompetitionPage() {
                       ))}
                     </div>
 
+                    {awaitingDraw.length > 0 ? (
+                      <p className="mt-2 text-[9.5px] leading-relaxed text-slate-400">
+                        {awaitingDraw.length} nomor di tatami ini belum diundi — pertandingannya
+                        muncul setelah bagan diterbitkan.
+                      </p>
+                    ) : null}
+
                     <div className="mt-3 flex items-center justify-between gap-2">
                       <span className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-slate-400">
                         Urutan giliran
@@ -1184,84 +1207,91 @@ export function CompetitionPage() {
                         variant="ghost"
                         icon={Wand2}
                         loading={autoOrderMutation.isPending && autoOrderMutation.variables === tatami}
-                        disabled={live}
+                        disabled={live || list.length === 0}
                         onClick={() => autoOrderMutation.mutate(tatami)}
                       >
                         Susun otomatis
                       </Button>
                     </div>
 
-                    <div className="mt-1 max-h-[430px] space-y-1.5 overflow-y-auto pr-1">
-                      {list.map((match, index) => {
-                        const previous = list[index - 1];
-                        const next = list[index + 1];
-                        const canMoveUp = Boolean(previous && previous.eventId !== match.eventId);
-                        const canMoveDown = Boolean(next && next.eventId !== match.eventId);
-                        return (
-                          <div
-                            key={match.matchId}
-                            className={clsx(
-                              'flex items-center gap-2 rounded-xl border px-2.5 py-2',
-                              match.status === 'live'
-                                ? 'border-rose-200 bg-rose-50'
-                                : 'border-line bg-[#fdfcf9]',
-                            )}
-                          >
-                            <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
-                              {match.orderNo}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-[11px] font-semibold text-ink">
-                                {match.eventName}
-                              </p>
-                              <p className="text-[9px] uppercase tracking-wider text-slate-400">
-                                M{match.matchNo}
-                                {match.isBronze ? ' • Juara 3' : ''}
-                              </p>
-                            </div>
-                            <Badge
-                              tone={
+                    {list.length === 0 ? (
+                      <p className="mt-1 rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-4 text-[10.5px] leading-relaxed text-slate-500">
+                        Belum ada pertandingan di tatami ini. Terbitkan undian nomor yang sudah
+                        ditempatkan agar pertandingan masuk antrean.
+                      </p>
+                    ) : (
+                      <div className="mt-1 max-h-[430px] space-y-1.5 overflow-y-auto pr-1">
+                        {list.map((match, index) => {
+                          const previous = list[index - 1];
+                          const next = list[index + 1];
+                          const canMoveUp = Boolean(previous && previous.eventId !== match.eventId);
+                          const canMoveDown = Boolean(next && next.eventId !== match.eventId);
+                          return (
+                            <div
+                              key={match.matchId}
+                              className={clsx(
+                                'flex items-center gap-2 rounded-xl border px-2.5 py-2',
                                 match.status === 'live'
-                                  ? 'red'
-                                  : match.status === 'completed'
-                                    ? 'green'
-                                    : match.status === 'ready'
-                                      ? 'blue'
-                                      : 'neutral'
-                              }
+                                  ? 'border-rose-200 bg-rose-50'
+                                  : 'border-line bg-[#fdfcf9]',
+                              )}
                             >
-                              {match.status === 'live'
-                                ? 'Live'
-                                : match.status === 'completed'
-                                  ? 'Selesai'
-                                  : match.status === 'ready'
-                                    ? 'Siap'
-                                    : 'Menunggu'}
-                            </Badge>
-                            <div className="flex flex-col">
-                              <button
-                                type="button"
-                                onClick={() => moveMatch(tatami, list, index, -1)}
-                                disabled={!canMoveUp || reorderMutation.isPending}
-                                className="rounded p-0.5 text-slate-400 transition hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
-                                aria-label={`Naikkan M${match.matchNo}`}
+                              <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
+                                {match.orderNo}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[11px] font-semibold text-ink">
+                                  {match.eventName}
+                                </p>
+                                <p className="text-[9px] uppercase tracking-wider text-slate-400">
+                                  M{match.matchNo}
+                                  {match.isBronze ? ' • Juara 3' : ''}
+                                </p>
+                              </div>
+                              <Badge
+                                tone={
+                                  match.status === 'live'
+                                    ? 'red'
+                                    : match.status === 'completed'
+                                      ? 'green'
+                                      : match.status === 'ready'
+                                        ? 'blue'
+                                        : 'neutral'
+                                }
                               >
-                                <ArrowUp className="size-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moveMatch(tatami, list, index, 1)}
-                                disabled={!canMoveDown || reorderMutation.isPending}
-                                className="rounded p-0.5 text-slate-400 transition hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
-                                aria-label={`Turunkan M${match.matchNo}`}
-                              >
-                                <ArrowDown className="size-3" />
-                              </button>
+                                {match.status === 'live'
+                                  ? 'Live'
+                                  : match.status === 'completed'
+                                    ? 'Selesai'
+                                    : match.status === 'ready'
+                                      ? 'Siap'
+                                      : 'Menunggu'}
+                              </Badge>
+                              <div className="flex flex-col">
+                                <button
+                                  type="button"
+                                  onClick={() => moveMatch(tatami, list, index, -1)}
+                                  disabled={!canMoveUp || reorderMutation.isPending}
+                                  className="rounded p-0.5 text-slate-400 transition hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                                  aria-label={`Naikkan M${match.matchNo}`}
+                                >
+                                  <ArrowUp className="size-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => moveMatch(tatami, list, index, 1)}
+                                  disabled={!canMoveDown || reorderMutation.isPending}
+                                  className="rounded p-0.5 text-slate-400 transition hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                                  aria-label={`Turunkan M${match.matchNo}`}
+                                >
+                                  <ArrowDown className="size-3" />
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     <p className="mt-2 text-[9.5px] leading-relaxed text-slate-400">
                       Urutan di dalam satu nomor mengikuti bagan dan tidak dapat diacak. Gunakan
                       Susun otomatis untuk mengembalikan urutan babak.

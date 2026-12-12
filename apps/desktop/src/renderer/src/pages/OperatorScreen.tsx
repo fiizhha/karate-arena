@@ -164,6 +164,14 @@ export function OperatorScreen({
       );
       return;
     }
+    const head = ownQueue[0];
+    if (head && head.id !== match.id && match.status !== 'live' && !TERMINAL.includes(match.status)) {
+      notify(
+        `Selesaikan M${head.matchNo} (${head.eventName}) terlebih dahulu. Pertandingan harus mengikuti urutan tatami.`,
+        'error',
+      );
+      return;
+    }
     setSelectedId(match.id);
   };
 

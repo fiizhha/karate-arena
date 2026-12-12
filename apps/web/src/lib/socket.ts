@@ -12,7 +12,6 @@ const SUPABASE_ANON_KEY = (
 export const usesSupabaseRealtime = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 const POLL_INTERVAL_MS = 20_000;
-const SAFETY_POLL_INTERVAL_MS = 60_000;
 
 let socket: Socket | null = null;
 let supabase: SupabaseClient | null = null;
@@ -55,8 +54,9 @@ function tableFilter(room: string, table: RealtimeTable): string | undefined {
 
 /**
  * Realtime can be unavailable (Socket.IO disabled on serverless, RLS or
- * publication not configured yet). Every room keeps a slow polling fallback so
- * the admin site and live scoreboard still update without websockets.
+ * publication not configured yet). Every room keeps a 20-second polling
+ * fallback so the admin site and live scoreboard still update without
+ * websockets.
  */
 export function useRoom(room: string | null | undefined, handlers: Record<string, Handler>): void {
   const handlersRef = useRef(handlers);
@@ -130,7 +130,7 @@ export function useRoom(room: string | null | undefined, handlers: Record<string
         })
         .subscribe((status) => {
           if (disposed) return;
-          if (status === 'SUBSCRIBED') startPolling(SAFETY_POLL_INTERVAL_MS);
+          if (status === 'SUBSCRIBED') startPolling(POLL_INTERVAL_MS);
           else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             startPolling(POLL_INTERVAL_MS);
           }
@@ -153,7 +153,7 @@ export function useRoom(room: string | null | undefined, handlers: Record<string
     });
     const join = () => {
       active.emit('join', room);
-      startPolling(SAFETY_POLL_INTERVAL_MS);
+      startPolling(POLL_INTERVAL_MS);
     };
     const onDisconnect = () => startPolling(POLL_INTERVAL_MS);
     active.on('connect', join);

@@ -6,14 +6,12 @@
   "framework": "vite",
   "regions": ["sin1"],
   "functions": {
-    "api/[...path].js": {
+    "api/*.js": {
       "maxDuration": 30,
-      "memory": 1024,
       "includeFiles": "apps/api/dist/**"
     }
   },
-  "routes": [
-    { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/index.html" }
+  "rewrites": [
+    { "source": "/:path((?!api/).*)", "destination": "/index.html" }
   ]
 }

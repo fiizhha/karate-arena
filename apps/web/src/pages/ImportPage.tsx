@@ -215,7 +215,7 @@ export function ImportPage() {
         }
         eyebrow="Impor peserta"
         title="Tarik data dari spreadsheet"
-        description="Tempel tautan Google Sheets publik atau unggah file XLSX/CSV. Sistem membaca nama nomor, disiplin, gender, kelas berat, dan daftar atlet secara otomatis."
+        description="Unduh template siap isi, tempel tautan Google Sheets publik, atau unggah file XLSX/CSV. Sistem membaca nama nomor, tatami, disiplin, gender, kelas berat, dan daftar atlet secara otomatis."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <a
@@ -615,6 +615,7 @@ export function ImportPage() {
               <ul className="mt-2 space-y-2 text-[11px] leading-relaxed text-slate-600">
                 <li>• Pastikan baris judul nomor berada tepat di atas daftar atlet.</li>
                 <li>• Tulis kelas berat seperti <span className="font-semibold">-30 kg</span> atau <span className="font-semibold">+35 kg</span>.</li>
+                <li>• Kolom TATAMI opsional; nomor tetap bisa ditempatkan nanti di tab Jadwal.</li>
                 <li>• Nama kontingen yang sama akan digabung otomatis.</li>
                 <li>• Impor ulang aman: peserta yang sudah ada tidak diduplikasi.</li>
               </ul>

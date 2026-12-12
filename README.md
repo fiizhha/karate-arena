@@ -105,9 +105,10 @@ layar pairing. Pada hari pertandingan, isi dengan alamat server (VPS atau Vercel
 
 1. **Buat kompetisi** — nama, tanggal, venue, kota, penyelenggara.
 2. **Buat nomor pertandingan** — kata/kumite, putra/putri, kelompok usia, kelas berat, jumlah
-   juri, durasi, mode kata (WKF/bendera), ukuran bagan.
+   juri, durasi, mode kata (WKF/bendera), ukuran bagan, dan tatami. Tatami boleh dipilih langsung
+   atau diatur menyusul dari tab Jadwal.
 3. **Isi peserta** — manual, atau impor:
-   - **Template XLSX siap pakai** - unduh dari halaman Impor. Kolom sudah sesuai aplikasi
+   - **Template XLSX siap pakai** — unduh dari halaman Impor. Kolom sudah sesuai aplikasi
      (`NOMOR PERTANDINGAN`, `TATAMI`, `DISIPLIN`, `GENDER`, `KELOMPOK USIA`, `KELAS BERAT`,
      `NO`, `NAMA`, `KONTINGEN`), lengkap dengan dropdown dan petunjuk.
    - **Google Sheets publik** — tempel tautan; semua tab dibaca.

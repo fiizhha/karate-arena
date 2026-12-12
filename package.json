@@ -8,6 +8,9 @@
     "apps/*",
     "packages/*"
   ],
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @karate/api\" \"npm run dev -w @karate/web\"",
     "dev:api": "npm run dev -w @karate/api",
