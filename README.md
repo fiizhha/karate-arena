@@ -187,7 +187,7 @@ Catatan:
 Untuk akses online tanpa mengelola server, gunakan **GitHub + Vercel + Supabase**:
 
 - Web admin dan halaman live di Vercel.
-- API Fastify berjalan sebagai Vercel Function (`api/[...path].js`).
+- API Fastify berjalan sebagai satu Vercel Function (`api/index.js`) dengan rewrite `/api/*`.
 - PostgreSQL dan Realtime di Supabase.
 - Aplikasi desktop operator diarahkan ke URL Vercel dan memakai polling bila Socket.IO tidak
   tersedia.

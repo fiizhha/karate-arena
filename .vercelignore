@@ -1,0 +1,16 @@
+node_modules
+.git
+.vercel
+dist
+out
+release
+coverage
+apps/api/data
+apps/api/uploads
+apps/*/dist
+apps/*/out
+apps/desktop/release
+*.log
+.env
+.env.local
+.env.*.local

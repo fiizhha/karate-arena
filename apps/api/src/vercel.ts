@@ -14,6 +14,15 @@ export default async function handler(
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
+  // Vercel rewrites every /api/* request to this single function. The rewrite
+  // keeps the browser URL but adds the matched segment as ?path=<segment>;
+  // remove that helper parameter so Fastify only sees the client's query.
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  if (url.searchParams.has('path')) {
+    url.searchParams.delete('path');
+    request.url = `${url.pathname}${url.search}`;
+  }
+
   if (!cached) cached = buildServer();
   try {
     const { app } = await cached;
