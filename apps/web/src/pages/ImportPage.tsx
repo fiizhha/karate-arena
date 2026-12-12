@@ -215,7 +215,7 @@ export function ImportPage() {
         }
         eyebrow="Impor peserta"
         title="Tarik data dari spreadsheet"
-        description="Unduh template siap isi, tempel tautan Google Sheets publik, atau unggah file XLSX/CSV. Sistem membaca nama nomor, tatami, disiplin, gender, kelas berat, dan daftar atlet secara otomatis."
+        description="Unduh template siap isi, tempel tautan Google Sheets publik, atau unggah file XLSX/CSV. Sistem membaca nama nomor, tatami, disiplin, gender, kelas berat, dan daftar atlet secara otomatis — termasuk formulir pendaftaran per kontingen/dojo."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <a

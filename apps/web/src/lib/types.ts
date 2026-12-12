@@ -190,7 +190,7 @@ export interface ImportPreview {
   events: ImportedEvent[];
   warnings: string[];
   sheetName?: string | null;
-  format: 'rekap' | 'flat' | 'template' | 'unknown';
+  format: 'rekap' | 'flat' | 'template' | 'formulir' | 'unknown';
 }
 
 export interface ImportSheet {

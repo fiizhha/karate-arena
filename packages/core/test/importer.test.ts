@@ -71,6 +71,56 @@ describe('event metadata', () => {
   });
 });
 
+describe('registration form parser', () => {
+  it('reads per-contingent formulir sheets with one class per row', () => {
+    const rows: unknown[][] = [
+      ['FORMULIR PENDAFTARAN KEJUARAAN KEMENTERIAN AGAMA BKC KAB. TANGERANG'],
+      ['Perhatian !!!', 'Perhatian !!!', 'Nama Pelatih :'],
+      [],
+      ['Nama Official/Manager', null, ': KANG'],
+      ['No. WhatsApp', null, ': 081295110507'],
+      [
+        'No',
+        'NAMA LENGKAP',
+        'TEMPAT, TANGGAL LAHIR',
+        'PILIH JENIS KELAMIN',
+        'ASAL KONTINGEN/DOJO',
+        'ISI KELAS YANG DIIKUTI',
+      ],
+      [],
+      [1, 'GHAZI HAZIQ', 'TANGERANG, 12 FEBRUARI 2013', 'LAKI-LAKI', 'ISHOKUIKI', 'PEMULA KUMITE -40 KG PUTRA'],
+      [2, 'GHAZI HAZIQ', 'TANGERANG, 12 FEBRUARI 2013', null, null, 'FESTIVAL SMP/MTS KUMITE -45 KG PUTRA'],
+      [3, 'HAIFA ZHAFIRA', 'DEPOK, 25 MEI 2012', 'PEREMPUAN', 'ISHOKUIKI', 'PEMULA KATA PERORANGAN PUTRI'],
+      [4, null, null, null, null, null],
+      [5, null, null, null, null, null],
+      ['PETUNJUK PENGISIAN KELAS PERTANDINGAN', null, 'JUMLAH PENDAFTAR', 12],
+      ['Untuk pengisian kelas pertandingan silakan pilih dari daftar.', null, 'JUMLAH PENDAFTAR PERORANGAN', 5],
+    ];
+
+    const preview = parseSheet(rows, 'FORMULIR PENDAFTARAN');
+    expect(preview.format).toBe('formulir');
+    expect(preview.events).toHaveLength(3);
+
+    const kumite = preview.events.find((event) => event.name === 'PEMULA KUMITE -40 KG PUTRA');
+    expect(kumite?.athletes).toEqual([
+      { no: 1, name: 'GHAZI HAZIQ', contingent: 'ISHOKUIKI' },
+    ]);
+    expect(kumite?.discipline).toBe('kumite');
+    expect(kumite?.gender).toBe('male');
+    expect(kumite?.weightClass).toBe('-40 kg');
+
+    const festival = preview.events.find((event) => /FESTIVAL SMP/i.test(event.name));
+    expect(festival?.athletes[0].name).toBe('GHAZI HAZIQ');
+    expect(festival?.ageGroup).toBeNull();
+
+    const kata = preview.events.find((event) => /KATA PERORANGAN PUTRI/i.test(event.name));
+    expect(kata?.athletes[0]).toMatchObject({ name: 'HAIFA ZHAFIRA', contingent: 'ISHOKUIKI' });
+    expect(kata?.discipline).toBe('kata');
+    expect(kata?.gender).toBe('female');
+    expect(preview.events.some((event) => /PETUNJUK|JUMLAH/i.test(event.name))).toBe(false);
+  });
+});
+
 describe('ready-to-use import template', () => {
   it('reads the fixed column layout with per-event tatami and metadata', () => {
     const rows = [

@@ -82,6 +82,15 @@ function mapMatch(info: MatchRowInfo, entryMap: Map<string, EntryInfo>, mainRoun
   };
 }
 
+async function competitionSlug(db: Db, competitionId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ slug: competitions.slug })
+    .from(competitions)
+    .where(eq(competitions.id, competitionId))
+    .limit(1);
+  return row?.slug ?? null;
+}
+
 async function latestDrawId(db: Db, eventId: string): Promise<string | null> {
   const [draw] = await db
     .select({ id: draws.id })
@@ -155,6 +164,14 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
       matchId: id,
       status: 'live',
     });
+    const slug = await competitionSlug(db, bundle.event.competitionId);
+    if (slug) {
+      emitCompetition(slug, 'match:update', {
+        eventId: bundle.event.id,
+        matchId: id,
+        status: 'live',
+      });
+    }
     return { ok: true, matchId: id };
   });
 
@@ -205,6 +222,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(matches.id, id));
 
     const synced = await syncResults(db, bundle.event.id);
+    const slug = await competitionSlug(db, bundle.event.competitionId);
     emitEvent(bundle.event.id, 'match:update', {
       eventId: bundle.event.id,
       matchId: id,
@@ -212,6 +230,15 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
       winnerEntryId,
     });
     emitEvent(bundle.event.id, 'results:update', { eventId: bundle.event.id });
+    if (slug) {
+      emitCompetition(slug, 'match:update', {
+        eventId: bundle.event.id,
+        matchId: id,
+        status: 'completed',
+        winnerEntryId,
+      });
+      emitCompetition(slug, 'results:update', { eventId: bundle.event.id });
+    }
 
     return {
       ok: true,
@@ -227,7 +254,13 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     const db = await getDb();
     const [row] = await db.select().from(matches).where(eq(matches.id, id)).limit(1);
     if (!row) notFound('Pertandingan tidak ditemukan.');
-    const [event] = await db.select().from(events).where(eq(events.id, row.eventId)).limit(1);
+    const [bundle] = await db
+      .select({ event: events, slug: competitions.slug })
+      .from(events)
+      .innerJoin(competitions, eq(events.competitionId, competitions.id))
+      .where(eq(events.id, row.eventId))
+      .limit(1);
+    const event = bundle?.event;
     if (!event) notFound('Nomor pertandingan tidak ditemukan.');
     if (!assertDeviceScope(request, event.competitionId)) {
       badRequest('Perangkat tidak terdaftar pada kompetisi ini.');
@@ -250,14 +283,16 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
         updatedAt: new Date(),
       })
       .where(eq(matches.id, id));
-    emitEvent(row.eventId, 'match:state', {
+    const statePayload = {
       eventId: row.eventId,
       matchId: id,
       result: body.result ?? row.result,
       scoreA: body.scoreA ?? row.scoreA,
       scoreB: body.scoreB ?? row.scoreB,
       at: new Date().toISOString(),
-    });
+    };
+    emitEvent(row.eventId, 'match:state', statePayload);
+    if (bundle?.slug) emitCompetition(bundle.slug, 'match:state', statePayload);
     return { ok: true };
   });
 
@@ -296,6 +331,14 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
       matchId: id,
       status: 'reset',
     });
+    const slug = await competitionSlug(db, bundle.event.competitionId);
+    if (slug) {
+      emitCompetition(slug, 'match:update', {
+        eventId: bundle.event.id,
+        matchId: id,
+        status: 'reset',
+      });
+    }
     return { ok: true, matchId: id, status: nextStatus };
   });
 
@@ -316,6 +359,15 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     const synced = await syncResults(db, bundle.event.id);
     emitEvent(bundle.event.id, 'match:update', { eventId: bundle.event.id, matchId: id, status: 'reset' });
     emitEvent(bundle.event.id, 'results:update', { eventId: bundle.event.id });
+    const slug = await competitionSlug(db, bundle.event.competitionId);
+    if (slug) {
+      emitCompetition(slug, 'match:update', {
+        eventId: bundle.event.id,
+        matchId: id,
+        status: 'reset',
+      });
+      emitCompetition(slug, 'results:update', { eventId: bundle.event.id });
+    }
     return { ok: true, completed: synced.completed };
   });
 

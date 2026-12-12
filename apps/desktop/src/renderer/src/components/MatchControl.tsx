@@ -334,13 +334,15 @@ export function MatchControl({
     setSaving(true);
     try {
       await submitResult(session.token, match.id, payload);
-      publishScoreboard(
-        kumiteScoreboardData(
-          { ...kumite, winner, status: 'ended', running: false, startedAt: null },
-          ctx,
-        ),
-        true,
-      );
+      const ended: KumiteState = {
+        ...kumite,
+        winner,
+        status: 'ended',
+        running: false,
+        startedAt: null,
+      };
+      setKumite(ended);
+      publishScoreboard(kumiteScoreboardData(ended, ctx), true);
       onRecordResult(match.id, override);
       onSaved();
       notify(`Hasil M${match.matchNo} tersimpan dan bagan diperbarui.`, 'success');
@@ -380,7 +382,9 @@ export function MatchControl({
     setSaving(true);
     try {
       await submitResult(session.token, match.id, payload);
-      publishScoreboard(kataScoreboardData({ ...kata, winner, status: 'ended' }, ctx), true);
+      const ended: KataState = { ...kata, winner, status: 'ended' };
+      setKata(ended);
+      publishScoreboard(kataScoreboardData(ended, ctx), true);
       onRecordResult(match.id, override);
       onSaved();
       notify(`Nilai M${match.matchNo} tersimpan dan bagan diperbarui.`, 'success');
@@ -565,7 +569,7 @@ export function MatchControl({
 
       <p className="mt-3 text-center text-[10px] uppercase tracking-[0.16em] text-white/25">
         {kumite
-          ? 'Skor otomatis menjadi senshu untuk poin pertama · Penalti menyesuaikan aturan WKF'
+          ? 'Skor otomatis menjadi senshu untuk poin pertama · Penalti dicatat tanpa menambah poin lawan'
           : 'Nilai teknik dan atletik dibulatkan ke satu desimal · Pemenang dihitung otomatis'}
       </p>
     </div>

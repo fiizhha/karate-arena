@@ -112,8 +112,9 @@ layar pairing. Pada hari pertandingan, isi dengan alamat server (VPS atau Vercel
      (`NOMOR PERTANDINGAN`, `TATAMI`, `DISIPLIN`, `GENDER`, `KELOMPOK USIA`, `KELAS BERAT`,
      `NO`, `NAMA`, `KONTINGEN`), lengkap dengan dropdown dan petunjuk.
    - **Google Sheets publik** — tempel tautan; semua tab dibaca.
-   - **XLSX/CSV** — unggah file. Format rekap (judul nomor + kolom `NAMA` dan `KONTINGEN`) atau
-     tabel datar dengan kolom `EVENT/KATEGORI/KELAS`.
+   - **XLSX/CSV** — unggah file. Format rekap (judul nomor + kolom `NAMA` dan `KONTINGEN`),
+     formulir pendaftaran per kontingen/dojo (kolom `NAMA LENGKAP`, `ASAL KONTINGEN/DOJO`,
+     `ISI KELAS YANG DIIKUTI`), atau tabel datar dengan kolom `EVENT/KATEGORI/KELAS`.
    - Pratinjau menampilkan nomor, tatami, dan peserta yang terbaca sebelum disimpan.
 4. **Undian** — pilih nomor, atur bagan (single elimination, bye ke unggulan atas, perebutan
    juara 3, pemisahan kontingen), lalu terbitkan.
@@ -134,9 +135,10 @@ layar pairing. Pada hari pertandingan, isi dengan alamat server (VPS atau Vercel
 
 ### Aturan kumite
 
-Skor 1/2/3 poin, senshu otomatis untuk poin pertama (termasuk poin dari penalti lawan), penalti
+Skor 1/2/3 poin, senshu otomatis untuk poin pertama, penalti
 WKF (chukoku, keikoku, hansoku chui, hansoku, shikkaku), video review, dan pemenang otomatis
-berdasarkan skor/senshu atau keputusan operator. Senshu dicabut bila pemegangnya mendapat peringatan
+berdasarkan skor/senshu atau keputusan operator. Penalti hanya dicatat sebagai sanksi dan **tidak
+menambah poin lawan**. Senshu dicabut bila pemegangnya mendapat peringatan
 di 15 detik terakhir (Atoshi Baraku) atau langsung mendapat hansoku chui/hansoku; shikkaku langsung
 memberikan kemenangan kepada lawan. Waktu dapat dijeda, direset, dan disesuaikan.
 
@@ -153,8 +155,11 @@ Operator juga dapat:
 
 Papan skor desktop menampilkan penalti dalam lima slot tetap dan penanda senshu berbentuk segitiga.
 Saat hasil disimpan, layar penonton beralih ke layar pemenang berisi nama, kontingen, dan skor akhir.
-Halaman live web menampilkan jam yang terus berjalan dari snapshot operator, penalti, senshu, dan
-jumlah video review untuk setiap tatami.
+Operator juga langsung melihat banner pemenang dan layar hasil pertandingan tanpa menunggu muat
+ulang. Halaman live web menampilkan jam yang terus berjalan dari snapshot operator, penalti, senshu,
+dan jumlah video review untuk setiap tatami. Perubahan status, skor, dan jeda langsung
+dipublikasikan ke papan skor operator serta dikirim ke room kompetisi; halaman live mengikuti
+tanpa hard refresh, dengan polling 5 detik sebagai cadangan saat websocket tidak tersedia.
 
 ### Ekspor bagan ke Google Sheets
 

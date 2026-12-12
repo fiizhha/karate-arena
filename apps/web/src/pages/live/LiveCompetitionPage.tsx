@@ -112,12 +112,17 @@ export function LiveCompetitionPage() {
     queryFn: () => api<PublicCompetitionResponse>(`/public/competitions/${slug}`),
     enabled: Boolean(slug),
     refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
   });
   const liveQuery = useQuery({
     queryKey: ['public-live', slug],
     queryFn: () => api<PublicLiveResponse>(`/public/competitions/${slug}/live`),
     enabled: Boolean(slug),
-    refetchInterval: 15_000,
+    // Keep the tatami board current even on an unattended TV or a background
+    // tab. Sockets push changes instantly; this interval is the fallback.
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: true,
+    staleTime: 0,
   });
   const scheduleQuery = useQuery({
     queryKey: ['public-schedule', slug],

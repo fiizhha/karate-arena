@@ -208,7 +208,6 @@ export function addVideoReview(state: KumiteState, side: Side): KumiteState {
 export function addPenalty(state: KumiteState, side: Side, type: PenaltyType, at = nowMs()): KumiteState {
   const next = syncKumiteClock(state, at);
   const target = side === 'aka' ? next.aka : next.ao;
-  const opponent = side === 'aka' ? next.ao : next.aka;
   target.penalties.push({ type, at });
   const opponentSide: Side = side === 'aka' ? 'ao' : 'aka';
 
@@ -226,15 +225,7 @@ export function addPenalty(state: KumiteState, side: Side, type: PenaltyType, at
     if (directSanction || lateWarning) target.senshu = false;
   }
 
-  if (type === 'keikoku' || type === 'hansoku_chui') {
-    const points = type === 'keikoku' ? 1 : 2;
-    const firstScore =
-      target.score === 0 && opponent.score === 0 && !target.senshu && !opponent.senshu;
-    opponent.score += points;
-    // Points from penalties count as the first score; the opponent then holds
-    // senshu just like after a regular first point.
-    if (firstScore) opponent.senshu = true;
-  } else if (type === 'hansoku' || type === 'shikkaku') {
+  if (type === 'hansoku' || type === 'shikkaku') {
     // Shikkaku (disqualification) and hansoku immediately award the match to
     // the opponent, without waiting for the operator to pick a winner.
     next.winner = opponentSide;

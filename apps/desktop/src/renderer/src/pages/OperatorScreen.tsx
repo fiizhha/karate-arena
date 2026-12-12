@@ -51,6 +51,14 @@ interface OperatorScreenProps {
 
 type Filter = 'all' | 'mine' | 'done';
 
+interface SavedResultNotice {
+  matchId: string;
+  matchNo: number;
+  name: string;
+  contingent: string | null;
+  side: 'aka' | 'ao';
+}
+
 const TERMINAL: MatchStatus[] = ['completed', 'walkover'];
 
 export function OperatorScreen({
@@ -74,6 +82,7 @@ export function OperatorScreen({
   const [eventFilter, setEventFilter] = useState<string>('all');
   const [displayOpen, setDisplayOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
+  const [savedResult, setSavedResult] = useState<SavedResultNotice | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const notify = (message: string, tone: ToastTone = 'info') => {
@@ -172,6 +181,7 @@ export function OperatorScreen({
       );
       return;
     }
+    if (savedResult && savedResult.matchId !== match.id) setSavedResult(null);
     setSelectedId(match.id);
   };
 
@@ -197,6 +207,31 @@ export function OperatorScreen({
   const closeDisplay = async () => {
     await window.tatamiDesktop?.closeDisplay();
     setDisplayOpen(false);
+  };
+
+  const rememberSavedResult = (matchId: string, override: MatchOverride) => {
+    const match = matches.find((item) => item.id === matchId);
+    if (!match) return;
+    const winner = override.winnerSide === 'aka' ? match.a : match.b;
+    if (!winner) return;
+    setSavedResult({
+      matchId,
+      matchNo: match.matchNo,
+      name: winner.name,
+      contingent: winner.contingent || null,
+      side: override.winnerSide,
+    });
+    setSelectedId(matchId);
+  };
+
+  const recordResult: OperatorScreenProps['onRecordResult'] = (matchId, override) => {
+    onRecordResult(matchId, override);
+    rememberSavedResult(matchId, override);
+  };
+
+  const queueResult: OperatorScreenProps['onQueueResult'] = (matchId, payload, override) => {
+    onQueueResult(matchId, payload, override);
+    rememberSavedResult(matchId, override);
   };
 
   const lastSyncLabel = lastSync
@@ -386,6 +421,32 @@ export function OperatorScreen({
         </aside>
 
         <main className="scrollbar-thin min-w-0 flex-1 overflow-y-auto p-5">
+          {savedResult ? (
+            <div className="mb-4 flex animate-fade items-center gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.08] px-4 py-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/25">
+                <Trophy className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-emerald-300/80">
+                  Hasil M{savedResult.matchNo} tersimpan
+                </p>
+                <p className="mt-0.5 truncate font-display text-lg font-bold uppercase leading-tight text-white">
+                  Pemenang: {savedResult.name}
+                </p>
+                <p className="truncate text-[10px] uppercase tracking-[0.1em] text-white/40">
+                  {savedResult.side === 'aka' ? 'AKA' : 'AO'}
+                  {savedResult.contingent ? ` · ${savedResult.contingent}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSavedResult(null)}
+                className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/45 transition hover:bg-white/10 hover:text-white"
+              >
+                Tutup
+              </button>
+            </div>
+          ) : null}
           {!pack ? (
             <LoadingPanel
               refreshing={refreshing}
@@ -404,6 +465,7 @@ export function OperatorScreen({
                 onOpenDisplay={() => void openDisplay()}
                 onRefresh={onRefresh}
                 onNext={() => {
+                  setSavedResult(null);
                   setSelectedId(null);
                   onRefresh();
                 }}
@@ -417,8 +479,8 @@ export function OperatorScreen({
                 nextUp={nextUp}
                 online={online}
                 onQueueState={onQueueState}
-                onQueueResult={onQueueResult}
-                onRecordResult={onRecordResult}
+                onQueueResult={queueResult}
+                onRecordResult={recordResult}
                 onSaved={onSaved}
                 notify={notify}
                 displayOpen={displayOpen}

@@ -39,18 +39,24 @@ describe('kumite scoring', () => {
     expect(idle.running).toBe(false);
   });
 
-  it('awards penalty points to the opponent', () => {
+  it('records C2/C3 penalties without adding points to the opponent', () => {
     let state = createKumiteState('m1', 180);
+    state = addKumiteScore(state, 'ao', 1);
     state = addPenalty(state, 'aka', 'keikoku');
     expect(state.ao.score).toBe(1);
     state = addPenalty(state, 'aka', 'hansoku_chui');
-    expect(state.ao.score).toBe(3);
+    expect(state.ao.score).toBe(1);
+    expect(state.aka.penalties.map((penalty) => penalty.type)).toEqual([
+      'keikoku',
+      'hansoku_chui',
+    ]);
   });
 
-  it('awards senshu to the first scorer when the first point comes from a penalty', () => {
+  it('does not assign senshu when a penalty is the first sanction', () => {
     let state = createKumiteState('m1', 180);
     state = addPenalty(state, 'aka', 'keikoku');
-    expect(state.ao.senshu).toBe(true);
+    expect(state.ao.score).toBe(0);
+    expect(state.ao.senshu).toBe(false);
     expect(state.aka.senshu).toBe(false);
   });
 
@@ -93,7 +99,7 @@ describe('kumite scoring', () => {
     state = addPenalty(state, 'aka', 'hansoku_chui', 20_000);
     expect(state.remainingMs).toBe(40_000);
     expect(state.aka.senshu).toBe(false);
-    expect(state.ao.score).toBe(2);
+    expect(state.ao.score).toBe(0);
   });
 
   it('revokes senshu on keikoku in the final 15 seconds', () => {
@@ -103,7 +109,7 @@ describe('kumite scoring', () => {
     state = addPenalty(state, 'aka', 'keikoku', 46_000);
     expect(state.remainingMs).toBe(14_000);
     expect(state.aka.senshu).toBe(false);
-    expect(state.ao.score).toBe(1);
+    expect(state.ao.score).toBe(0);
   });
 
   it('keeps senshu on keikoku with more than 15 seconds remaining', () => {

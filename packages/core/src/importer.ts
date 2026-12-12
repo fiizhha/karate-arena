@@ -340,11 +340,124 @@ function mergeDuplicateEvents(events: ImportedEvent[]): ImportedEvent[] {
   return [...map.values()];
 }
 
+interface FormHeaderInfo {
+  nameIndex: number;
+  clubIndex: number;
+  classIndex: number;
+  noIndex: number;
+  genderIndex: number;
+}
+
+function findFormHeader(row: string[]): FormHeaderInfo | null {
+  const upper = row.map((cell) => cell.toUpperCase());
+  const nameIndex = upper.findIndex((cell) => cell.includes('NAMA'));
+  const classIndex = upper.findIndex(
+    (cell) =>
+      cell === 'KELAS' ||
+      cell.includes('KELAS YANG DIIKUTI') ||
+      cell.includes('KELAS PERTANDINGAN') ||
+      cell.includes('ISI KELAS'),
+  );
+  if (nameIndex < 0 || classIndex < 0) return null;
+  const clubIndex = upper.findIndex(
+    (cell) => cell.includes('KONTINGEN') || cell.includes('DOJO') || cell.includes('CLUB') || cell.includes('KLUB'),
+  );
+  if (clubIndex < 0) return null;
+  const noIndex = upper.findIndex((cell) => cell === 'NO' || cell === 'NO.' || cell === 'NOMOR');
+  const genderIndex = upper.findIndex(
+    (cell) => cell === 'GENDER' || cell.includes('JENIS KELAMIN') || cell === 'JK',
+  );
+  return { nameIndex, clubIndex, classIndex, noIndex, genderIndex };
+}
+
+const FORM_FOOTER = /^(PETUNJUK|JUMLAH PENDAFTAR|UNTUK PENGISIAN|CATATAN)/i;
+
+/**
+ * Per-contingent registration forms ("FORMULIR PENDAFTARAN") put the class
+ * in one column and repeat the athlete for every class they enter. Header
+ * rows are usually preceded by a title/manager block and followed by empty
+ * template rows plus an instruction block, so this parser stops at the first
+ * pair of blank names or at the instruction footer.
+ */
+export function parseFormulirRows(input: Cell[][]): ImportedEvent[] {
+  const rows = input.map(normalizeRow);
+  let header: FormHeaderInfo | null = null;
+  let headerRow = -1;
+  for (let i = 0; i < Math.min(rows.length, 30); i += 1) {
+    const found = findFormHeader(rows[i]);
+    if (found) {
+      header = found;
+      headerRow = i;
+      break;
+    }
+  }
+  if (!header) return [];
+
+  const grouped = new Map<string, ImportedEvent>();
+  let blankNames = 0;
+  // Per-contingent forms often merge the club/gender cells vertically, so only
+  // the first row of a block carries a value. Carry the last value forward.
+  let lastClub = '';
+  let lastGender: Gender | null = null;
+
+  for (let i = headerRow + 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    const name = row[header.nameIndex]?.trim() ?? '';
+    if (!name) {
+      blankNames += 1;
+      if (blankNames >= 2) break;
+      continue;
+    }
+    blankNames = 0;
+    if (FORM_FOOTER.test(name)) break;
+
+    const eventName = row[header.classIndex]?.trim() ?? '';
+    if (!eventName || /^\d+([.,]\d+)?$/.test(eventName)) continue;
+    if (FORM_FOOTER.test(eventName)) break;
+
+    const clubRaw = row[header.clubIndex]?.trim() ?? '';
+    if (clubRaw) lastClub = clubRaw;
+    const contingent = clubRaw || lastClub || 'Tanpa kontingen';
+    const noRaw = header.noIndex >= 0 ? row[header.noIndex] ?? '' : '';
+    const no = Number.parseInt(noRaw.replace(/[^\d]/g, ''), 10);
+    const guessed = guessEventMeta(eventName);
+    const rowGender =
+      header.genderIndex >= 0 ? parseGender(row[header.genderIndex] ?? '') : null;
+    if (rowGender) lastGender = rowGender;
+    const effectiveGender = rowGender ?? lastGender;
+
+    let event = grouped.get(eventName);
+    if (!event) {
+      event = {
+        name: eventName,
+        ...guessed,
+        gender: guessed.gender ?? effectiveGender,
+        athletes: [],
+      };
+      grouped.set(eventName, event);
+    } else if (!event.gender && effectiveGender) {
+      event.gender = effectiveGender;
+    }
+    event.athletes.push({ no: Number.isFinite(no) ? no : null, name, contingent });
+  }
+
+  return [...grouped.values()];
+}
+
 export function parseSheet(rows: Cell[][], sheetName?: string | null): ImportPreview {
   const warnings: string[] = [];
   let format: ImportPreview['format'] = 'unknown';
   let structuredHeaderPresent = false;
   let flatHeaderPresent = false;
+  let formHeaderPresent = false;
+
+  for (let i = 0; i < Math.min(rows.length, 30); i += 1) {
+    const normalized = normalizeRow(rows[i]);
+    if (findFormHeader(normalized)) {
+      formHeaderPresent = true;
+      break;
+    }
+  }
 
   for (const row of rows) {
     const header = findHeader(normalizeRow(row));
@@ -357,7 +470,10 @@ export function parseSheet(rows: Cell[][], sheetName?: string | null): ImportPre
   }
 
   let events: ImportedEvent[] = [];
-  if (structuredHeaderPresent || flatHeaderPresent) {
+  if (formHeaderPresent) {
+    events = parseFormulirRows(rows);
+    format = 'formulir';
+  } else if (structuredHeaderPresent || flatHeaderPresent) {
     events = parseFlatRows(rows);
     format = structuredHeaderPresent ? 'template' : 'flat';
   } else {
@@ -365,7 +481,7 @@ export function parseSheet(rows: Cell[][], sheetName?: string | null): ImportPre
     format = events.length > 0 ? 'rekap' : 'unknown';
   }
 
-  if (events.length === 0) {
+  if (events.length === 0 && !formHeaderPresent) {
     events = flatHeaderPresent ? parseRekapRows(rows) : parseFlatRows(rows);
     if (events.length > 0) {
       format = flatHeaderPresent ? 'rekap' : 'flat';
@@ -380,11 +496,13 @@ export function parseSheet(rows: Cell[][], sheetName?: string | null): ImportPre
 
   if (events.length === 0) {
     warnings.push(
-      structuredHeaderPresent
-        ? 'Template sudah dikenali, tetapi belum ada baris peserta yang diisi.'
-        : flatHeaderPresent
-          ? 'Header peserta sudah dikenali, tetapi belum ada baris peserta yang diisi.'
-          : 'Tidak ada tabel peserta yang dikenali. Pastikan ada baris header NO / NAMA / KONTINGEN.',
+      formHeaderPresent
+        ? 'Formulir pendaftaran sudah dikenali, tetapi belum ada baris peserta yang diisi.'
+        : structuredHeaderPresent
+          ? 'Template sudah dikenali, tetapi belum ada baris peserta yang diisi.'
+          : flatHeaderPresent
+            ? 'Header peserta sudah dikenali, tetapi belum ada baris peserta yang diisi.'
+            : 'Tidak ada tabel peserta yang dikenali. Pastikan ada baris header NO / NAMA / KONTINGEN.',
     );
   }
 

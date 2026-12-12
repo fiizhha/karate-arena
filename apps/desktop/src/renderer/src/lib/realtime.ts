@@ -21,15 +21,15 @@ export function connectRealtime(
   socket.on('connect', join);
   const handler = (event: string) => (payload: unknown) => onEvent(event, payload);
   const matchUpdate = handler('match:update');
-  const matchState = handler('match:state');
   const resultsUpdate = handler('results:update');
+  // `match:state` is deliberately not subscribed here: operators publish their
+  // own state snapshots every few seconds, and refetching the whole device pack
+  // on each one would hammer the API while scoring.
   socket.on('match:update', matchUpdate);
-  socket.on('match:state', matchState);
   socket.on('results:update', resultsUpdate);
 
   return () => {
     socket.off('match:update', matchUpdate);
-    socket.off('match:state', matchState);
     socket.off('results:update', resultsUpdate);
     socket.disconnect();
   };
