@@ -158,8 +158,9 @@ sub-detik di venue, gunakan deployment VPS + Socket.IO.
 - **Migrasi otomatis** tidak dijalankan di Vercel. Setiap perubahan skema harus dijalankan dengan
   `npm run db:setup` (idempotent) dari komputer pengembang.
 - **Password admin** hanya dibuat saat seed pertama. Mengubah `ADMIN_PASSWORD` setelah akun ada
-  tidak otomatis mengganti password. Buat akun baru lewat seed dengan email berbeda, atau reset
-  password langsung di database.
+  tidak otomatis mengganti password. Setelah login, gunakan menu **Akun & Password** di dashboard
+  untuk menggantinya. Jika password benar-benar lupa, buat akun baru lewat seed dengan email berbeda
+  atau reset password langsung di database.
 - **Backup** dapat dilakukan dari dashboard Supabase atau `pg_dump` menggunakan connection string
   port `5432`.
 

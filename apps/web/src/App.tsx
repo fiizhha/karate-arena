@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
+import { AccountPage } from './pages/AccountPage';
 import { AthletesDirectoryPage } from './pages/AthletesDirectoryPage';
 import { CompetitionPage } from './pages/CompetitionPage';
 import { CompetitionsPage } from './pages/CompetitionsPage';
@@ -52,6 +53,7 @@ export function App() {
           <Route path="/kompetisi/:competitionId/import" element={<ImportPage />} />
           <Route path="/kompetisi/:competitionId/nomor/:eventId" element={<EventPage />} />
           <Route path="/peserta" element={<AthletesDirectoryPage />} />
+          <Route path="/akun" element={<AccountPage />} />
         </Route>
       </Route>
 

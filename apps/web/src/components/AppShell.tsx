@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
   ChevronRight,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -24,6 +25,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/kompetisi', label: 'Kompetisi', icon: Trophy, end: false },
   { to: '/peserta', label: 'Database Atlet', icon: Users, end: false },
+  { to: '/akun', label: 'Akun & Password', icon: KeyRound, end: false },
   { to: '/live', label: 'Live Publik', icon: Radio, end: false, external: true },
 ];
 
@@ -134,12 +136,25 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {user ? (
           <div className="flex items-center gap-2.5 rounded-xl bg-white/5 p-2.5">
             <Avatar name={user.name} size="sm" />
-            <div className="min-w-0 flex-1">
+            <Link
+              to="/akun"
+              onClick={onNavigate}
+              className="min-w-0 flex-1 rounded-lg outline-none transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/40"
+            >
               <p className="truncate text-[11.5px] font-semibold text-white">{user.name}</p>
               <p className="truncate text-[9.5px] uppercase tracking-wider text-white/35">
                 {user.role === 'admin' ? 'Administrator' : 'Operator'}
               </p>
-            </div>
+            </Link>
+            <Link
+              to="/akun"
+              onClick={onNavigate}
+              className="rounded-lg p-1.5 text-white/40 transition hover:bg-white/10 hover:text-white"
+              aria-label="Ganti password"
+              title="Ganti password"
+            >
+              <KeyRound className="size-4" />
+            </Link>
             <button
               type="button"
               onClick={() => {

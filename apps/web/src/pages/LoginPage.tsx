@@ -149,18 +149,20 @@ export function LoginPage() {
               <ArrowRight className="size-4" />
             </Button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('admin@tatami.local');
-                setPassword('admin123');
-                setError(null);
-              }}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-2.5 text-[11px] font-semibold text-slate-500 transition hover:border-slate-300 hover:text-ink"
-            >
-              <KeyRound className="size-3.5" />
-              Gunakan akun demo
-            </button>
+            {import.meta.env.DEV ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('admin@tatami.local');
+                  setPassword('admin123');
+                  setError(null);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-2.5 text-[11px] font-semibold text-slate-500 transition hover:border-slate-300 hover:text-ink"
+              >
+                <KeyRound className="size-3.5" />
+                Gunakan akun demo
+              </button>
+            ) : null}
           </form>
 
           <div className="mt-6 flex items-center justify-between gap-4 text-[11px] text-slate-500">

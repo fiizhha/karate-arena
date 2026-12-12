@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getDb } from '../db';
 import { users } from '../db/schema';
 import { env } from '../env';
-import { unauthorized } from '../lib/http';
+import { badRequest, unauthorized } from '../lib/http';
 
 const loginSchema = z.object({
   email: z.string().email('Email tidak valid.'),
@@ -14,7 +14,10 @@ const loginSchema = z.object({
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(6, 'Password baru minimal 6 karakter.'),
+  newPassword: z
+    .string()
+    .min(6, 'Password baru minimal 6 karakter.')
+    .max(72, 'Password baru maksimal 72 karakter.'),
 });
 
 function publicUser(user: typeof users.$inferSelect) {
@@ -65,7 +68,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const [user] = await db.select().from(users).where(eq(users.id, request.user.sub)).limit(1);
     if (!user) unauthorized();
     if (!bcrypt.compareSync(body.currentPassword, user.passwordHash)) {
-      unauthorized('Password saat ini salah.');
+      // A wrong current password is a validation error, not an expired session:
+      // returning 401 here would make the web client clear a still-valid login.
+      badRequest('Password saat ini salah.', 'invalid_password');
+    }
+    if (bcrypt.compareSync(body.newPassword, user.passwordHash)) {
+      badRequest('Password baru harus berbeda dari password saat ini.', 'password_unchanged');
     }
     await db
       .update(users)

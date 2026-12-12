@@ -271,7 +271,8 @@ Saat perangkat sudah pernah pairing dan memuat data turnamen:
 
 ## Kredensial & keamanan
 
-- Ganti password admin dan `JWT_SECRET` sebelum produksi.
+- Ganti password admin dan `JWT_SECRET` sebelum produksi. Password dapat diubah kapan saja dari
+  menu **Akun & Password** di dashboard.
 - Token perangkat hanya dapat mengirim hasil untuk kompetisi tempat ia dipasangkan.
 - Endpoint admin memakai JWT + cookie; endpoint operator menerima token perangkat.
 - Jangan mengaktifkan `SEED_DEMO` pada turnamen nyata.
