@@ -141,7 +141,7 @@ export function BracketMatchCard({
       type="button"
       onClick={() => onClick(match)}
       style={style}
-      className="group text-left focus-visible:outline-none"
+      className="group text-left"
       aria-label={`Pertandingan ${match.matchNo}: ${akaLabel} melawan ${aoLabel}`}
     >
       {content}
