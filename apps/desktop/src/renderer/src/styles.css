@@ -87,6 +87,10 @@
     @apply rounded-lg border border-amber-300/20 bg-amber-300/[0.06] px-2 py-1.5 text-[11px] font-bold text-amber-200/90 transition hover:border-amber-300/40 hover:bg-amber-300/15 hover:text-amber-100 active:scale-[0.97];
   }
 
+  .penalty-key-active {
+    @apply border-amber-300/70 bg-amber-400/25 text-amber-50 ring-1 ring-amber-300/40;
+  }
+
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: #334155 transparent;

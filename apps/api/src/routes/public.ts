@@ -238,7 +238,14 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     const all = await publicMatchesForCompetition(db, competition.id);
     const live = all.filter((match) => match.status === 'live');
     const upcoming = all.filter((match) => match.status === 'ready').slice(0, 30);
-    return { competition, live, upcoming, updatedAt: new Date().toISOString() };
+    const recent = all
+      .filter((match) => match.status === 'completed' || match.status === 'walkover')
+      .sort(
+        (a, b) =>
+          (b.completedAt ?? b.updatedAt).getTime() - (a.completedAt ?? a.updatedAt).getTime(),
+      )
+      .slice(0, 8);
+    return { competition, live, upcoming, recent, updatedAt: new Date().toISOString() };
   });
 
   app.get('/public/competitions/:slug/schedule', async (request) => {

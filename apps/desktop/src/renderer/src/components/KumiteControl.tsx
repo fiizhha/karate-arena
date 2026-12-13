@@ -188,17 +188,25 @@ function SidePanel({
           </span>
         </div>
         <div className="mt-1.5 flex flex-wrap gap-1">
-          {PENALTIES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => onPenalty(side, type)}
-              title={PENALTY_LABEL[type]}
-              className="penalty-key"
-            >
-              {PENALTY_SHORT[type]}
-            </button>
-          ))}
+          {PENALTIES.map((type) => {
+            const active = data.penalties.some((penalty) => penalty.type === type);
+            return (
+              <button
+                key={type}
+                type="button"
+                onClick={() => onPenalty(side, type)}
+                aria-pressed={active}
+                title={
+                  active
+                    ? `Hapus ${PENALTY_LABEL[type]}`
+                    : `Catat ${PENALTY_LABEL[type]} — klik lagi untuk menghapus`
+                }
+                className={clsx('penalty-key', active && 'penalty-key-active')}
+              >
+                {PENALTY_SHORT[type]}
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>

@@ -152,14 +152,20 @@ Operator juga dapat:
   timer dikosongkan; hasil yang sudah tersimpan tetap hanya dapat direset oleh admin.
 - Label penalti ringkas `C1/C2/C3/H/S` dipakai di panel operator, papan skor, dan halaman live agar
   muat di layar tatami.
+- **Menghapus penalti** dengan menekan tombol yang sama sekali lagi. Setiap jenis sanksi hanya
+  tercatat satu kali per atlet; menekan ulang `C1/C2/C3/H/S` menghapus sanksi tersebut. Bila
+  hansoku/shikkaku dibatalkan, pertandingan dibuka kembali dan pemenang otomatis dibersihkan.
 
 Papan skor desktop menampilkan penalti dalam lima slot tetap dan penanda senshu berbentuk segitiga.
 Saat hasil disimpan, layar penonton beralih ke layar pemenang berisi nama, kontingen, dan skor akhir.
 Operator juga langsung melihat banner pemenang dan layar hasil pertandingan tanpa menunggu muat
 ulang. Halaman live web menampilkan jam yang terus berjalan dari snapshot operator, penalti, senshu,
-dan jumlah video review untuk setiap tatami. Perubahan status, skor, dan jeda langsung
-dipublikasikan ke papan skor operator serta dikirim ke room kompetisi; halaman live mengikuti
-tanpa hard refresh, dengan polling 5 detik sebagai cadangan saat websocket tidak tersedia.
+dan jumlah video review untuk setiap tatami. Pertandingan yang baru disimpan muncul pada panel
+**Baru diputuskan** beserta nama pemenang, kontingen, lawan, dan skor akhir. Tab
+live/bagan/jadwal/hasil dan nomor bagan yang dipilih disimpan di URL, sehingga hard refresh tetap
+berada di tampilan yang sama dan mengembalikan posisi gulir terakhir. Perubahan status, skor, dan
+jeda langsung dipublikasikan ke papan skor operator serta dikirim ke room kompetisi; halaman live
+mengikuti tanpa hard refresh, dengan polling 5 detik sebagai cadangan saat websocket tidak tersedia.
 
 ### Ekspor bagan ke Google Sheets
 

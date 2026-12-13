@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
@@ -16,7 +16,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { formatClock, formatDate, PENALTY_SHORT, type PenaltyType } from '@karate/core';
 import { api, formatApiError } from '../../lib/api';
 import { useRoom } from '../../lib/socket';
@@ -50,6 +50,7 @@ interface PublicLiveResponse {
   competition: Competition;
   live: PublicMatch[];
   upcoming: PublicMatch[];
+  recent: PublicMatch[];
   updatedAt: string;
 }
 
@@ -104,8 +105,26 @@ const TABS: Array<{ value: LiveTab; label: string; icon: typeof Radio }> = [
 export function LiveCompetitionPage() {
   const { slug = '' } = useParams();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<LiveTab>('live');
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const tab: LiveTab = TABS.some((item) => item.value === requestedTab)
+    ? (requestedTab as LiveTab)
+    : 'live';
+
+  // Keep the active tab (and bracket event) in the URL so a hard refresh on
+  // the bracket does not send the audience back to the live tab.
+  const setTab = (value: LiveTab) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', value);
+    setSearchParams(next, { replace: true });
+  };
+
+  const selectEvent = (eventId: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', 'bagan');
+    next.set('event', eventId);
+    setSearchParams(next, { replace: true });
+  };
 
   const mainQuery = useQuery({
     queryKey: ['public-competition', slug],
@@ -134,18 +153,17 @@ export function LiveCompetitionPage() {
     queryFn: () => api<PublicResultsResponse>(`/public/competitions/${slug}/results`),
     enabled: Boolean(slug) && tab === 'hasil',
   });
+  const competition = mainQuery.data?.competition;
+  const events = mainQuery.data?.events ?? [];
+  const requestedEvent = searchParams.get('event');
+  const selectedEventId =
+    events.find((event) => event.id === requestedEvent)?.id ?? events[0]?.id ?? null;
+
   const bracketQuery = useQuery({
     queryKey: ['public-bracket', selectedEventId],
     queryFn: () => api<PublicBracketResponse>(`/public/events/${selectedEventId}/bracket`),
     enabled: Boolean(selectedEventId) && tab === 'bagan',
   });
-
-  const competition = mainQuery.data?.competition;
-  const events = mainQuery.data?.events ?? [];
-
-  useEffect(() => {
-    if (!selectedEventId && events.length > 0) setSelectedEventId(events[0].id);
-  }, [events, selectedEventId]);
 
   useEffect(() => {
     document.title = competition ? `${competition.name} — Live` : 'Live — Tatami Arena';
@@ -162,6 +180,7 @@ export function LiveCompetitionPage() {
       void queryClient.invalidateQueries({ queryKey: ['public-live', slug] });
     },
     'results:update': () => {
+      void queryClient.invalidateQueries({ queryKey: ['public-live', slug] });
       void queryClient.invalidateQueries({ queryKey: ['public-results', slug] });
       void queryClient.invalidateQueries({ queryKey: ['public-competition', slug] });
       void queryClient.invalidateQueries({ queryKey: ['public-bracket', selectedEventId] });
@@ -174,8 +193,64 @@ export function LiveCompetitionPage() {
 
   const liveMatches = liveQuery.data?.live ?? [];
   const upcoming = liveQuery.data?.upcoming ?? [];
+  const recentMatches = liveQuery.data?.recent ?? [];
   const stats = mainQuery.data?.stats;
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
+
+  // A hard refresh reloads the SPA at the top of the page. Remember where the
+  // audience was reading (typically deep in the bracket) and return there once
+  // the selected tab has rendered its data.
+  const scrollKey = `live-scroll:${slug}:${tab}`;
+  const initialScrollRef = useRef<number | null>(null);
+  if (initialScrollRef.current === null) {
+    let saved = 0;
+    const navigation = performance.getEntriesByType('navigation')[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    if (navigation?.type === 'reload') {
+      try {
+        saved = Number.parseFloat(sessionStorage.getItem(scrollKey) ?? '0');
+      } catch {
+        saved = 0;
+      }
+    }
+    initialScrollRef.current = Number.isFinite(saved) ? saved : 0;
+  }
+  const [scrollRestored, setScrollRestored] = useState(false);
+  const tabContentReady =
+    tab === 'bagan'
+      ? Boolean(selectedEventId) && (Boolean(bracketQuery.data) || bracketQuery.isError)
+      : tab === 'jadwal'
+        ? !scheduleQuery.isLoading
+        : tab === 'hasil'
+          ? !resultsQuery.isLoading
+          : true;
+  const contentReady = !mainQuery.isLoading && !liveQuery.isLoading && tabContentReady;
+
+  useEffect(() => {
+    if (!contentReady || scrollRestored) return;
+    const saved = initialScrollRef.current ?? 0;
+    const id = window.setTimeout(() => {
+      if (saved > 0) window.scrollTo({ top: saved, behavior: 'auto' });
+      setScrollRestored(true);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [contentReady, scrollRestored]);
+
+  useEffect(() => {
+    if (!scrollRestored) return;
+    const storeScroll = () => {
+      try {
+        sessionStorage.setItem(scrollKey, String(window.scrollY));
+      } catch {
+        // Storage can be unavailable in private modes; scrolling still works.
+      }
+    };
+    // Seed the view's position on tab/event changes, then keep it current.
+    storeScroll();
+    window.addEventListener('scroll', storeScroll, { passive: true });
+    return () => window.removeEventListener('scroll', storeScroll);
+  }, [scrollRestored, scrollKey]);
 
   if (mainQuery.isLoading) {
     return (
@@ -368,6 +443,25 @@ export function LiveCompetitionPage() {
                 </div>
               )}
 
+              {recentMatches.length > 0 ? (
+                <Card className="overflow-hidden p-0">
+                  <div className="flex items-center justify-between border-b border-line bg-[#fbfaf6] px-5 py-3.5">
+                    <div>
+                      <p className="eyebrow">Baru diputuskan</p>
+                      <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                        Pemenang pertandingan
+                      </h3>
+                    </div>
+                    <Trophy className="size-5 text-gold" />
+                  </div>
+                  <div className="divide-y divide-line/60">
+                    {recentMatches.slice(0, 8).map((match) => (
+                      <DecidedMatchRow key={match.id} match={match} />
+                    ))}
+                  </div>
+                </Card>
+              ) : null}
+
               {liveMatches.length > 0 && upcoming.length > 0 ? (
                 <Card className="p-5">
                   <div className="flex items-center justify-between">
@@ -446,9 +540,9 @@ export function LiveCompetitionPage() {
               </Card>
 
               <Card className="p-5">
-                <p className="eyebrow">Hasil terbaru</p>
+                <p className="eyebrow">Medali</p>
                 <h3 className="mt-0.5 font-display text-xl font-semibold uppercase tracking-wide text-ink">
-                  Baru diputuskan
+                  Peraih medali terbaru
                 </h3>
                 <div className="mt-3 space-y-2">
                   {(mainQuery.data?.results.length ?? 0) === 0 ? (
@@ -499,7 +593,7 @@ export function LiveCompetitionPage() {
                     <button
                       key={event.id}
                       type="button"
-                      onClick={() => setSelectedEventId(event.id)}
+                      onClick={() => selectEvent(event.id)}
                       className={clsx(
                         'inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[11px] font-semibold transition',
                         selectedEventId === event.id
@@ -1060,6 +1154,45 @@ function UpcomingRow({ match }: { match: PublicMatch }) {
       <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400">
         {match.tatami ? `Tatami ${match.tatami}` : 'Belum dijadwalkan'}
       </span>
+    </div>
+  );
+}
+
+function DecidedMatchRow({ match }: { match: PublicMatch }) {
+  return (
+    <div className="flex items-start gap-3 px-4 py-3">
+      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+        <Trophy className="size-3.5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[9.5px] font-bold uppercase tracking-[0.12em] text-slate-400">
+          {match.eventName} • {match.label}
+          {match.tatami ? ` • Tatami ${match.tatami}` : ''}
+        </p>
+        <p className="truncate text-[12.5px] font-bold text-ink">
+          {match.winner?.name ?? 'Pemenang belum ditetapkan'}
+        </p>
+        <p className="truncate text-[10px] text-slate-400">
+          {match.winner?.contingent ?? '—'}
+          {match.loser?.name ? ` · mengalahkan ${match.loser.name}` : ''}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        {match.scoreA != null || match.scoreB != null ? (
+          <p className="font-display text-lg font-bold leading-none tabular-nums text-ink">
+            {match.scoreA ?? 0}
+            <span className="mx-1 text-slate-300">—</span>
+            {match.scoreB ?? 0}
+          </p>
+        ) : (
+          <p className="font-display text-sm font-bold uppercase tracking-[0.08em] text-slate-500">
+            {match.discipline === 'kata' ? 'Kata' : '—'}
+          </p>
+        )}
+        <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+          {match.status === 'walkover' ? 'WO' : 'Menang'}
+        </p>
+      </div>
     </div>
   );
 }

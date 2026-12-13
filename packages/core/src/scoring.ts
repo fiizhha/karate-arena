@@ -7,6 +7,7 @@ import type {
   KumiteResult,
   KumiteSideState,
   KumiteState,
+  Penalty,
   PenaltyType,
   Side,
 } from './types';
@@ -208,7 +209,12 @@ export function addVideoReview(state: KumiteState, side: Side): KumiteState {
 export function addPenalty(state: KumiteState, side: Side, type: PenaltyType, at = nowMs()): KumiteState {
   const next = syncKumiteClock(state, at);
   const target = side === 'aka' ? next.aka : next.ao;
-  target.penalties.push({ type, at });
+  // One sanction of each type per athlete. To remove a recorded sanction the
+  // operator presses the same key again (see togglePenalty).
+  if (target.penalties.some((penalty) => penalty.type === type)) return next;
+  const senshuAlreadyRevoked = target.penalties.some((penalty) => penalty.revokedSenshu);
+  const entry: Penalty = { type, at };
+  target.penalties.push(entry);
   const opponentSide: Side = side === 'aka' ? 'ao' : 'aka';
 
   // A direct hansoku chui / hansoku / shikkaku cancels senshu immediately.
@@ -222,19 +228,86 @@ export function addPenalty(state: KumiteState, side: Side, type: PenaltyType, at
     const lateWarning =
       (type === 'chukoku' || type === 'keikoku' || type === 'hansoku_chui') &&
       atoshiBaraku;
-    if (directSanction || lateWarning) target.senshu = false;
+    if (directSanction || lateWarning) {
+      target.senshu = false;
+      entry.revokedSenshu = true;
+    }
+  } else if (senshuAlreadyRevoked) {
+    // Carry the revocation marker forward so removing every sanction in the
+    // chain can restore senshu, even when a later sanction was added after
+    // senshu had already been taken away.
+    entry.revokedSenshu = true;
   }
 
   if (type === 'hansoku' || type === 'shikkaku') {
     // Shikkaku (disqualification) and hansoku immediately award the match to
     // the opponent, without waiting for the operator to pick a winner.
     next.winner = opponentSide;
+    next.manualWinner = false;
     next.status = 'ended';
     next.running = false;
     next.startedAt = null;
   }
   next.updatedAt = at;
   return next;
+}
+
+/**
+ * Undo a sanction. The operator panel toggles each C1/C2/C3/H/S key: pressing
+ * an active key removes that sanction instead of stacking duplicates. Removing
+ * an automatic disqualification also reopens the match so play can continue.
+ */
+export function removePenalty(
+  state: KumiteState,
+  side: Side,
+  type: PenaltyType,
+  at = nowMs(),
+): KumiteState {
+  const next = syncKumiteClock(state, at);
+  const target = side === 'aka' ? next.aka : next.ao;
+  const removed = target.penalties.filter((penalty) => penalty.type === type);
+  if (removed.length === 0) return next;
+  target.penalties = target.penalties.filter((penalty) => penalty.type !== type);
+
+  // Once no recorded sanction is part of the revocation chain any more, give
+  // senshu back if this removal undid the sanction that took it away.
+  if (
+    !target.senshu &&
+    removed.some((penalty) => penalty.revokedSenshu) &&
+    !target.penalties.some((penalty) => penalty.revokedSenshu)
+  ) {
+    target.senshu = true;
+  }
+
+  if (type === 'hansoku' || type === 'shikkaku') {
+    const opponentSide: Side = side === 'aka' ? 'ao' : 'aka';
+    const stillDisqualified = target.penalties.some(
+      (penalty) => penalty.type === 'hansoku' || penalty.type === 'shikkaku',
+    );
+    if (!next.manualWinner && next.winner === opponentSide && !stillDisqualified) {
+      next.winner = null;
+      if (next.remainingMs <= 0) {
+        next.status = 'ended';
+        next.winner = calculateKumiteWinner(next);
+      } else {
+        next.status = next.remainingMs < next.durationMs ? 'paused' : 'idle';
+      }
+    }
+  }
+
+  next.updatedAt = at;
+  return next;
+}
+
+export function togglePenalty(
+  state: KumiteState,
+  side: Side,
+  type: PenaltyType,
+  at = nowMs(),
+): KumiteState {
+  const target = side === 'aka' ? state.aka : state.ao;
+  const active = target.penalties.some((penalty) => penalty.type === type);
+  return active ? removePenalty(state, side, type, at) : addPenalty(state, side, type, at);
 }
 
 export function setKumiteWinner(state: KumiteState, winner: Side | 'draw'): KumiteState {

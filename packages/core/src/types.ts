@@ -64,6 +64,8 @@ export interface Medalist {
 export interface Penalty {
   type: PenaltyType;
   at: number;
+  /** True when this sanction revoked the athlete's senshu, so undoing it can restore senshu. */
+  revokedSenshu?: boolean;
 }
 
 export interface KumiteSideState {

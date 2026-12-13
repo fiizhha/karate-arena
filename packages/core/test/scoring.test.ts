@@ -15,6 +15,7 @@ import {
   setKumiteDuration,
   startKumite,
   syncKumiteClock,
+  togglePenalty,
 } from '../src/scoring';
 
 describe('kumite scoring', () => {
@@ -65,6 +66,61 @@ describe('kumite scoring', () => {
     state = addPenalty(state, 'ao', 'hansoku');
     expect(state.status).toBe('ended');
     expect(state.winner).toBe('aka');
+  });
+
+  it('never records the same sanction twice', () => {
+    let state = createKumiteState('m1', 180);
+    state = addPenalty(state, 'aka', 'keikoku');
+    state = addPenalty(state, 'aka', 'keikoku');
+    expect(state.aka.penalties.map((penalty) => penalty.type)).toEqual(['keikoku']);
+  });
+
+  it('toggles the same sanction off instead of stacking duplicates', () => {
+    let state = createKumiteState('m1', 180);
+    state = togglePenalty(state, 'aka', 'keikoku');
+    expect(state.aka.penalties.map((penalty) => penalty.type)).toEqual(['keikoku']);
+    state = togglePenalty(state, 'aka', 'keikoku');
+    expect(state.aka.penalties).toHaveLength(0);
+    expect(state.ao.score).toBe(0);
+    expect(state.ao.senshu).toBe(false);
+  });
+
+  it('reopens the match when an automatic disqualification is toggled off', () => {
+    let state = createKumiteState('m1', 180);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = togglePenalty(state, 'aka', 'hansoku', 10_000);
+    expect(state.status).toBe('ended');
+    expect(state.winner).toBe('ao');
+    state = togglePenalty(state, 'aka', 'hansoku', 10_000);
+    expect(state.aka.penalties).toHaveLength(0);
+    expect(state.winner).toBeNull();
+    expect(state.status).toBe('paused');
+  });
+
+  it('restores senshu when the revoking sanction is removed', () => {
+    let state = createKumiteState('m1', 60);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = togglePenalty(state, 'aka', 'chukoku', 46_000);
+    expect(state.aka.senshu).toBe(false);
+    state = togglePenalty(state, 'aka', 'chukoku', 46_000);
+    expect(state.aka.penalties).toHaveLength(0);
+    expect(state.aka.senshu).toBe(true);
+  });
+
+  it('restores senshu after a chain of revoking sanctions is cleared', () => {
+    let state = createKumiteState('m1', 60);
+    state = addKumiteScore(state, 'aka', 1);
+    state = startKumite(state, 0);
+    state = togglePenalty(state, 'aka', 'chukoku', 46_000);
+    state = togglePenalty(state, 'aka', 'keikoku', 47_000);
+    expect(state.aka.senshu).toBe(false);
+    state = togglePenalty(state, 'aka', 'chukoku', 47_000);
+    expect(state.aka.senshu).toBe(false);
+    state = togglePenalty(state, 'aka', 'keikoku', 47_000);
+    expect(state.aka.penalties).toHaveLength(0);
+    expect(state.aka.senshu).toBe(true);
   });
 
   it('uses senshu to break a tie', () => {

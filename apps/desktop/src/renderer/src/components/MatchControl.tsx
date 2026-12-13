@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import {
   addKumiteScore,
-  addPenalty,
   addVideoReview,
   adjustKumiteClock,
   calculateKumiteWinner,
@@ -33,6 +32,7 @@ import {
   syncKumiteClock,
   toKataResult,
   toKumiteResult,
+  togglePenalty,
   type KataMode,
   type KataState,
   type KumiteState,
@@ -486,8 +486,10 @@ export function MatchControl({
           onScore={(side, points) => updateKumite(addKumiteScore(kumite, side, points))}
           onRemoveScore={(side) => updateKumite(removeKumiteScore(kumite, side))}
           onPenalty={(side, type) => {
-            const next = addPenalty(kumite, side, type);
-            updateKumite(next, next.status === 'ended');
+            const next = togglePenalty(kumite, side, type);
+            // Adding a disqualification ends the match and removing it reopens
+            // play, so both transitions must reach the live board immediately.
+            updateKumite(next, next.status === 'ended' || kumite.status === 'ended');
           }}
           onSenshu={(side) => updateKumite(setSenshu(kumite, side))}
           onVideoReview={(side) => updateKumite(addVideoReview(kumite, side))}
@@ -569,7 +571,7 @@ export function MatchControl({
 
       <p className="mt-3 text-center text-[10px] uppercase tracking-[0.16em] text-white/25">
         {kumite
-          ? 'Skor otomatis menjadi senshu untuk poin pertama · Penalti dicatat tanpa menambah poin lawan'
+          ? 'Skor otomatis menjadi senshu untuk poin pertama · Tekan penalti yang aktif untuk menghapusnya'
           : 'Nilai teknik dan atletik dibulatkan ke satu desimal · Pemenang dihitung otomatis'}
       </p>
     </div>
