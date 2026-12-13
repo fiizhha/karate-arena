@@ -13,7 +13,7 @@ import { formatDate } from '@karate/core';
 import { api } from '../../lib/api';
 import type { PublicCompetition } from '../../lib/types';
 import { Brand } from '../../components/Brand';
-import { buttonClass, Spinner } from '../../components/ui';
+import { Spinner } from '../../components/ui';
 
 export function LiveIndexPage() {
   const { data, isLoading } = useQuery({
@@ -35,9 +35,6 @@ export function LiveIndexPage() {
               <span className="size-1.5 rounded-full bg-emerald-400" />
               Live
             </span>
-            <Link to="/login" className="text-[11px] font-semibold text-white/60 hover:text-white">
-              Masuk panitia
-            </Link>
           </div>
         </div>
       </header>
@@ -174,18 +171,6 @@ export function LiveIndexPage() {
           </div>
         )}
 
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white/60 px-5 py-4">
-          <p className="text-[12px] leading-relaxed text-slate-500">
-            Ingin menampilkan turnamen Anda di sini?{' '}
-            <Link to="/login" className="font-semibold text-ink hover:text-aka">
-              Masuk ke ruang panitia
-            </Link>{' '}
-            untuk membuat kompetisi.
-          </p>
-          <Link to="/login" className={buttonClass('secondary', 'sm')}>
-            Ruang panitia
-          </Link>
-        </div>
       </main>
 
       <footer className="border-t border-line bg-white">

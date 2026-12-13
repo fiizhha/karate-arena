@@ -407,9 +407,6 @@ export function LiveCompetitionPage() {
               <span className="size-1.5 rounded-full bg-emerald-400" />
               Live
             </span>
-            <Link to="/login" className="text-[12px] font-semibold text-white/65 hover:text-white">
-              Panitia
-            </Link>
           </div>
         </div>
       </header>
@@ -922,9 +919,9 @@ export function LiveCompetitionPage() {
                                         <MatchStatusBadge status={match.status} />
                                       </div>
                                       <p className="mt-1.5 truncate text-[11.5px] font-semibold text-ink">
-                                        {match.a?.name ?? 'BYE'}{' '}
+                                        {match.a?.name ?? 'Menunggu'}{' '}
                                         <span className="font-normal text-slate-500">vs</span>{' '}
-                                        {match.b?.name ?? 'BYE'}
+                                        {match.b?.name ?? 'Menunggu'}
                                       </p>
                                       {match.status === 'completed' ||
                                       match.status === 'walkover' ? (
@@ -1238,7 +1235,7 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
             ) : null}
           </div>
           <p className="mt-1.5 text-[15px] font-bold leading-tight text-ink">
-            {match.a?.name ?? 'BYE'}
+            {match.a?.name ?? 'Menunggu'}
           </p>
           <p className="mt-0.5 truncate text-[12px] uppercase tracking-wide text-slate-500">
             {match.a?.contingent ?? '—'}
@@ -1286,7 +1283,7 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
             <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ao">Ao</p>
           </div>
           <p className="mt-1.5 text-[15px] font-bold leading-tight text-ink">
-            {match.b?.name ?? 'BYE'}
+            {match.b?.name ?? 'Menunggu'}
           </p>
           <p className="mt-0.5 truncate text-[12px] uppercase tracking-wide text-slate-500">
             {match.b?.contingent ?? '—'}
@@ -1334,8 +1331,8 @@ function UpcomingRow({ match }: { match: PublicMatch }) {
           {match.eventName} • {match.label}
         </p>
         <p className="line-clamp-2 text-[12px] font-semibold leading-snug text-ink">
-          {match.a?.name ?? 'BYE'} <span className="font-normal text-slate-500">vs</span>{' '}
-          {match.b?.name ?? 'BYE'}
+          {match.a?.name ?? 'Menunggu'} <span className="font-normal text-slate-500">vs</span>{' '}
+          {match.b?.name ?? 'Menunggu'}
         </p>
       </div>
       <span className="w-full shrink-0 pl-9 text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-500 sm:ml-auto sm:w-auto sm:pl-0">

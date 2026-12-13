@@ -11,6 +11,108 @@ const GAP_X = 58;
 const GAP_Y = 18;
 const HEADER_H = 34;
 
+function isByeMatch(match: MatchRow): boolean {
+  return match.status === 'walkover' || match.status === 'empty';
+}
+
+function isWaitingMatch(match: MatchRow): boolean {
+  return !match.isBronze && !isByeMatch(match) && !(match.a && match.b);
+}
+
+function ByeCard({ match, style }: { match: MatchRow; style?: React.CSSProperties }) {
+  const athlete = match.winner ?? match.a ?? match.b;
+  const isEmpty = match.status === 'empty';
+  return (
+    <div
+      style={style}
+      className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-line bg-paper-soft/80 text-left"
+    >
+      <div className="flex h-5 shrink-0 items-center justify-between border-b border-dashed border-line px-2">
+        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+          {isEmpty ? 'Kosong' : 'Bye'}
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+          {isEmpty ? 'Tanpa peserta' : 'Lolos otomatis'}
+        </span>
+      </div>
+      {athlete ? (
+        <div
+          className={clsx(
+            'flex flex-1 items-center gap-2 border-l-[3px] px-2',
+            match.a ? 'border-aka/40' : 'border-ao/40',
+          )}
+        >
+          <div className="min-w-0 flex-1 leading-none">
+            <p
+              className="truncate text-[11.5px] font-semibold text-slate-700"
+              title={`${athlete.name} — ${athlete.contingent}`}
+            >
+              {athlete.name}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-slate-500">
+              {athlete.contingent}
+            </p>
+          </div>
+          <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-700">
+            Maju
+          </span>
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center px-3 text-center">
+          <p className="text-[11px] font-semibold text-slate-500">Tidak ada peserta</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WaitingCard({ match, style }: { match: MatchRow; style?: React.CSSProperties }) {
+  const athlete = match.a ?? match.b;
+  const akaSide = Boolean(match.a);
+  return (
+    <div
+      style={style}
+      className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white/60 text-left"
+    >
+      <div className="flex h-5 shrink-0 items-center justify-between border-b border-dashed border-slate-200 px-2">
+        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+          Menunggu
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+          Lawan
+        </span>
+      </div>
+      {athlete ? (
+        <div
+          className={clsx(
+            'flex flex-1 items-center gap-2 border-l-[3px] px-2',
+            akaSide ? 'border-aka/40' : 'border-ao/40',
+          )}
+        >
+          <div className="min-w-0 flex-1 leading-none">
+            <p
+              className="truncate text-[11.5px] font-semibold text-slate-700"
+              title={`${athlete.name} — ${athlete.contingent}`}
+            >
+              {athlete.name}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-slate-500">
+              {athlete.contingent}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center px-3 text-center">
+          <p className="text-[11px] font-semibold text-slate-500">Peserta menyusul</p>
+          <p className="mt-0.5 text-[10px] uppercase tracking-[0.1em] text-slate-400">
+            dari babak sebelumnya
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SideRow({
   side,
   entry,
@@ -86,7 +188,9 @@ export function BracketMatchCard({
   style?: React.CSSProperties;
 }) {
   const live = match.status === 'live';
-  const done = match.status === 'completed' || match.status === 'walkover';
+  const done = match.status === 'completed';
+  if (isByeMatch(match)) return <ByeCard match={match} style={style} />;
+  if (isWaitingMatch(match)) return <WaitingCard match={match} style={style} />;
   const akaWins = Boolean(match.winner && match.a && match.winner.entryId === match.a.entryId);
   const aoWins = Boolean(match.winner && match.b && match.winner.entryId === match.b.entryId);
   // Byes only exist in the first round of the main bracket. Empty slots in later
@@ -174,6 +278,8 @@ export function BracketView({
   }
   const rounds = Math.max(...main.map((match) => match.round)) + 1;
   const firstRound = main.filter((match) => match.round === 0).sort((a, b) => a.index - b.index);
+  const matchCount = (round: number) =>
+    main.filter((match) => match.round === round && !isByeMatch(match)).length;
   const positions: number[][] = [firstRound.map((_, index) => HEADER_H + index * (cardH + gapY))];
   for (let round = 1; round < rounds; round += 1) {
     const previous = positions[round - 1];
@@ -283,7 +389,7 @@ export function BracketView({
               <span className="inline-flex items-center gap-2 rounded-sm bg-white/80 px-2 py-1 ring-1 ring-line">
                 {roundLabel(round, rounds)}
                 <span className="text-[11px] font-medium text-slate-500">
-                  {positions[round]?.length ?? 0}
+                  {matchCount(round)}
                 </span>
               </span>
             </div>

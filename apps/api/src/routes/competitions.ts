@@ -128,8 +128,8 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
         ...getTableColumns(events),
         entryCount: sql<number>`(SELECT COUNT(*)::int FROM entries WHERE entries.event_id = events.id)`,
         drawStatus: sql<string | null>`(SELECT status FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
-        matchCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id)`,
-        completedCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status IN ('completed','walkover','empty'))`,
+        matchCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status NOT IN ('walkover','empty'))`,
+        completedCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status = 'completed')`,
       })
       .from(events)
       .where(eq(events.competitionId, id))
@@ -177,8 +177,8 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
         entryCount: sql<number>`(SELECT COUNT(*)::int FROM entries WHERE entries.event_id = events.id)`,
         drawStatus: sql<string | null>`(SELECT status FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
         drawId: sql<string | null>`(SELECT id FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
-        matchCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id)`,
-        completedCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status IN ('completed','walkover','empty'))`,
+        matchCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status NOT IN ('walkover','empty'))`,
+        completedCount: sql<number>`(SELECT COUNT(*)::int FROM matches WHERE matches.event_id = events.id AND matches.status = 'completed')`,
       })
       .from(events)
       .where(eq(events.competitionId, id))

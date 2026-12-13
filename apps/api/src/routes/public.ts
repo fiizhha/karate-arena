@@ -196,8 +196,8 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       .select({
         athletes: sql<number>`(SELECT COUNT(*)::int FROM athletes WHERE athletes.competition_id = ${competition.id})`,
         contingents: sql<number>`(SELECT COUNT(*)::int FROM contingents WHERE contingents.competition_id = ${competition.id})`,
-        matches: sql<number>`(SELECT COUNT(*)::int FROM matches INNER JOIN events ON matches.event_id = events.id WHERE events.competition_id = ${competition.id})`,
-        completed: sql<number>`(SELECT COUNT(*)::int FROM matches INNER JOIN events ON matches.event_id = events.id WHERE events.competition_id = ${competition.id} AND matches.status IN ('completed','walkover'))`,
+        matches: sql<number>`(SELECT COUNT(*)::int FROM matches INNER JOIN events ON matches.event_id = events.id INNER JOIN draws ON matches.draw_id = draws.id WHERE events.competition_id = ${competition.id} AND draws.status = 'published' AND matches.status NOT IN ('walkover','empty'))`,
+        completed: sql<number>`(SELECT COUNT(*)::int FROM matches INNER JOIN events ON matches.event_id = events.id INNER JOIN draws ON matches.draw_id = draws.id WHERE events.competition_id = ${competition.id} AND draws.status = 'published' AND matches.status = 'completed')`,
       })
       .from(competitions)
       .where(eq(competitions.id, competition.id));
@@ -239,7 +239,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     const live = all.filter((match) => match.status === 'live');
     const upcoming = all.filter((match) => match.status === 'ready').slice(0, 30);
     const recent = all
-      .filter((match) => match.status === 'completed' || match.status === 'walkover')
+      .filter((match) => match.status === 'completed')
       .sort(
         (a, b) =>
           (b.completedAt ?? b.updatedAt).getTime() - (a.completedAt ?? a.updatedAt).getTime(),
@@ -252,7 +252,9 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     const { slug } = request.params as { slug: string };
     const db = await getDb();
     const competition = await publicCompetition(db, slug);
-    const all = await publicMatchesForCompetition(db, competition.id);
+    const all = (await publicMatchesForCompetition(db, competition.id)).filter(
+      (match) => match.status !== 'walkover' && match.status !== 'empty',
+    );
     const byTatami = new Map<number, typeof all>();
     for (const match of all) {
       const tatami = match.tatami ?? 0;

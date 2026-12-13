@@ -305,6 +305,7 @@ export function EventPage() {
   const scheduleGroups = useMemo(() => {
     const groups = new Map<number, MatchRow[]>();
     for (const match of matches) {
+      if (match.status === 'walkover' || match.status === 'empty') continue;
       const key = match.tatami ?? 0;
       const list = groups.get(key) ?? [];
       list.push(match);
@@ -319,10 +320,9 @@ export function EventPage() {
   const bracketSize = Number(draw?.settings?.bracketSize ?? event?.bracketSize ?? 0) || 0;
   const byeCount = slots.filter((slot) => !slot.entry).length;
   const progress = useMemo(() => {
-    const total = matches.length;
-    const done = matches.filter((match) =>
-      ['completed', 'walkover', 'empty'].includes(match.status),
-    ).length;
+    const counted = matches.filter((match) => !['walkover', 'empty'].includes(match.status));
+    const total = counted.length;
+    const done = counted.filter((match) => match.status === 'completed').length;
     return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 };
   }, [matches]);
 
@@ -996,7 +996,7 @@ export function EventPage() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[11px] font-semibold text-ink">
-                            {match.a?.name ?? 'BYE'} vs {match.b?.name ?? 'BYE'}
+                            {match.a?.name ?? 'Menunggu'} vs {match.b?.name ?? 'Menunggu'}
                           </p>
                           <p className="text-[9.5px] uppercase tracking-wider text-slate-400">
                             M{match.matchNo} • {match.label}
@@ -1385,10 +1385,10 @@ function SideCard({
         ) : null}
       </div>
       <p className={clsx('mt-2 text-[15px] font-bold leading-tight text-ink', !entry && 'italic font-medium text-slate-400')}>
-        {entry?.name ?? 'BYE'}
+        {entry?.name ?? 'Menunggu'}
       </p>
       <p className="mt-0.5 truncate text-[10.5px] uppercase tracking-wide text-slate-500">
-        {entry?.contingent ?? 'tanpa lawan'}
+        {entry?.contingent ?? 'belum ditentukan'}
       </p>
     </button>
   );
