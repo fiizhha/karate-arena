@@ -163,7 +163,9 @@ ulang. Halaman live web menampilkan jam yang terus berjalan dari snapshot operat
 dan jumlah video review untuk setiap tatami. Pertandingan yang baru disimpan muncul pada panel
 **Baru diputuskan** beserta nama pemenang, kontingen, lawan, dan skor akhir. Tab
 live/bagan/jadwal/hasil dan nomor bagan yang dipilih disimpan di URL, sehingga hard refresh tetap
-berada di tampilan yang sama dan mengembalikan posisi gulir terakhir. Perubahan status, skor, dan
+berada di tampilan yang sama dan mengembalikan posisi gulir terakhir. Tab bagan memakai dropdown
+kelas, sedangkan tab jadwal baru menampilkan urutan bertanding setelah kelas dipilih. Panel
+**Peraih medali terbaru** juga dapat difilter per kelas. Perubahan status, skor, dan
 jeda langsung dipublikasikan ke papan skor operator serta dikirim ke room kompetisi; halaman live
 mengikuti tanpa hard refresh, termasuk skor berjalan pada kartu bagan, dengan polling 5 detik
 sebagai cadangan saat websocket tidak tersedia.
