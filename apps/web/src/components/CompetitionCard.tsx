@@ -19,17 +19,17 @@ export function CompetitionCard({ competition, index = 0 }: { competition: Compe
   return (
     <Link
       to={`/kompetisi/${competition.id}`}
-      className="group card-surface relative overflow-hidden p-5 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-30px_rgba(15,23,42,0.4)]"
+      className="group card-surface relative overflow-hidden p-5 transition-[border-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_20px_44px_-30px_rgba(13,18,24,0.38)]"
     >
       <span className={clsx('absolute inset-x-0 top-0 h-1', accent)} />
       <div className="flex items-start justify-between gap-3">
         <Badge tone={status.tone}>{status.label}</Badge>
-        <span className="grid size-8 place-items-center rounded-full border border-line bg-[#fbfaf6] text-slate-400 transition group-hover:border-ink group-hover:bg-ink group-hover:text-white">
+        <span className="grid size-8 place-items-center rounded-md border border-line bg-paper-soft text-slate-400 transition-colors duration-150 group-hover:border-ink group-hover:bg-ink group-hover:text-white">
           <ArrowUpRight className="size-4" />
         </span>
       </div>
 
-      <h3 className="mt-4 line-clamp-2 font-display text-[23px] font-semibold uppercase leading-[1.02] tracking-wide text-ink">
+      <h3 className="mt-4 line-clamp-2 font-display text-[24px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
         {competition.name}
       </h3>
 
@@ -51,18 +51,20 @@ export function CompetitionCard({ competition, index = 0 }: { competition: Compe
 
       <div className="mt-4 flex items-center gap-4 border-t border-line pt-3.5 text-[11px] text-slate-500">
         <span className="inline-flex items-center gap-1.5">
-          <span className="font-display text-lg font-semibold text-ink">{competition.eventCount ?? 0}</span>
+          <span className="font-display text-lg font-semibold text-ink tnum">
+            {competition.eventCount ?? 0}
+          </span>
           nomor
         </span>
         <span className="h-4 w-px bg-line" />
         <span className="inline-flex items-center gap-1.5">
           <Users className="size-3.5 text-slate-400" />
-          <span className="font-display text-lg font-semibold text-ink">
+          <span className="font-display text-lg font-semibold text-ink tnum">
             {competition.athleteCount ?? 0}
           </span>
           atlet
         </span>
-        <span className="ml-auto text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+        <span className="ml-auto text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-400 transition-colors duration-150 group-hover:text-ink">
           Buka →
         </span>
       </div>

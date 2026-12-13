@@ -37,31 +37,29 @@ export function LoginPage() {
 
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[1.08fr_0.92fr]">
-      <section className="relative hidden overflow-hidden bg-ink px-10 py-10 text-white lg:flex lg:flex-col xl:px-14">
-        <div className="absolute inset-0 texture-grid opacity-60" />
-        <div className="absolute -right-24 top-1/3 size-[420px] rounded-full bg-aka/20 blur-[110px]" />
-        <div className="absolute -bottom-32 left-0 size-[360px] rounded-full bg-ao/25 blur-[100px]" />
+      <section className="corner-marks relative hidden overflow-hidden bg-ink px-10 py-10 text-white lg:flex lg:flex-col xl:px-14">
+        <div className="absolute inset-0 texture-weave opacity-90" />
 
         <div className="relative z-10">
           <Brand />
         </div>
 
         <div className="relative z-10 my-auto max-w-[560px] py-12">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70">
-            <span className="size-1.5 rounded-full bg-aka" />
+          <p className="mb-4 inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/65">
+            <span className="size-1.5 bg-aka" />
             Manajemen turnamen karate
           </p>
           <h1 className="display-title text-[64px] leading-[0.88] xl:text-[80px]">
             Satu tatami.
             <br />
-            <span className="text-white/40">Satu sistem.</span>
+            <span className="text-white/35">Satu sistem.</span>
           </h1>
-          <p className="mt-6 max-w-md text-[15px] leading-relaxed text-white/60">
+          <p className="mt-6 max-w-md text-[14px] leading-relaxed text-white/55">
             Dari undian bagan, papan skor ring, sampai hasil live untuk penonton — semua bergerak
             dalam satu alur yang rapi.
           </p>
 
-          <div className="mt-9 grid gap-3 sm:grid-cols-2">
+          <div className="mt-8 grid gap-2.5 sm:grid-cols-2">
             {[
               { icon: LayoutGrid, title: 'Undian otomatis', text: 'Bye ke unggulan, kontingen dipisah.' },
               { icon: MonitorPlay, title: 'Papan skor desktop', text: 'Operator ring + layar tatami.' },
@@ -72,11 +70,11 @@ export function LoginPage() {
               return (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-sm"
+                  className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-4"
                 >
-                  <Icon className="size-5 text-aka" />
+                  <Icon className="size-4 text-aka" />
                   <p className="mt-2.5 text-[12px] font-semibold text-white">{item.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-white/45">{item.text}</p>
+                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-white/40">{item.text}</p>
                 </div>
               );
             })}
@@ -91,8 +89,8 @@ export function LoginPage() {
             <path d="M10 20h40v50H10zM50 20h40v50H50zM90 20h40v50H90z" fill="none" stroke="currentColor" />
             <path d="M130 20h40v50h-40zM170 20h40v50h-40z" fill="none" stroke="currentColor" />
             <path d="M50 45h40M90 45h40M130 45h40M170 45h40" stroke="currentColor" />
-            <circle cx="240" cy="45" r="12" fill="none" stroke="#dc2626" strokeWidth="2" />
-            <circle cx="240" cy="45" r="4" fill="#dc2626" />
+            <circle cx="240" cy="45" r="12" fill="none" stroke="#d93a2b" strokeWidth="2" />
+            <circle cx="240" cy="45" r="4" fill="#d93a2b" />
           </svg>
         </div>
       </section>
@@ -114,7 +112,10 @@ export function LoginPage() {
             </p>
           </div>
 
-          <form onSubmit={onSubmit} className="space-y-4 rounded-3xl border border-line bg-white p-6 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.45)]">
+          <form
+            onSubmit={onSubmit}
+            className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-[0_24px_60px_-38px_rgba(13,18,24,0.45)]"
+          >
             <Field label="Email" htmlFor="email">
               <Input
                 id="email"
@@ -157,7 +158,7 @@ export function LoginPage() {
                   setPassword('admin123');
                   setError(null);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-2.5 text-[11px] font-semibold text-slate-500 transition hover:border-slate-300 hover:text-ink"
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-paper-soft px-3 py-2.5 text-[11px] font-semibold text-slate-500 transition-colors duration-150 hover:border-slate-300 hover:text-ink"
               >
                 <KeyRound className="size-3.5" />
                 Gunakan akun demo

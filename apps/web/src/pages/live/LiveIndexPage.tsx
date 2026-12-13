@@ -42,12 +42,10 @@ export function LiveIndexPage() {
         </div>
       </header>
 
-      <section className="relative overflow-hidden bg-ink pb-16 pt-12 text-white">
-        <div className="absolute inset-0 texture-grid opacity-50" />
-        <div className="absolute -right-24 top-10 size-96 rounded-full bg-aka/20 blur-[110px]" />
-        <div className="absolute -bottom-32 left-1/4 size-80 rounded-full bg-ao/20 blur-[100px]" />
+      <section className="corner-marks relative overflow-hidden bg-ink pb-16 pt-12 text-white">
+        <div className="absolute inset-0 texture-weave opacity-90" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+          <p className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/65">
             <Radio className="size-3 text-aka" />
             Tatami Arena Live
           </p>
@@ -71,7 +69,7 @@ export function LiveIndexPage() {
               return (
                 <span
                   key={item.label}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-[11px] font-semibold text-white/65"
+                  className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[10.5px] font-semibold text-white/60"
                 >
                   <Icon className="size-3.5 text-gold" />
                   {item.label}
@@ -115,7 +113,7 @@ export function LiveIndexPage() {
               <Link
                 key={competition.id}
                 to={`/live/${competition.slug}`}
-                className="group relative overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-[0_18px_40px_-32px_rgba(15,23,42,0.45)] transition hover:-translate-y-0.5 hover:border-slate-300"
+                className="group relative overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-[0_18px_40px_-34px_rgba(13,18,24,0.4)] transition-[border-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_22px_44px_-32px_rgba(13,18,24,0.38)]"
               >
                 <span
                   className={clsxAccent(index)}
@@ -123,11 +121,11 @@ export function LiveIndexPage() {
                 />
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-emerald-700 ring-1 ring-emerald-200">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-700 ring-1 ring-emerald-200">
                       <span className="size-1.5 rounded-full bg-emerald-500" />
                       {competition.status === 'running' ? 'Sedang berlangsung' : 'Live page'}
                     </span>
-                    <h3 className="mt-2 line-clamp-2 font-display text-[26px] font-semibold uppercase leading-[1.02] tracking-wide text-ink">
+                    <h3 className="mt-2.5 line-clamp-2 font-display text-[27px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
                       {competition.name}
                     </h3>
                     <div className="mt-2 space-y-1 text-[11px] text-slate-500">
@@ -147,25 +145,27 @@ export function LiveIndexPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-[#fbfaf6] text-slate-400 transition group-hover:border-ink group-hover:bg-ink group-hover:text-white">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-paper-soft text-slate-400 transition-colors duration-150 group-hover:border-ink group-hover:bg-ink group-hover:text-white">
                     <ArrowRight className="size-4" />
                   </span>
                 </div>
                 <div className="mt-4 flex items-center gap-4 border-t border-line pt-3 text-[10.5px] text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <Trophy className="size-3.5 text-gold" />
-                    <strong className="font-display text-base text-ink">{competition.eventCount}</strong>{' '}
+                    <strong className="font-display text-base text-ink tnum">
+                      {competition.eventCount}
+                    </strong>{' '}
                     nomor
                   </span>
                   <span className="h-3.5 w-px bg-line" />
                   <span className="inline-flex items-center gap-1.5">
                     <Users className="size-3.5 text-slate-400" />
-                    <strong className="font-display text-base text-ink">
+                    <strong className="font-display text-base text-ink tnum">
                       {competition.athleteCount}
                     </strong>{' '}
                     atlet
                   </span>
-                  <span className="ml-auto text-[10px] font-bold uppercase tracking-[0.12em] text-ink">
+                  <span className="ml-auto text-[9.5px] font-bold uppercase tracking-[0.14em] text-ink">
                     Tonton →
                   </span>
                 </div>

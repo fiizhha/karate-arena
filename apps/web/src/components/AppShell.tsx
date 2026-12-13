@@ -41,13 +41,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="px-5 pb-6 pt-6">
+      <div className="mb-5 border-b border-white/5 px-5 pb-5 pt-6">
         <Link to="/" onClick={onNavigate} aria-label="Tatami Arena">
           <Brand />
         </Link>
       </div>
 
-      <nav className="space-y-1 px-3">
+      <nav className="space-y-0.5 px-3">
         {NAV.map((item) => {
           const Icon = item.icon;
           return (
@@ -58,10 +58,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               className={({ isActive }) =>
                 clsx(
-                  'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition',
+                  'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[12.5px] font-semibold tracking-[0.01em] transition-colors duration-150',
                   isActive
-                    ? 'bg-white/10 text-white'
-                    : 'text-white/60 hover:bg-white/5 hover:text-white',
+                    ? 'bg-white/[0.07] text-white'
+                    : 'text-white/55 hover:bg-white/[0.04] hover:text-white',
                 )
               }
             >
@@ -69,14 +69,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 <>
                   <span
                     className={clsx(
-                      'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-aka transition-opacity',
+                      'absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 bg-aka transition-opacity duration-150',
                       isActive ? 'opacity-100' : 'opacity-0',
                     )}
                   />
-                  <Icon className="size-[18px]" />
+                  <Icon className="size-[17px]" />
                   <span className="flex-1">{item.label}</span>
                   {item.external ? (
-                    <ChevronRight className="size-3.5 text-white/30" />
+                    <ChevronRight className="size-3.5 text-white/25" />
                   ) : null}
                 </>
               )}
@@ -88,7 +88,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mx-5 my-5 h-px bg-white/10" />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 scrollbar-thin">
-        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">
+        <p className="px-3 pb-2 text-[9.5px] font-bold uppercase tracking-[0.22em] text-white/30">
           Kompetisi
         </p>
         {competitions.length === 0 ? (
@@ -96,20 +96,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             Belum ada kompetisi. Buat kompetisi pertama Anda.
           </p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {competitions.map((competition) => (
               <Link
                 key={competition.id}
                 to={`/kompetisi/${competition.id}`}
                 onClick={onNavigate}
-                className="group flex items-start gap-2.5 rounded-xl px-3 py-2 text-white/55 transition hover:bg-white/5 hover:text-white"
+                className="group flex items-start gap-2.5 rounded-md px-3 py-2 text-white/50 transition-colors duration-150 hover:bg-white/[0.04] hover:text-white"
               >
-                <span className="mt-1 size-1.5 shrink-0 rounded-full bg-aka/80" />
+                <span className="mt-1.5 size-1 shrink-0 bg-aka/80" />
                 <span className="min-w-0">
-                  <span className="block truncate text-[11.5px] font-semibold leading-tight">
+                  <span className="block truncate text-[11px] font-semibold leading-tight">
                     {competition.name}
                   </span>
-                  <span className="mt-0.5 block text-[9.5px] uppercase tracking-wider text-white/30">
+                  <span className="mt-0.5 block text-[9px] uppercase tracking-[0.12em] text-white/30 tnum">
                     {competition.eventCount ?? 0} nomor • {competition.athleteCount ?? 0} atlet
                   </span>
                 </span>
@@ -123,18 +123,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           to="/live"
           onClick={onNavigate}
-          className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-[11px] text-white/70 transition hover:bg-white/10 hover:text-white"
+          className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[11px] text-white/65 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white"
         >
           <MonitorPlay className="size-4 text-aka" />
           <span className="flex-1">
             <span className="block font-semibold">Tampilan Live</span>
-            <span className="text-[9.5px] text-white/40">Buka untuk penonton</span>
+            <span className="text-[9px] uppercase tracking-[0.1em] text-white/35">
+              Buka untuk penonton
+            </span>
           </span>
           <ChevronRight className="size-3.5" />
         </Link>
 
         {user ? (
-          <div className="flex items-center gap-2.5 rounded-xl bg-white/5 p-2.5">
+          <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.03] p-2.5">
             <Avatar name={user.name} size="sm" />
             <Link
               to="/akun"
@@ -183,7 +185,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[258px] bg-ink lg:block">
+      <aside className="texture-weave fixed inset-y-0 left-0 z-40 hidden w-[258px] border-r border-white/[0.06] bg-ink lg:block">
         <SidebarContent />
       </aside>
 
@@ -193,7 +195,7 @@ export function AppShell() {
             className="absolute inset-0 animate-fade bg-ink/60 backdrop-blur-sm"
             onClick={() => setOpen(false)}
           />
-          <aside className="relative h-full w-[280px] animate-rise bg-ink shadow-2xl">
+          <aside className="texture-weave relative h-full w-[280px] animate-rise border-r border-white/10 bg-ink shadow-2xl">
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -208,17 +210,17 @@ export function AppShell() {
       ) : null}
 
       <div className="min-w-0 flex-1 lg:pl-[258px]">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/80 bg-paper/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/80 bg-paper/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="rounded-xl border border-line bg-white p-2 text-slate-600 shadow-sm lg:hidden"
+            className="rounded-md border border-line bg-white p-2 text-slate-600 lg:hidden"
             aria-label="Buka menu"
           >
             <Menu className="size-5" />
           </button>
-          <div className="hidden items-center gap-2 text-[12px] text-slate-500 sm:flex">
-            <span className="font-semibold text-ink">Ruang kerja</span>
+          <div className="hidden items-center gap-2 text-[11.5px] text-slate-500 sm:flex">
+            <span className="font-semibold uppercase tracking-[0.08em] text-ink">Ruang kerja</span>
             <ChevronRight className="size-3.5 text-slate-300" />
             <span>Manajemen turnamen</span>
           </div>
@@ -227,13 +229,13 @@ export function AppShell() {
             <Radio className="size-3.5 text-aka" />
             Live publik
           </Link>
-          <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700 ring-1 ring-emerald-200 sm:inline-flex">
+          <span className="hidden items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-emerald-700 sm:inline-flex">
             <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
             Sistem aktif
           </span>
           <Link
             to="/kompetisi"
-            className="rounded-xl p-1.5 transition hover:bg-white"
+            className="rounded-md p-1.5 transition-colors duration-150 hover:bg-white"
             aria-label="Daftar kompetisi"
           >
             <CalendarDays className="size-5 text-slate-500" />

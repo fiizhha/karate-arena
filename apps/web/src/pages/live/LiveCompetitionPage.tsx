@@ -415,7 +415,7 @@ export function LiveCompetitionPage() {
       </header>
 
       <section className="relative overflow-hidden bg-ink pb-10 text-white">
-        <div className="absolute inset-0 texture-grid opacity-40" />
+        <div className="absolute inset-0 texture-weave opacity-40" />
         <div className="absolute -right-20 -top-24 size-80 rounded-full bg-aka/20 blur-[100px]" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/45">

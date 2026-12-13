@@ -135,18 +135,16 @@ export function DashboardPage() {
       ) : (
         <>
           {featured ? (
-            <Card className="relative overflow-hidden border-ink/20 bg-ink p-0 text-white">
-              <div className="absolute inset-0 texture-grid opacity-50" />
-              <div className="absolute -right-24 -top-24 size-80 rounded-full bg-aka/20 blur-[90px]" />
-              <div className="absolute -bottom-32 right-1/3 size-72 rounded-full bg-ao/20 blur-[90px]" />
+            <Card className="corner-marks relative overflow-hidden border-ink/20 bg-ink p-0 text-white">
+              <div className="absolute inset-0 texture-weave opacity-90" />
               <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr] lg:items-center">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/70">
+                    <span className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/65">
                       <Sparkles className="size-3 text-gold" />
                       Kompetisi unggulan
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300 ring-1 ring-emerald-400/20">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-400/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-emerald-300 ring-1 ring-emerald-400/20">
                       <span className="size-1.5 rounded-full bg-emerald-400" />
                       {featured.status === 'running' ? 'Sedang berjalan' : 'Siap dikelola'}
                     </span>
@@ -184,9 +182,9 @@ export function DashboardPage() {
                 </div>
 
                 <div className="relative hidden lg:block">
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-sm">
+                  <div className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-4">
                     <div className="mb-3 flex items-center justify-between">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
+                      <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/40">
                         Alur turnamen
                       </p>
                       <Trophy className="size-4 text-gold" />
@@ -200,18 +198,18 @@ export function DashboardPage() {
                       ].map((step, index) => (
                         <div key={step.label} className="flex items-center gap-3">
                           <span
-                            className={`grid size-6 place-items-center rounded-full text-[10px] font-bold ${
+                            className={`grid size-6 place-items-center rounded-md text-[9.5px] font-bold tnum ${
                               step.done
-                                ? 'bg-emerald-400/20 text-emerald-300'
+                                ? 'bg-emerald-400/15 text-emerald-300'
                                 : 'bg-white/5 text-white/30'
                             }`}
                           >
                             {index + 1}
                           </span>
-                          <span className={`text-[12px] ${step.done ? 'text-white' : 'text-white/40'}`}>
+                          <span className={`text-[11.5px] ${step.done ? 'text-white' : 'text-white/40'}`}>
                             {step.label}
                           </span>
-                          <span className="ml-auto text-[9px] font-bold uppercase tracking-wider text-white/25">
+                          <span className="ml-auto text-[8.5px] font-bold uppercase tracking-[0.12em] text-white/25">
                             {step.done ? 'Siap' : 'Menunggu'}
                           </span>
                         </div>

@@ -744,7 +744,7 @@ export function CompetitionPage() {
 
             <div className="space-y-5">
               <Card className="relative overflow-hidden bg-ink p-5 text-white">
-                <div className="absolute inset-0 texture-grid opacity-40" />
+                <div className="absolute inset-0 texture-weave opacity-40" />
                 <div className="relative">
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
                     Halaman publik
