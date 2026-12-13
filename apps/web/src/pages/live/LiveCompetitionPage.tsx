@@ -574,6 +574,9 @@ export function LiveCompetitionPage() {
                           <p className="truncate text-[11px] font-semibold text-ink">
                             {row.athleteName}
                           </p>
+                          <p className="truncate text-[9.5px] font-medium uppercase tracking-wide text-slate-500">
+                            {row.contingent ?? 'Tanpa dojo'}
+                          </p>
                           <p className="truncate text-[9.5px] text-slate-400">{row.eventName}</p>
                         </div>
                       </div>
