@@ -723,10 +723,10 @@ export function EventPage() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
                       Progres bagan
                     </p>
-                    <p className="text-[11.5px] text-slate-500">
+                    <p className="text-[12px] text-slate-500">
                       Klik pertandingan untuk mencatat atau mereset hasil. Penempatan dan urutan
                       tatami diatur dari halaman Jadwal kompetisi.
                     </p>

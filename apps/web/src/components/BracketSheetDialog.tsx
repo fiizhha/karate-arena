@@ -207,7 +207,7 @@ export function BracketSheetDialog({
       </div>
 
       {!isAdmin ? (
-        <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11.5px] leading-relaxed text-amber-800">
+        <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] leading-relaxed text-amber-800">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
           Hanya admin yang dapat mengubah integrasi Google Sheets. Hubungi admin untuk menyiapkan
           koneksi ini.
@@ -303,7 +303,7 @@ export function BracketSheetDialog({
 
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper-soft p-3">
                 <KeyRound className="size-4 text-slate-400" />
-                <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-slate-500">
+                <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-slate-500">
                   Token dikirim ke Web App untuk mencegah orang lain menulis ke spreadsheet Anda.
                   Jangan bagikan URL Web App tanpa token.
                 </p>
@@ -322,7 +322,7 @@ export function BracketSheetDialog({
               ) : null}
 
               {lastExport ? (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[12px] text-slate-500">
                   Export terakhir: {new Date(lastExport).toLocaleString('id-ID')}
                 </p>
               ) : null}
@@ -368,7 +368,7 @@ export function BracketSheetDialog({
                 <strong>Simpan & tes koneksi</strong>.
               </li>
             </ol>
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] leading-relaxed text-amber-800">
               Akses <strong>Siapa saja</strong> diperlukan karena server Tatami Arena yang mengirim
               bagan, bukan browser Anda. Token pada skrip tetap melindungi spreadsheet.
             </div>
@@ -378,10 +378,10 @@ export function BracketSheetDialog({
             <div className="overflow-hidden rounded-2xl border border-line bg-ink">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
                     Code.gs
                   </p>
-                  <p className="mt-0.5 text-[11px] text-white/70">
+                  <p className="mt-0.5 text-[12px] text-white/70">
                     Token sudah disisipkan otomatis dari kolom Koneksi.
                   </p>
                 </div>
@@ -394,12 +394,12 @@ export function BracketSheetDialog({
                   Salin skrip
                 </Button>
               </div>
-              <pre className="max-h-[360px] overflow-auto p-4 text-[10.5px] leading-relaxed text-slate-200">
+              <pre className="max-h-[360px] overflow-auto p-4 text-[11.5px] leading-relaxed text-slate-200">
                 <code>{scriptWithToken}</code>
               </pre>
             </div>
           ) : (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] leading-relaxed text-amber-800">
               <ShieldCheck className="mt-0.5 size-4 shrink-0" />
               Skrip Apps Script dan token hanya ditampilkan untuk admin. Minta admin memasang
               integrasi ini sekali di spreadsheet panitia.
@@ -409,7 +409,7 @@ export function BracketSheetDialog({
       )}
 
       <Divider className="mt-5" />
-      <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+      <p className="mt-3 text-[12px] leading-relaxed text-slate-500">
         Setiap nomor pertandingan diekspor ke tabnya sendiri. Nama tab mengikuti nama nomor, dan
         tab lama dengan nama yang sama akan diperbarui. Format mengikuti contoh panitia: blok merah
         AKAK, blok biru AO, garis bagan, kolom juara, dan tabel medali.

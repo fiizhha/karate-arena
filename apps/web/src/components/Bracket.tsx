@@ -6,7 +6,7 @@ import type { MatchRow } from '../lib/types';
 import { MatchStatusBadge } from './StatusBadge';
 
 const CARD_W = 224;
-const CARD_H = 76;
+const CARD_H = 82;
 const GAP_X = 58;
 const GAP_Y = 18;
 const HEADER_H = 34;
@@ -32,7 +32,7 @@ function SideRow({
   return (
     <div
       className={clsx(
-        'flex h-[29px] items-center gap-1.5 border-l-[3px] px-2',
+        'flex h-[30px] items-center gap-1.5 border-l-[3px] px-2',
         isAka ? 'border-aka/70' : 'border-ao/70',
         !entry && 'opacity-60',
         winner && (isAka ? 'bg-red-100/70' : 'bg-blue-100/70'),
@@ -42,30 +42,30 @@ function SideRow({
       <div className="min-w-0 flex-1 leading-none">
         <p
           className={clsx(
-            'truncate text-[11px]',
+            'truncate text-[11.5px]',
             winner ? 'font-bold text-ink' : 'font-medium text-slate-700',
-            !entry && 'italic font-normal text-slate-400',
+            !entry && 'italic font-normal text-slate-500',
           )}
           title={entry ? `${entry.name} — ${entry.contingent}` : emptyLabel}
         >
           {entry?.name ?? emptyLabel}
         </p>
         {entry ? (
-          <p className="mt-0.5 truncate text-[8.5px] uppercase tracking-wide text-slate-400">
+          <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-slate-500">
             {entry.contingent}
           </p>
         ) : (
-          <p className="mt-0.5 text-[8.5px] uppercase tracking-wide text-slate-300">
+          <p className="mt-0.5 text-[11px] uppercase tracking-wide text-slate-500">
             {emptyHint}
           </p>
         )}
       </div>
       <span
         className={clsx(
-          'grid h-5 min-w-5 shrink-0 place-items-center rounded-md px-1 text-[10px] font-bold tabular-nums',
+          'grid h-5 min-w-5 shrink-0 place-items-center rounded-md px-1 text-[11px] font-bold tabular-nums',
           live && 'bg-rose-600 text-white',
           !live && winner && 'bg-emerald-600 text-white',
-          !live && !winner && 'bg-white/80 text-slate-600 ring-1 ring-slate-200',
+          !live && !winner && 'bg-white text-slate-600 ring-1 ring-slate-200',
         )}
       >
         {score ?? '–'}
@@ -109,14 +109,14 @@ export function BracketMatchCard({
         className,
       )}
     >
-      <div className="flex h-[18px] shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/80 px-2">
-        <span className="text-[8.5px] font-bold uppercase tracking-[0.14em] text-slate-400">
+      <div className="flex h-5 shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/80 px-2">
+        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
           M{match.matchNo}
         </span>
         <span
           className={clsx(
-            'text-[8px] font-bold uppercase tracking-[0.12em]',
-            live ? 'text-rose-600' : 'text-slate-400',
+            'text-[11px] font-bold uppercase tracking-[0.12em]',
+            live ? 'text-rose-600' : 'text-slate-500',
           )}
         >
           {live ? '● LIVE' : match.isBronze ? 'JUARA 3' : ''}
@@ -161,7 +161,7 @@ export function BracketView({
   dense?: boolean;
 }) {
   const cardW = dense ? 200 : CARD_W;
-  const cardH = dense ? 68 : CARD_H;
+  const cardH = CARD_H;
   const gapX = dense ? 48 : GAP_X;
   const gapY = dense ? 14 : GAP_Y;
   const main = matches.filter((match) => !match.isBronze);
@@ -233,8 +233,11 @@ export function BracketView({
       const available = element.clientWidth;
       if (!available) return;
       // Scale the canvas down so a full 16-slot bracket fits the panel, but
-      // never below 55% — larger brackets stay readable and scroll instead.
-      setFitScale(Math.min(1, Math.max(0.55, available / totalWidth)));
+      // never below 55% on desktop — larger brackets stay readable and scroll
+      // instead. On phones the floor is higher: a 55% canvas is unreadable, so
+      // the bracket scrolls sideways at a size the audience can actually read.
+      const floor = available < 520 ? 0.85 : 0.55;
+      setFitScale(Math.min(1, Math.max(floor, available / totalWidth)));
     };
     update();
     const observer = new ResizeObserver(update);
@@ -274,19 +277,19 @@ export function BracketView({
           {Array.from({ length: rounds }, (_, round) => (
             <div
               key={round}
-              className="absolute top-0 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500"
+              className="absolute top-0 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500"
               style={{ left: round * (cardW + gapX), width: cardW }}
             >
               <span className="inline-flex items-center gap-2 rounded-sm bg-white/80 px-2 py-1 ring-1 ring-line">
                 {roundLabel(round, rounds)}
-                <span className="text-[9px] font-medium text-slate-400">
+                <span className="text-[11px] font-medium text-slate-500">
                   {positions[round]?.length ?? 0}
                 </span>
               </span>
             </div>
           ))}
           <div
-            className="absolute top-0 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700"
+            className="absolute top-0 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-700"
             style={{ left: championX, width: cardW }}
           >
             <span className="inline-flex items-center gap-1.5 rounded-sm bg-amber-50 px-2 py-1 ring-1 ring-amber-200">
@@ -318,10 +321,10 @@ export function BracketView({
             style={{ left: championX, top: finalY, width: cardW, height: cardH }}
           >
             <Trophy className="mx-auto size-4 text-amber-600" />
-            <p className="mt-1 truncate text-[12px] font-bold text-amber-950">
+            <p className="mt-1 truncate text-[13px] font-bold text-amber-950">
               {champion?.name ?? 'Menunggu juara'}
             </p>
-            <p className="truncate text-[9px] uppercase tracking-wide text-amber-700/70">
+            <p className="truncate text-[11px] uppercase tracking-wide text-amber-800">
               {champion?.contingent ?? 'Final belum selesai'}
             </p>
           </div>
@@ -331,15 +334,15 @@ export function BracketView({
       {bronzeMatch ? (
         <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-white/70 p-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
               Perebutan Juara 3
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
               {bronzeMatch.a?.name ?? 'Menunggu'} vs {bronzeMatch.b?.name ?? 'Menunggu'}
             </p>
           </div>
-          <div className="h-[68px] w-[200px] shrink-0">
-            <BracketMatchCard match={bronzeMatch} onClick={onMatchClick} style={{ height: 68 }} />
+          <div className="h-[82px] w-[200px] shrink-0">
+            <BracketMatchCard match={bronzeMatch} onClick={onMatchClick} style={{ height: 82 }} />
           </div>
           <MatchStatusBadge status={bronzeMatch.status} />
         </div>
