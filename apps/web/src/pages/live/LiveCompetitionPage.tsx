@@ -106,6 +106,7 @@ export function LiveCompetitionPage() {
   const { slug = '' } = useParams();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [medalClass, setMedalClass] = useState('all');
   const requestedTab = searchParams.get('tab');
   const tab: LiveTab = TABS.some((item) => item.value === requestedTab)
     ? (requestedTab as LiveTab)
@@ -210,6 +211,18 @@ export function LiveCompetitionPage() {
   const recentMatches = liveQuery.data?.recent ?? [];
   const stats = mainQuery.data?.stats;
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
+
+  // Medalists are grouped by event (the competition class). The dropdown keeps
+  // one class on screen instead of mixing every class in the sidebar.
+  const medalResults = mainQuery.data?.results ?? [];
+  const medalClasses = Array.from(
+    new Map(medalResults.map((row) => [row.eventId, row.eventName])).entries(),
+  );
+  const activeMedalClass = medalClasses.some(([id]) => id === medalClass) ? medalClass : 'all';
+  const medalList =
+    activeMedalClass === 'all'
+      ? medalResults.slice(0, 6)
+      : medalResults.filter((row) => row.eventId === activeMedalClass);
 
   // A hard refresh reloads the SPA at the top of the page. Remember where the
   // audience was reading (typically deep in the bracket) and return there once
@@ -558,13 +571,28 @@ export function LiveCompetitionPage() {
                 <h3 className="mt-0.5 font-display text-xl font-semibold uppercase tracking-wide text-ink">
                   Peraih medali terbaru
                 </h3>
+                {medalClasses.length > 0 ? (
+                  <select
+                    value={activeMedalClass}
+                    onChange={(event) => setMedalClass(event.target.value)}
+                    aria-label="Pilih kelas peraih medali"
+                    className="mt-3 w-full rounded-xl border border-line bg-[#fdfcf9] px-3 py-2 text-[11px] font-semibold text-ink transition focus:border-ao focus:outline-none focus:ring-2 focus:ring-ao/15"
+                  >
+                    <option value="all">Semua kelas</option>
+                    {medalClasses.map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 <div className="mt-3 space-y-2">
-                  {(mainQuery.data?.results.length ?? 0) === 0 ? (
+                  {medalList.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-4 text-[11px] leading-relaxed text-slate-500">
                       Belum ada medali yang diputuskan.
                     </p>
                   ) : (
-                    mainQuery.data?.results.slice(0, 6).map((row) => (
+                    medalList.map((row) => (
                       <div
                         key={`${row.eventId}-${row.rank}-${row.athleteName}`}
                         className="flex items-center gap-2.5 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2"
