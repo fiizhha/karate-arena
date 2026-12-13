@@ -165,7 +165,8 @@ dan jumlah video review untuk setiap tatami. Pertandingan yang baru disimpan mun
 live/bagan/jadwal/hasil dan nomor bagan yang dipilih disimpan di URL, sehingga hard refresh tetap
 berada di tampilan yang sama dan mengembalikan posisi gulir terakhir. Perubahan status, skor, dan
 jeda langsung dipublikasikan ke papan skor operator serta dikirim ke room kompetisi; halaman live
-mengikuti tanpa hard refresh, dengan polling 5 detik sebagai cadangan saat websocket tidak tersedia.
+mengikuti tanpa hard refresh, termasuk skor berjalan pada kartu bagan, dengan polling 5 detik
+sebagai cadangan saat websocket tidak tersedia.
 
 ### Ekspor bagan ke Google Sheets
 

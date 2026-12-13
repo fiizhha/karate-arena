@@ -163,6 +163,12 @@ export function LiveCompetitionPage() {
     queryKey: ['public-bracket', selectedEventId],
     queryFn: () => api<PublicBracketResponse>(`/public/events/${selectedEventId}/bracket`),
     enabled: Boolean(selectedEventId) && tab === 'bagan',
+    // While a match on this bracket is running, keep the score and status as
+    // fresh as the live tab. Socket events refresh it instantly; this interval
+    // is the fallback when realtime is unavailable or a payload is missed.
+    refetchInterval: (query) =>
+      query.state.data?.matches.some((match) => match.status === 'live') ? 5_000 : false,
+    refetchIntervalInBackground: true,
   });
 
   useEffect(() => {
@@ -176,8 +182,16 @@ export function LiveCompetitionPage() {
       void queryClient.invalidateQueries({ queryKey: ['public-results', slug] });
       void queryClient.invalidateQueries({ queryKey: ['public-bracket', selectedEventId] });
     },
-    'match:state': () => {
+    'match:state': (payload) => {
       void queryClient.invalidateQueries({ queryKey: ['public-live', slug] });
+      // The bracket shows the running score too. Refresh it as soon as the
+      // operator pushes a point instead of waiting for the fallback poll.
+      // Competition rooms carry updates for every tatami; only refresh when
+      // the payload belongs to the event currently on screen.
+      const { eventId } = (payload ?? {}) as { eventId?: string };
+      if (!eventId || eventId === selectedEventId) {
+        void queryClient.invalidateQueries({ queryKey: ['public-bracket', selectedEventId] });
+      }
     },
     'results:update': () => {
       void queryClient.invalidateQueries({ queryKey: ['public-live', slug] });
