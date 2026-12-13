@@ -105,6 +105,14 @@ const TAB_ITEMS = [
 
 const TATAMI_OPTIONS = Array.from({ length: 20 }, (_value, index) => index + 1);
 
+function matchesEventSearch(event: EventSummary, term: string) {
+  return (
+    event.name.toLowerCase().includes(term) ||
+    (event.code ?? '').toLowerCase().includes(term) ||
+    eventMeta(event).toLowerCase().includes(term)
+  );
+}
+
 export function CompetitionPage() {
   const { competitionId = '' } = useParams();
   const navigate = useNavigate();
@@ -121,6 +129,8 @@ export function CompetitionPage() {
   const [deleteDevice, setDeleteDevice] = useState<Device | null>(null);
   const [deleteCompetitionOpen, setDeleteCompetitionOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [eventSearch, setEventSearch] = useState('');
+  const [scheduleSearch, setScheduleSearch] = useState('');
   const [contingentFilter, setContingentFilter] = useState('');
   const [disciplineFilter, setDisciplineFilter] = useState<'all' | 'kata' | 'kumite'>('all');
   const [deviceForm, setDeviceForm] = useState({ name: '', tatami: '1' });
@@ -221,10 +231,13 @@ export function CompetitionPage() {
     });
   }, [athletes, search, contingentFilter]);
 
-  const filteredEvents = useMemo(
-    () => events.filter((event) => disciplineFilter === 'all' || event.discipline === disciplineFilter),
-    [events, disciplineFilter],
-  );
+  const filteredEvents = useMemo(() => {
+    const term = eventSearch.trim().toLowerCase();
+    return events.filter((event) => {
+      if (disciplineFilter !== 'all' && event.discipline !== disciplineFilter) return false;
+      return !term || matchesEventSearch(event, term);
+    });
+  }, [events, disciplineFilter, eventSearch]);
 
   const scheduleGroups = useMemo(() => {
     const matches = scheduleQuery.data?.matches ?? [];
@@ -249,6 +262,30 @@ export function CompetitionPage() {
   }, [events, scheduleQuery.data]);
 
   const unplacedEvents = useMemo(() => events.filter((event) => event.tatami == null), [events]);
+
+  const scheduleSearchTerm = scheduleSearch.trim().toLowerCase();
+  const visibleScheduleGroups = useMemo(() => {
+    if (!scheduleSearchTerm) return scheduleGroups;
+    return scheduleGroups
+      .map(([tatami, group]) => {
+        const matchingEvents = group.events.filter((event) =>
+          matchesEventSearch(event, scheduleSearchTerm),
+        );
+        const matchingIds = new Set(matchingEvents.map((event) => event.id));
+        const matchingMatches = group.matches.filter(
+          (match) =>
+            matchingIds.has(match.eventId) ||
+            match.eventName.toLowerCase().includes(scheduleSearchTerm),
+        );
+        return [tatami, { events: matchingEvents, matches: matchingMatches }] as const;
+      })
+      .filter(([, group]) => group.events.length > 0 || group.matches.length > 0);
+  }, [scheduleGroups, scheduleSearchTerm]);
+
+  const visibleUnplacedEvents = useMemo(() => {
+    if (!scheduleSearchTerm) return unplacedEvents;
+    return unplacedEvents.filter((event) => matchesEventSearch(event, scheduleSearchTerm));
+  }, [unplacedEvents, scheduleSearchTerm]);
 
   useRoom(competition?.slug ? `comp:${competition.slug}` : null, {
     'schedule:update': () => {
@@ -767,7 +804,18 @@ export function CompetitionPage() {
 
       {tab === 'nomor' ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                type="search"
+                value={eventSearch}
+                onChange={(event) => setEventSearch(event.target.value)}
+                placeholder="Cari kelas pertandingan..."
+                className="pl-9"
+                aria-label="Cari kelas pertandingan"
+              />
+            </div>
             <div className="flex items-center gap-1.5">
               {[
                 { value: 'all' as const, label: 'Semua' },
@@ -797,9 +845,19 @@ export function CompetitionPage() {
           {filteredEvents.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
-              title="Belum ada nomor pertandingan"
-              description="Buat nomor Kata atau Kumite, lalu daftarkan peserta dari database atlet atau impor spreadsheet."
-              action={<Button icon={Plus} onClick={() => setEventModalOpen(true)}>Tambah nomor</Button>}
+              title={events.length === 0 ? 'Belum ada nomor pertandingan' : 'Kelas tidak ditemukan'}
+              description={
+                events.length === 0
+                  ? 'Buat nomor Kata atau Kumite, lalu daftarkan peserta dari database atlet atau impor spreadsheet.'
+                  : 'Coba kata kunci lain atau ubah filter disiplin.'
+              }
+              action={
+                events.length === 0 ? (
+                  <Button icon={Plus} onClick={() => setEventModalOpen(true)}>
+                    Tambah nomor
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
@@ -1058,38 +1116,51 @@ export function CompetitionPage() {
 
       {tab === 'jadwal' ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="eyebrow">Tatami dan antrean</p>
-              <p className="mt-1 text-[12px] text-slate-500">
-                Tempatkan nomor ke tatami, lalu atur urutan pertandingannya. Bagan yang sudah
-                diundi otomatis masuk antrean; pertandingan bye tidak dijadwalkan.
-              </p>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="eyebrow">Tatami dan antrean</p>
+                <p className="mt-1 text-[12px] text-slate-500">
+                  Tempatkan nomor ke tatami, lalu atur urutan pertandingannya. Bagan yang sudah
+                  diundi otomatis masuk antrean; pertandingan bye tidak dijadwalkan.
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={RefreshCw}
+                onClick={() => void scheduleQuery.refetch()}
+                loading={scheduleQuery.isFetching}
+              >
+                Muat ulang
+              </Button>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={RefreshCw}
-              onClick={() => void scheduleQuery.refetch()}
-              loading={scheduleQuery.isFetching}
-            >
-              Muat ulang
-            </Button>
+            <div className="relative w-full max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                type="search"
+                value={scheduleSearch}
+                onChange={(event) => setScheduleSearch(event.target.value)}
+                placeholder="Cari kelas pertandingan..."
+                className="pl-9"
+                aria-label="Cari kelas pertandingan di jadwal"
+              />
+            </div>
           </div>
 
-          {unplacedEvents.length > 0 ? (
+          {visibleUnplacedEvents.length > 0 ? (
             <Card className="p-4">
               <div className="flex items-center gap-2">
                 <MapPin className="size-4 text-slate-400" />
                 <div>
                   <p className="eyebrow">Belum ditempatkan</p>
                   <h3 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
-                    {unplacedEvents.length} nomor menunggu tatami
+                    {visibleUnplacedEvents.length} nomor menunggu tatami
                   </h3>
                 </div>
               </div>
               <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                {unplacedEvents.map((event) => (
+                {visibleUnplacedEvents.map((event) => (
                   <div
                     key={event.id}
                     className="flex items-center gap-2 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2"
@@ -1135,15 +1206,33 @@ export function CompetitionPage() {
               description="Terbitkan bagan pada nomor pertandingan, lalu tempatkan nomor ke tatami. Pertandingan akan masuk antrean sesuai urutan bagan."
               action={<Button variant="secondary" onClick={() => setTab('nomor')}>Pilih nomor</Button>}
             />
+          ) : visibleScheduleGroups.length === 0 ? (
+            visibleUnplacedEvents.length > 0 ? (
+              <EmptyState
+                icon={MapPin}
+                title="Kelas belum ditempatkan"
+                description="Hasil pencarian ada di daftar Belum ditempatkan. Pilih tatami untuk memasukkannya ke antrean."
+              />
+            ) : (
+              <EmptyState
+                icon={Search}
+                title="Kelas tidak ditemukan"
+                description="Tidak ada nomor yang cocok dengan kata kunci. Coba kata kunci lain."
+              />
+            )
           ) : (
             <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-              {scheduleGroups.map(([tatami, group]) => {
+              {visibleScheduleGroups.map(([tatami, group]) => {
+                const fullGroup = scheduleGroups.find(
+                  ([sourceTatami]) => sourceTatami === tatami,
+                )?.[1];
+                const fullList = fullGroup?.matches ?? group.matches;
                 const list = group.matches;
                 const tatamiEvents: Array<[string, string]> =
                   group.events.length > 0
                     ? group.events.map((event) => [event.id, event.name])
                     : [...new Map(list.map((match) => [match.eventId, match.eventName])).entries()];
-                const live = list.some((match) => match.status === 'live');
+                const live = fullList.some((match) => match.status === 'live');
                 const awaitingDraw = group.events.filter((event) => event.drawStatus !== 'published');
                 return (
                   <Card key={tatami} className="flex flex-col p-4">
@@ -1221,9 +1310,12 @@ export function CompetitionPage() {
                       </p>
                     ) : (
                       <div className="mt-1 max-h-[430px] space-y-1.5 overflow-y-auto pr-1">
-                        {list.map((match, index) => {
-                          const previous = list[index - 1];
-                          const next = list[index + 1];
+                        {list.map((match) => {
+                          const fullIndex = fullList.findIndex(
+                            (item) => item.matchId === match.matchId,
+                          );
+                          const previous = fullList[fullIndex - 1];
+                          const next = fullList[fullIndex + 1];
                           const canMoveUp = Boolean(previous && previous.eventId !== match.eventId);
                           const canMoveDown = Boolean(next && next.eventId !== match.eventId);
                           return (
@@ -1270,7 +1362,7 @@ export function CompetitionPage() {
                               <div className="flex flex-col">
                                 <button
                                   type="button"
-                                  onClick={() => moveMatch(tatami, list, index, -1)}
+                                  onClick={() => moveMatch(tatami, fullList, fullIndex, -1)}
                                   disabled={!canMoveUp || reorderMutation.isPending}
                                   className="rounded p-0.5 text-slate-400 transition hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                                   aria-label={`Naikkan M${match.matchNo}`}
@@ -1279,7 +1371,7 @@ export function CompetitionPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => moveMatch(tatami, list, index, 1)}
+                                  onClick={() => moveMatch(tatami, fullList, fullIndex, 1)}
                                   disabled={!canMoveDown || reorderMutation.isPending}
                                   className="rounded p-0.5 text-slate-400 transition hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                                   aria-label={`Turunkan M${match.matchNo}`}

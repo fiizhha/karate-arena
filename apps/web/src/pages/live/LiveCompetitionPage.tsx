@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CalendarDays,
   CalendarClock,
+  ChevronDown,
   CircleDot,
   Clock3,
   LayoutGrid,
@@ -108,6 +109,7 @@ export function LiveCompetitionPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [medalClass, setMedalClass] = useState('all');
+  const [scheduleClass, setScheduleClass] = useState('all');
   const requestedTab = searchParams.get('tab');
   const tab: LiveTab = TABS.some((item) => item.value === requestedTab)
     ? (requestedTab as LiveTab)
@@ -228,27 +230,48 @@ export function LiveCompetitionPage() {
       ? medalResults.slice(0, 6)
       : medalResults.filter((row) => row.eventId === activeMedalClass);
 
-  // The schedule tab starts with a class picker. Only the chosen class is shown,
-  // in the tatami/order the operator scheduled, so the audience reads one
-  // running order instead of every class mixed together.
-  const scheduleMatches = scheduleQuery.data?.tatamis.flatMap((group) => group.matches) ?? [];
-  const scheduleClassCounts = new Map<string, number>();
-  for (const match of scheduleMatches) {
-    scheduleClassCounts.set(match.eventId, (scheduleClassCounts.get(match.eventId) ?? 0) + 1);
-  }
-  const scheduleGroups = (scheduleQuery.data?.tatamis ?? [])
-    .map((group) => ({
-      ...group,
-      matches: chosenEventId
-        ? group.matches.filter((match) => match.eventId === chosenEventId)
-        : [],
-    }))
-    .filter((group) => group.matches.length > 0);
-  const selectedScheduleEvent = events.find((event) => event.id === chosenEventId) ?? null;
-  const selectedScheduleCount = scheduleGroups.reduce(
-    (total, group) => total + group.matches.length,
-    0,
-  );
+  // The schedule tab defaults to every tatami. Each card lists the classes
+  // playing there; opening a class shows its running order and participants.
+  const scheduleTatamiGroups = (scheduleQuery.data?.tatamis ?? []).map((group) => {
+    const classesMap = new Map<
+      string,
+      {
+        eventId: string;
+        eventName: string;
+        discipline: PublicMatch['discipline'];
+        matches: PublicMatch[];
+      }
+    >();
+    for (const match of group.matches) {
+      const entry = classesMap.get(match.eventId) ?? {
+        eventId: match.eventId,
+        eventName: match.eventName,
+        discipline: match.discipline,
+        matches: [],
+      };
+      entry.matches.push(match);
+      classesMap.set(match.eventId, entry);
+    }
+    return { tatami: group.tatami, classes: [...classesMap.values()] };
+  });
+  const scheduleClassOptions = Array.from(
+    new Map(
+      scheduleTatamiGroups.flatMap((group) =>
+        group.classes.map((item) => [item.eventId, item.eventName] as const),
+      ),
+    ).entries(),
+  ).sort((a, b) => a[1].localeCompare(b[1]));
+  const activeScheduleClass = scheduleClassOptions.some(([id]) => id === scheduleClass)
+    ? scheduleClass
+    : 'all';
+  const visibleScheduleTatamis = (
+    activeScheduleClass === 'all'
+      ? scheduleTatamiGroups
+      : scheduleTatamiGroups.map((group) => ({
+          ...group,
+          classes: group.classes.filter((item) => item.eventId === activeScheduleClass),
+        }))
+  ).filter((group) => group.classes.length > 0);
 
   // A hard refresh reloads the SPA at the top of the page. Remember where the
   // audience was reading (typically deep in the bracket) and return there once
@@ -752,7 +775,7 @@ export function LiveCompetitionPage() {
                 Urutan pertandingan
               </h2>
               <p className="mt-1 text-[11.5px] text-slate-500">
-                Pilih kelas dulu untuk melihat urutan bertanding peserta.
+                Jadwal semua tatami. Buka kelas untuk melihat urutan main dan pesertanya.
               </p>
             </div>
 
@@ -769,58 +792,41 @@ export function LiveCompetitionPage() {
             ) : (
               <>
                 <div className="rounded-2xl border border-line bg-white p-3 sm:p-4">
-                  <label htmlFor="schedule-event" className="field-label">
-                    Pilih kelas
+                  <label htmlFor="schedule-class" className="field-label">
+                    Filter kelas
                   </label>
                   <select
-                    id="schedule-event"
-                    value={chosenEventId ?? ''}
-                    onChange={(event) => selectEvent(event.target.value)}
+                    id="schedule-class"
+                    value={activeScheduleClass}
+                    onChange={(event) => setScheduleClass(event.target.value)}
                     className={LIVE_SELECT_CLASS}
                   >
-                    <option value="">Pilih kelas dulu…</option>
-                    {events.map((event) => (
-                      <option key={event.id} value={event.id}>
-                        {event.name} — {scheduleClassCounts.get(event.id) ?? 0} match
+                    <option value="all">Semua kelas</option>
+                    {scheduleClassOptions.map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
                       </option>
                     ))}
                   </select>
                   <p className="field-hint">
-                    Urutan bertanding muncul setelah kelas dipilih.
+                    Default menampilkan semua tatami. Pilih kelas untuk menyaring jadwal.
                   </p>
                 </div>
 
-                {!chosenEventId ? (
-                  <div className="rounded-3xl border border-dashed border-line bg-white px-5 py-12 text-center">
-                    <CalendarClock className="mx-auto size-6 text-slate-300" />
-                    <p className="mt-3 text-[12px] font-semibold text-ink">
-                      Pilih kelas untuk melihat jadwal
-                    </p>
-                    <p className="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-slate-500">
-                      Pertandingan akan diurutkan sesuai penempatan tatami dan nomor urut dari
-                      panitia.
-                    </p>
-                  </div>
-                ) : scheduleGroups.length === 0 ? (
+                {visibleScheduleTatamis.length === 0 ? (
                   <EmptyState
                     icon={CalendarClock}
                     title="Belum ada pertandingan terjadwal"
                     description="Kelas ini belum memiliki pertandingan yang ditempatkan ke tatami. Coba lagi setelah panitia mengatur jadwal."
                   />
                 ) : (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="eyebrow">Kelas dipilih</p>
-                        <h3 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
-                          {selectedScheduleEvent?.name ?? 'Kelas'}
-                        </h3>
-                      </div>
-                      <Badge tone="ink">{selectedScheduleCount} pertandingan</Badge>
-                    </div>
-
-                    <div className="grid gap-4 lg:grid-cols-2">
-                      {scheduleGroups.map((group) => (
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {visibleScheduleTatamis.map((group) => {
+                      const total = group.classes.reduce(
+                        (sum, item) => sum + item.matches.length,
+                        0,
+                      );
+                      return (
                         <Card key={group.tatami} className="p-4">
                           <div className="flex items-center justify-between">
                             <div>
@@ -830,49 +836,79 @@ export function LiveCompetitionPage() {
                               </h3>
                             </div>
                             <Badge tone={group.tatami === 0 ? 'neutral' : 'ink'}>
-                              {group.matches.length} match
+                              {total} match
                             </Badge>
                           </div>
+                          <p className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                            {group.classes.length} kelas bertanding
+                          </p>
+
                           <div className="mt-3 space-y-2">
-                            {group.matches.map((match) => (
-                              <div
-                                key={match.id}
-                                className={clsx(
-                                  'rounded-xl border px-3 py-2.5',
-                                  match.status === 'live'
-                                    ? 'border-rose-300 bg-rose-50'
-                                    : 'border-line bg-[#fdfcf9]',
-                                )}
+                            {group.classes.map((item) => (
+                              <details
+                                key={item.eventId}
+                                className="group rounded-xl border border-line bg-[#fdfcf9]"
                               >
-                                <div className="flex items-center gap-2">
-                                  <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
-                                    {match.orderNo ?? match.matchNo}
+                                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-[11.5px] font-semibold text-ink">
+                                      {item.eventName}
+                                    </p>
+                                    <p className="text-[9.5px] uppercase tracking-wide text-slate-400">
+                                      {item.discipline === 'kata' ? 'Kata' : 'Kumite'} •{' '}
+                                      {item.matches.length} match
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.1em] text-slate-400 group-open:hidden">
+                                    Lihat urutan
                                   </span>
-                                  <p className="min-w-0 flex-1 truncate text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
-                                    {match.label}
-                                  </p>
-                                  <MatchStatusBadge status={match.status} />
+                                  <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                                </summary>
+
+                                <div className="space-y-2 border-t border-line bg-white px-3 py-2.5">
+                                  {item.matches.map((match) => (
+                                    <div
+                                      key={match.id}
+                                      className={clsx(
+                                        'rounded-xl border px-3 py-2.5',
+                                        match.status === 'live'
+                                          ? 'border-rose-300 bg-rose-50'
+                                          : 'border-line bg-[#fdfcf9]',
+                                      )}
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
+                                          {match.orderNo ?? match.matchNo}
+                                        </span>
+                                        <p className="min-w-0 flex-1 truncate text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
+                                          {match.label}
+                                        </p>
+                                        <MatchStatusBadge status={match.status} />
+                                      </div>
+                                      <p className="mt-1.5 truncate text-[11.5px] font-semibold text-ink">
+                                        {match.a?.name ?? 'BYE'}{' '}
+                                        <span className="font-normal text-slate-400">vs</span>{' '}
+                                        {match.b?.name ?? 'BYE'}
+                                      </p>
+                                      {match.status === 'completed' ||
+                                      match.status === 'walkover' ? (
+                                        <p className="mt-0.5 text-[10px] text-emerald-700">
+                                          Pemenang: {match.winner?.name ?? '—'}
+                                          {match.scoreA != null || match.scoreB != null
+                                            ? ` • ${match.scoreA ?? 0}—${match.scoreB ?? 0}`
+                                            : ''}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  ))}
                                 </div>
-                                <p className="mt-1.5 truncate text-[11.5px] font-semibold text-ink">
-                                  {match.a?.name ?? 'BYE'}{' '}
-                                  <span className="font-normal text-slate-400">vs</span>{' '}
-                                  {match.b?.name ?? 'BYE'}
-                                </p>
-                                {match.status === 'completed' || match.status === 'walkover' ? (
-                                  <p className="mt-0.5 text-[10px] text-emerald-700">
-                                    Pemenang: {match.winner?.name ?? '—'}
-                                    {match.scoreA != null || match.scoreB != null
-                                      ? ` • ${match.scoreA ?? 0}—${match.scoreB ?? 0}`
-                                      : ''}
-                                  </p>
-                                ) : null}
-                              </div>
+                              </details>
                             ))}
                           </div>
                         </Card>
-                      ))}
-                    </div>
-                  </>
+                      );
+                    })}
+                  </div>
                 )}
               </>
             )}

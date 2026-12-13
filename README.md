@@ -120,7 +120,8 @@ layar pairing. Pada hari pertandingan, isi dengan alamat server (VPS atau Vercel
    juara 3, pemisahan kontingen), lalu terbitkan.
 5. **Jadwal** — tempatkan setiap nomor ke tatami. Pertandingan otomatis masuk antrean sesuai
    urutan bagan (atas ke bawah); bye tidak dijadwalkan. Admin dapat menggeser urutan antrean
-   selama tatami belum memiliki pertandingan berjalan.
+   selama tatami belum memiliki pertandingan berjalan. Tab Nomor Pertandingan dan Jadwal
+   menyediakan pencarian kelas agar pengelolaan tidak perlu dicari satu per satu.
 6. **Penilaian** — operator hanya melihat antrean tataminya sendiri. Pertandingan berikutnya baru
    dapat dimulai setelah pertandingan sebelumnya selesai. Bagan, jadwal, hasil, dan halaman live
    diperbarui melalui Supabase Realtime (cloud) atau Socket.IO (VPS), dengan polling cadangan.
@@ -164,8 +165,9 @@ dan jumlah video review untuk setiap tatami. Pertandingan yang baru disimpan mun
 **Baru diputuskan** beserta nama pemenang, kontingen, lawan, dan skor akhir. Tab
 live/bagan/jadwal/hasil dan nomor bagan yang dipilih disimpan di URL, sehingga hard refresh tetap
 berada di tampilan yang sama dan mengembalikan posisi gulir terakhir. Tab bagan memakai dropdown
-kelas, sedangkan tab jadwal baru menampilkan urutan bertanding setelah kelas dipilih. Panel
-**Peraih medali terbaru** juga dapat difilter per kelas. Perubahan status, skor, dan
+kelas. Tab jadwal menampilkan semua tatami; setiap tatami mendaftar kelas yang bermain dan bisa
+dibuka untuk melihat urutan main beserta pesertanya. Panel **Peraih medali terbaru** juga dapat
+difilter per kelas. Perubahan status, skor, dan
 jeda langsung dipublikasikan ke papan skor operator serta dikirim ke room kompetisi; halaman live
 mengikuti tanpa hard refresh, termasuk skor berjalan pada kartu bagan, dengan polling 5 detik
 sebagai cadangan saat websocket tidak tersedia.
