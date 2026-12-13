@@ -34,8 +34,8 @@
   --color-slate-100: #f1ecdf;
   --color-slate-200: #e4dccd;
   --color-slate-300: #cfc4b1;
-  --color-slate-400: #a79b87;
-  --color-slate-500: #786e5d;
+  --color-slate-400: #978b77;
+  --color-slate-500: #6b6151;
   --color-slate-600: #5d5547;
   --color-slate-700: #484136;
   --color-slate-800: #302b23;
@@ -123,13 +123,7 @@
     background-image:
       radial-gradient(circle at 8% 0%, rgba(217, 58, 43, 0.045), transparent 24rem),
       radial-gradient(circle at 96% 4%, rgba(45, 85, 200, 0.04), transparent 28rem),
-      repeating-linear-gradient(
-        0deg,
-        rgba(13, 18, 24, 0.012) 0,
-        rgba(13, 18, 24, 0.012) 1px,
-        transparent 1px,
-        transparent 4px
-      );
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='0.05'/%3E%3C/svg%3E");
     background-attachment: fixed;
     font-feature-settings:
       'kern' 1,
@@ -169,7 +163,7 @@
 
 @layer components {
   .card-surface {
-    @apply rounded-2xl border border-line bg-white;
+    @apply min-w-0 rounded-2xl border border-line bg-white;
     box-shadow:
       0 1px 0 rgba(13, 18, 24, 0.03),
       0 16px 36px -34px rgba(13, 18, 24, 0.35);
@@ -180,7 +174,7 @@
   }
 
   .eyebrow {
-    @apply font-sans text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-500;
+    @apply font-sans text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500;
   }
 
   .table-wrap {
@@ -193,7 +187,7 @@
   }
 
   .table-base thead th {
-    @apply border-b border-line bg-paper-soft px-4 py-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-500;
+    @apply border-b border-line bg-paper-soft px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500;
   }
 
   .table-base tbody td {
@@ -213,11 +207,11 @@
   }
 
   .field-input {
-    @apply w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-[13px] text-ink placeholder:text-slate-400 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10;
+    @apply w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-[13px] text-ink placeholder:text-slate-500 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10;
   }
 
   .field-label {
-    @apply mb-1.5 block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-600;
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600;
   }
 
   .field-hint {
@@ -225,7 +219,7 @@
   }
 
   .plate {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-2 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600;
   }
 
   .corner-marks {
@@ -259,21 +253,8 @@
 
 @layer utilities {
   .texture-weave {
-    background-image:
-      repeating-linear-gradient(
-        45deg,
-        rgba(255, 255, 255, 0.035) 0,
-        rgba(255, 255, 255, 0.035) 1px,
-        transparent 1px,
-        transparent 8px
-      ),
-      repeating-linear-gradient(
-        -45deg,
-        rgba(255, 255, 255, 0.025) 0,
-        rgba(255, 255, 255, 0.025) 1px,
-        transparent 1px,
-        transparent 8px
-      );
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M0 0l12 12M12 0L0 12' stroke='%23ffffff' stroke-opacity='0.05' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 12px 12px;
   }
 
   .texture-dots {

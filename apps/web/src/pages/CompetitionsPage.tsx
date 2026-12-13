@@ -80,7 +80,7 @@ export function CompetitionsPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid place-items-center rounded-3xl border border-line bg-white/60 py-24">
+        <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
           <Spinner className="size-8" />
         </div>
       ) : filtered.length === 0 ? (

@@ -118,7 +118,7 @@ export function DashboardPage() {
       />
 
       {isLoading ? (
-        <div className="grid place-items-center rounded-3xl border border-line bg-white/60 py-24">
+        <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
           <Spinner className="size-8" />
         </div>
       ) : competitions.length === 0 ? (
@@ -221,7 +221,7 @@ export function DashboardPage() {
             </Card>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <StatCard label="Total kompetisi" value={competitions.length} icon={Trophy} tone="ink" />
             <StatCard label="Atlet terdaftar" value={stats.athletes} icon={Users} tone="ao" />
             <StatCard label="Nomor pertandingan" value={stats.events} icon={ClipboardList} tone="aka" />
@@ -284,7 +284,7 @@ export function DashboardPage() {
                 ].map((step, index) => {
                   const Icon = step.icon;
                   return (
-                    <Link key={step.title} to={step.to} className="group flex items-start gap-3 p-4 transition hover:bg-[#fbfaf6]">
+                    <Link key={step.title} to={step.to} className="group flex items-start gap-3 p-4 transition hover:bg-paper-soft">
                       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-ink group-hover:text-white">
                         <Icon className="size-[18px]" />
                       </span>

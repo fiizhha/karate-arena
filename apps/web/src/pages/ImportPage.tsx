@@ -257,8 +257,7 @@ export function ImportPage() {
 
       {committed ? (
         <Card className="relative overflow-hidden p-6 sm:p-8">
-          <div className="absolute -right-20 -top-20 size-64 rounded-full bg-emerald-100 blur-3xl" />
-          <div className="relative max-w-2xl">
+            <div className="relative max-w-2xl">
             <span className="grid size-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
               <CheckCircle2 className="size-6" />
             </span>
@@ -276,7 +275,7 @@ export function ImportPage() {
                 { label: 'Atlet baru', value: committed.athletesCreated },
                 { label: 'Pendaftaran', value: committed.entriesCreated },
               ].map((item) => (
-                <div key={item.label} className="rounded-xl border border-line bg-[#fdfcf9] p-3">
+                <div key={item.label} className="rounded-xl border border-line bg-paper-soft/55 p-3">
                   <p className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-400">
                     {item.label}
                   </p>
@@ -369,7 +368,7 @@ export function ImportPage() {
                       'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition',
                       dragging
                         ? 'border-ao bg-blue-50'
-                        : 'border-line bg-[#fbfaf6] hover:border-slate-300 hover:bg-white',
+                        : 'border-line bg-paper-soft hover:border-slate-300 hover:bg-white',
                     )}
                   >
                     <input
@@ -428,7 +427,7 @@ export function ImportPage() {
                         type="button"
                         onClick={() => switchSheet(sheet.name)}
                         className={clsx(
-                          'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold transition',
+                          'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[11px] font-semibold transition',
                           sheet.name === activeSheetName
                             ? 'bg-ink text-white'
                             : 'bg-white text-slate-600 ring-1 ring-line hover:text-ink',
@@ -437,7 +436,7 @@ export function ImportPage() {
                         {sheet.name}
                         <span
                           className={clsx(
-                            'rounded-full px-1.5 py-0.5 text-[9px]',
+                            'rounded-sm px-1.5 py-0.5 text-[9px]',
                             sheet.name === activeSheetName
                               ? 'bg-white/20'
                               : 'bg-slate-100 text-slate-500',
@@ -485,7 +484,7 @@ export function ImportPage() {
                           key={`${event.name}-${index}`}
                           className={clsx(
                             'rounded-2xl border p-4 transition',
-                            checked ? 'border-line bg-white' : 'border-line/60 bg-[#fbfaf6] opacity-60',
+                            checked ? 'border-line bg-white' : 'border-line/60 bg-paper-soft opacity-60',
                           )}
                         >
                           <div className="flex items-start gap-3">
@@ -533,14 +532,14 @@ export function ImportPage() {
                                 {event.athletes.slice(0, 8).map((athlete, athleteIndex) => (
                                   <span
                                     key={`${athlete.name}-${athleteIndex}`}
-                                    className="rounded-full bg-[#f6f3ec] px-2 py-0.5 text-[10px] text-slate-600"
+                                    className="rounded-sm bg-paper px-2 py-0.5 text-[10px] text-slate-600"
                                     title={athlete.contingent}
                                   >
                                     {athlete.name}
                                   </span>
                                 ))}
                                 {event.athletes.length > 8 ? (
-                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                  <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                                     +{event.athletes.length - 8} lainnya
                                   </span>
                                 ) : null}
@@ -551,7 +550,7 @@ export function ImportPage() {
                       );
                     })}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-[#fbfaf6] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper-soft p-4">
                       <p className="text-[11px] leading-relaxed text-slate-500">
                         Nomor dengan nama yang sama akan digabung. Peserta duplikat dilewati
                         otomatis.

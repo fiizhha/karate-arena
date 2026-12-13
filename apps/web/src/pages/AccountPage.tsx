@@ -234,7 +234,7 @@ export function AccountPage() {
             </div>
           </dl>
 
-          <div className="mt-6 flex gap-2.5 rounded-xl border border-line/70 bg-[#fbfaf6] px-3.5 py-3">
+          <div className="mt-6 flex gap-2.5 rounded-xl border border-line/70 bg-paper-soft px-3.5 py-3">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />
             <p className="text-[11px] leading-relaxed text-slate-500">
               Password disimpan sebagai hash bcrypt dan tidak bisa dilihat kembali dari database.
@@ -286,7 +286,7 @@ export function AccountPage() {
               />
             </div>
 
-            <div className="rounded-xl border border-line bg-[#fbfaf6] px-4 py-3">
+            <div className="rounded-xl border border-line bg-paper-soft px-4 py-3">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
                 Ketentuan password
               </p>

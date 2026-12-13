@@ -263,7 +263,7 @@ export function BracketView({
                 key={connector.key}
                 d={connector.d}
                 fill="none"
-                stroke="#cbd5e1"
+                stroke="#c4b7a2"
                 strokeWidth={1.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -277,7 +277,7 @@ export function BracketView({
               className="absolute top-0 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500"
               style={{ left: round * (cardW + gapX), width: cardW }}
             >
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-2 py-1 ring-1 ring-line">
+              <span className="inline-flex items-center gap-2 rounded-sm bg-white/80 px-2 py-1 ring-1 ring-line">
                 {roundLabel(round, rounds)}
                 <span className="text-[9px] font-medium text-slate-400">
                   {positions[round]?.length ?? 0}
@@ -289,7 +289,7 @@ export function BracketView({
             className="absolute top-0 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700"
             style={{ left: championX, width: cardW }}
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-1 ring-1 ring-amber-200">
+            <span className="inline-flex items-center gap-1.5 rounded-sm bg-amber-50 px-2 py-1 ring-1 ring-amber-200">
               <Trophy className="size-3" /> Juara
             </span>
           </div>
@@ -314,7 +314,7 @@ export function BracketView({
           })}
 
           <div
-            className="absolute flex flex-col justify-center overflow-hidden rounded-xl border border-amber-300 bg-gradient-to-br from-amber-50 to-amber-100 px-3 text-center shadow-sm"
+            className="absolute flex flex-col justify-center overflow-hidden rounded-lg border border-amber-300 bg-amber-50 px-3 text-center"
             style={{ left: championX, top: finalY, width: cardW, height: cardH }}
           >
             <Trophy className="mx-auto size-4 text-amber-600" />

@@ -62,7 +62,7 @@ export function AthletesDirectoryPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid place-items-center rounded-3xl border border-line bg-white/60 py-24">
+        <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
           <Spinner className="size-8" />
         </div>
       ) : filtered.length === 0 ? (
@@ -74,10 +74,10 @@ export function AthletesDirectoryPage() {
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {filtered.map((competition) => (
-            <Card key={competition.id} className="p-4 transition hover:border-slate-300">
+            <Card key={competition.id} className="min-w-0 p-4 transition hover:border-line-strong">
               <Link
                 to={`/kompetisi/${competition.id}?tab=peserta`}
-                className="group flex items-start gap-3"
+                className="group flex min-w-0 items-start gap-3"
               >
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-white">
                   <Users className="size-5" />

@@ -31,8 +31,8 @@ export function LiveIndexPage() {
             <Brand compact />
           </Link>
           <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300 sm:inline-flex">
-              <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+            <span className="hidden items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300 sm:inline-flex">
+              <span className="size-1.5 rounded-full bg-emerald-400" />
               Live
             </span>
             <Link to="/login" className="text-[11px] font-semibold text-white/60 hover:text-white">
@@ -45,7 +45,7 @@ export function LiveIndexPage() {
       <section className="corner-marks relative overflow-hidden bg-ink pb-16 pt-12 text-white">
         <div className="absolute inset-0 texture-weave opacity-90" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/65">
+          <p className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-white/65">
             <Radio className="size-3 text-aka" />
             Tatami Arena Live
           </p>
@@ -54,7 +54,7 @@ export function LiveIndexPage() {
             <br />
             <span className="text-white/40">langsung dari tatami.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-[14px] leading-relaxed text-white/55">
+          <p className="mt-5 max-w-xl text-[14px] leading-relaxed text-white/70">
             Ikuti bagan, jadwal pertandingan, dan hasil setiap nomor secara langsung. Tidak perlu
             akun — cukup pilih turnamen di bawah.
           </p>
@@ -69,7 +69,7 @@ export function LiveIndexPage() {
               return (
                 <span
                   key={item.label}
-                  className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[10.5px] font-semibold text-white/60"
+                  className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-semibold text-white/60"
                 >
                   <Icon className="size-3.5 text-gold" />
                   {item.label}
@@ -94,11 +94,11 @@ export function LiveIndexPage() {
         </div>
 
         {isLoading ? (
-          <div className="grid place-items-center rounded-3xl border border-line bg-white py-24">
+          <div className="grid place-items-center rounded-2xl border border-line bg-white py-24">
             <Spinner className="size-8" />
           </div>
         ) : competitions.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-line bg-white/70 px-6 py-16 text-center">
+          <div className="rounded-2xl border border-dashed border-line bg-white/70 px-6 py-16 text-center">
             <Trophy className="mx-auto size-8 text-slate-300" />
             <h3 className="mt-3 font-display text-2xl font-semibold uppercase tracking-wide text-ink">
               Belum ada turnamen
@@ -121,14 +121,14 @@ export function LiveIndexPage() {
                 />
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-700 ring-1 ring-emerald-200">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700 ring-1 ring-emerald-200">
                       <span className="size-1.5 rounded-full bg-emerald-500" />
                       {competition.status === 'running' ? 'Sedang berlangsung' : 'Live page'}
                     </span>
                     <h3 className="mt-2.5 line-clamp-2 font-display text-[27px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
                       {competition.name}
                     </h3>
-                    <div className="mt-2 space-y-1 text-[11px] text-slate-500">
+                    <div className="mt-2 space-y-1 text-[12px] text-slate-500">
                       <p className="flex items-center gap-1.5">
                         <CalendarDays className="size-3.5 text-slate-400" />
                         {formatDate(competition.startDate)}
@@ -149,7 +149,7 @@ export function LiveIndexPage() {
                     <ArrowRight className="size-4" />
                   </span>
                 </div>
-                <div className="mt-4 flex items-center gap-4 border-t border-line pt-3 text-[10.5px] text-slate-500">
+                <div className="mt-4 flex items-center gap-4 border-t border-line pt-3 text-[12px] text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <Trophy className="size-3.5 text-gold" />
                     <strong className="font-display text-base text-ink tnum">
@@ -165,7 +165,7 @@ export function LiveIndexPage() {
                     </strong>{' '}
                     atlet
                   </span>
-                  <span className="ml-auto text-[9.5px] font-bold uppercase tracking-[0.14em] text-ink">
+                  <span className="ml-auto text-[11px] font-bold uppercase tracking-[0.14em] text-ink">
                     Tonton →
                   </span>
                 </div>
@@ -175,7 +175,7 @@ export function LiveIndexPage() {
         )}
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white/60 px-5 py-4">
-          <p className="text-[11px] leading-relaxed text-slate-500">
+          <p className="text-[12px] leading-relaxed text-slate-500">
             Ingin menampilkan turnamen Anda di sini?{' '}
             <Link to="/login" className="font-semibold text-ink hover:text-aka">
               Masuk ke ruang panitia
@@ -189,7 +189,7 @@ export function LiveIndexPage() {
       </main>
 
       <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-[10.5px] text-slate-400 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-[11px] text-slate-500 sm:px-6">
           <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-[0.16em]">
             <Trophy className="size-3.5 text-gold" /> Tatami Arena
           </span>

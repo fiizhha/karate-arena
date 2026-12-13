@@ -37,8 +37,8 @@ export function Brand({
         </p>
         <p
           className={clsx(
-            'mt-1 text-[9px] font-semibold uppercase tracking-[0.38em]',
-            tone === 'light' ? 'text-white/45' : 'text-slate-500',
+            'mt-1 text-[11px] font-semibold uppercase tracking-[0.32em]',
+            tone === 'light' ? 'text-white/70' : 'text-slate-500',
           )}
         >
           Arena

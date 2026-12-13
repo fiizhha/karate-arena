@@ -537,7 +537,7 @@ export function CompetitionPage() {
 
   if (competitionQuery.isLoading) {
     return (
-      <div className="grid place-items-center rounded-3xl border border-line bg-white/60 py-24">
+      <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
         <Spinner className="size-8" />
       </div>
     );
@@ -668,7 +668,7 @@ export function CompetitionPage() {
 
       {tab === 'ringkasan' ? (
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <StatCard label="Nomor pertandingan" value={events.length} icon={ClipboardList} tone="ink" />
             <StatCard label="Atlet terdaftar" value={competition.athleteCount ?? 0} icon={Users} tone="ao" />
             <StatCard label="Bagan terbit" value={stats.drawn} icon={LayoutGrid} tone="aka" hint={`${events.length - stats.drawn} belum diundi`} />
@@ -705,7 +705,7 @@ export function CompetitionPage() {
                       <Link
                         key={event.id}
                         to={`/kompetisi/${competitionId}/nomor/${event.id}`}
-                        className="group block rounded-xl border border-line bg-[#fdfcf9] p-3.5 transition hover:border-slate-300 hover:bg-white"
+                        className="group block rounded-xl border border-line bg-paper-soft/55 p-3.5 transition hover:border-slate-300 hover:bg-white"
                       >
                         <div className="flex items-start gap-3">
                           <span
@@ -742,7 +742,7 @@ export function CompetitionPage() {
               </div>
             </Card>
 
-            <div className="space-y-5">
+            <div className="min-w-0 space-y-5">
               <Card className="relative overflow-hidden bg-ink p-5 text-white">
                 <div className="absolute inset-0 texture-weave opacity-40" />
                 <div className="relative">
@@ -792,8 +792,8 @@ export function CompetitionPage() {
                   ) : (
                     <div className="space-y-2">
                       {publicQuery.data?.medalTable.slice(0, 5).map((row, index) => (
-                        <div key={row.contingentId ?? row.contingent} className="flex items-center gap-3 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2">
-                          <span className="grid size-6 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-500">
+                        <div key={row.contingentId ?? row.contingent} className="flex items-center gap-3 rounded-xl border border-line bg-paper-soft/55 px-3 py-2">
+                          <span className="grid size-6 place-items-center rounded-sm bg-slate-100 text-[10px] font-bold text-slate-500">
                             {index + 1}
                           </span>
                           <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-ink">
@@ -950,8 +950,8 @@ export function CompetitionPage() {
       ) : null}
 
       {tab === 'peserta' ? (
-        <div className="grid gap-5 xl:grid-cols-[1fr_300px]">
-          <div className="space-y-4">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[220px] flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -1102,7 +1102,7 @@ export function CompetitionPage() {
                       'flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition',
                       contingentFilter === contingent.id
                         ? 'border-ink bg-ink text-white'
-                        : 'border-line bg-[#fdfcf9] hover:border-slate-300',
+                        : 'border-line bg-paper-soft/55 hover:border-slate-300',
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold">
@@ -1110,7 +1110,7 @@ export function CompetitionPage() {
                     </span>
                     <span
                       className={clsx(
-                        'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                        'rounded-sm px-2 py-0.5 text-[10px] font-bold',
                         contingentFilter === contingent.id
                           ? 'bg-white/15 text-white'
                           : 'bg-slate-100 text-slate-500',
@@ -1175,7 +1175,7 @@ export function CompetitionPage() {
                 {visibleUnplacedEvents.map((event) => (
                   <div
                     key={event.id}
-                    className="flex items-center gap-2 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2"
+                    className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-paper-soft/55 px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11.5px] font-semibold text-ink">{event.name}</p>
@@ -1265,7 +1265,7 @@ export function CompetitionPage() {
                       {tatamiEvents.map(([eventId, eventName]) => (
                         <span
                           key={eventId}
-                          className="inline-flex max-w-full items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-2 pr-1 text-[9.5px] font-semibold text-slate-600"
+                          className="inline-flex max-w-full items-center gap-1 rounded-sm bg-slate-100 py-0.5 pl-2 pr-1 text-[9.5px] font-semibold text-slate-600"
                         >
                           <span className="max-w-[140px] truncate">{eventName}</span>
                           <select
@@ -1278,7 +1278,7 @@ export function CompetitionPage() {
                                 tatami: next || null,
                               });
                             }}
-                            className="rounded-full border-0 bg-white/80 px-1 py-0.5 text-[9px] text-slate-500"
+                            className="rounded-sm border-0 bg-white/80 px-1 py-0.5 text-[9px] text-slate-500"
                             aria-label={`Pindahkan ${eventName}`}
                           >
                             {TATAMI_OPTIONS.map((number) => (
@@ -1316,7 +1316,7 @@ export function CompetitionPage() {
                     </div>
 
                     {list.length === 0 ? (
-                      <p className="mt-1 rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-4 text-[10.5px] leading-relaxed text-slate-500">
+                      <p className="mt-1 rounded-xl border border-dashed border-line bg-paper-soft px-3 py-4 text-[10.5px] leading-relaxed text-slate-500">
                         Belum ada pertandingan di tatami ini. Terbitkan undian nomor yang sudah
                         ditempatkan agar pertandingan masuk antrean.
                       </p>
@@ -1337,7 +1337,7 @@ export function CompetitionPage() {
                                 'flex items-center gap-2 rounded-xl border px-2.5 py-2',
                                 match.status === 'live'
                                   ? 'border-rose-200 bg-rose-50'
-                                  : 'border-line bg-[#fdfcf9]',
+                                  : 'border-line bg-paper-soft/55',
                               )}
                             >
                               <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
@@ -1463,7 +1463,7 @@ export function CompetitionPage() {
                       </button>
                     </div>
 
-                    <div className="mt-4 rounded-xl border border-dashed border-line bg-[#fbfaf6] p-3">
+                    <div className="mt-4 rounded-xl border border-dashed border-line bg-paper-soft p-3">
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
@@ -1537,7 +1537,7 @@ export function CompetitionPage() {
                 );
               })}
               <Divider />
-              <div className="rounded-xl bg-[#fbfaf6] p-3">
+              <div className="rounded-xl bg-paper-soft p-3">
                 <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Alamat API</p>
                 <p className="mt-1 break-all font-mono text-[10.5px] text-slate-600">{window.location.origin}</p>
               </div>
@@ -1645,7 +1645,7 @@ export function CompetitionPage() {
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-500">
                 Halaman ini aman dibagikan ke pelatih, atlet, dan penonton.
               </p>
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-[#fbfaf6] p-2 pl-3">
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-paper-soft p-2 pl-3">
                 <span className="min-w-0 flex-1 truncate text-[11px] text-slate-600">{publicUrl}</span>
                 <button
                   type="button"

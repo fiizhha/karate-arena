@@ -357,7 +357,7 @@ export function EventPage() {
 
   if (eventQuery.isLoading) {
     return (
-      <div className="grid place-items-center rounded-3xl border border-line bg-white/60 py-24">
+      <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
         <Spinner className="size-8" />
       </div>
     );
@@ -576,7 +576,7 @@ export function EventPage() {
                           />
                         </Field>
                       </div>
-                      <label className="flex items-start gap-3 rounded-xl border border-line bg-[#fbfaf6] p-3.5">
+                      <label className="flex items-start gap-3 rounded-xl border border-line bg-paper-soft p-3.5">
                         <input
                           type="checkbox"
                           className="mt-0.5 size-4 accent-ink"
@@ -594,7 +594,7 @@ export function EventPage() {
                           </span>
                         </span>
                       </label>
-                      <label className="flex items-start gap-3 rounded-xl border border-line bg-[#fbfaf6] p-3.5">
+                      <label className="flex items-start gap-3 rounded-xl border border-line bg-paper-soft p-3.5">
                         <input
                           type="checkbox"
                           className="mt-0.5 size-4 accent-ink"
@@ -628,7 +628,7 @@ export function EventPage() {
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-line bg-[#fbfaf6] p-4">
+                <div className="rounded-2xl border border-line bg-paper-soft p-4">
                   <p className="eyebrow">Ringkasan</p>
                   <div className="mt-3 space-y-3">
                     {[
@@ -714,7 +714,7 @@ export function EventPage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-[#fdfcf9] p-3 sm:p-4">
+                <div className="rounded-2xl border border-line bg-paper-soft/55 p-3 sm:p-4">
                   <BracketView
                     matches={matches}
                     onMatchClick={(match) => setSelectedMatch(match)}
@@ -786,7 +786,7 @@ export function EventPage() {
               </div>
               <div className="mt-3">
                 {medalists.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-line bg-[#fbfaf6] px-3 py-4 text-[11px] leading-relaxed text-slate-500">
+                  <p className="rounded-xl border border-dashed border-line bg-paper-soft px-3 py-4 text-[11px] leading-relaxed text-slate-500">
                     Medali muncul otomatis setelah pertandingan final dan perebutan juara 3 selesai.
                   </p>
                 ) : (
@@ -794,9 +794,9 @@ export function EventPage() {
                     {medalists.map((medalist) => (
                       <div
                         key={medalist.entryId}
-                        className="flex items-center gap-2.5 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2"
+                        className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-soft/55 px-3 py-2"
                       >
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                        <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-slate-100 text-[10px] font-bold text-slate-600">
                           {medalist.rank}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -989,7 +989,7 @@ export function EventPage() {
                     {list.map((match) => (
                       <div
                         key={match.id}
-                        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-[#fdfcf9] px-3 py-2 text-left"
+                        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-paper-soft/55 px-3 py-2 text-left"
                       >
                         <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
                           {match.orderNo ?? '—'}
@@ -1368,7 +1368,7 @@ function SideCard({
       <div className="flex items-center justify-between gap-2">
         <span
           className={clsx(
-            'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em]',
+            'inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em]',
             isAka ? 'bg-aka text-white' : 'bg-ao text-white',
           )}
         >
@@ -1547,7 +1547,7 @@ function MatchModal({
         </div>
 
         {!canPlay && !terminal ? (
-          <div className="rounded-xl border border-line bg-[#fbfaf6] p-3 text-[11.5px] leading-relaxed text-slate-500">
+          <div className="rounded-xl border border-line bg-paper-soft p-3 text-[11.5px] leading-relaxed text-slate-500">
             Pertandingan ini menunggu peserta dari babak sebelumnya. Hasil bisa dicatat setelah
             kedua sisi terisi.
           </div>
@@ -1594,7 +1594,7 @@ function MatchModal({
             </div>
           </div>
         ) : canPlay ? (
-          <div className="grid gap-3 rounded-2xl border border-line bg-[#fbfaf6] p-4 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-2xl border border-line bg-paper-soft p-4 sm:grid-cols-2">
             <Field label="Skor Aka" htmlFor="score-aka">
               <Input
                 id="score-aka"
@@ -1733,7 +1733,7 @@ function AddEntriesModal({
             <Loader2 className="size-6 animate-spin text-slate-400" />
           </div>
         ) : candidates.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-line bg-[#fbfaf6] px-4 py-8 text-center text-[12px] leading-relaxed text-slate-500">
+          <div className="rounded-xl border border-dashed border-line bg-paper-soft px-4 py-8 text-center text-[12px] leading-relaxed text-slate-500">
             {athletes.length === 0
               ? 'Belum ada atlet di kompetisi ini. Tambahkan atlet lewat tab Peserta di workspace kompetisi.'
               : 'Semua atlet sudah terdaftar di nomor ini, atau tidak ada yang cocok dengan pencarian.'}
@@ -1751,7 +1751,7 @@ function AddEntriesModal({
                     'flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition',
                     checked
                       ? 'border-ink bg-ink text-white'
-                      : 'border-line bg-[#fdfcf9] hover:border-slate-300 hover:bg-white',
+                      : 'border-line bg-paper-soft/55 hover:border-slate-300 hover:bg-white',
                   )}
                 >
                   <span

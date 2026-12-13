@@ -301,7 +301,7 @@ export function BracketSheetDialog({
                 </div>
               </Field>
 
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-[#fbfaf6] p-3">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper-soft p-3">
                 <KeyRound className="size-4 text-slate-400" />
                 <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-slate-500">
                   Token dikirim ke Web App untuk mencegah orang lain menulis ke spreadsheet Anda.

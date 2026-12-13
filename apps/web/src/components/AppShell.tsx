@@ -230,7 +230,7 @@ export function AppShell() {
             Live publik
           </Link>
           <span className="hidden items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-emerald-700 sm:inline-flex">
-            <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+            <span className="size-1.5 rounded-full bg-emerald-500" />
             Sistem aktif
           </span>
           <Link

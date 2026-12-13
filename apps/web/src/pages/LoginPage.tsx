@@ -54,7 +54,7 @@ export function LoginPage() {
             <br />
             <span className="text-white/35">Satu sistem.</span>
           </h1>
-          <p className="mt-6 max-w-md text-[14px] leading-relaxed text-white/55">
+          <p className="mt-6 max-w-md text-[14px] leading-relaxed text-white/70">
             Dari undian bagan, papan skor ring, sampai hasil live untuk penonton — semua bergerak
             dalam satu alur yang rapi.
           </p>
@@ -73,8 +73,8 @@ export function LoginPage() {
                   className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-4"
                 >
                   <Icon className="size-4 text-aka" />
-                  <p className="mt-2.5 text-[12px] font-semibold text-white">{item.title}</p>
-                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-white/40">{item.text}</p>
+                  <p className="mt-2.5 text-[13px] font-semibold text-white">{item.title}</p>
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-white/60">{item.text}</p>
                 </div>
               );
             })}
@@ -82,7 +82,7 @@ export function LoginPage() {
         </div>
 
         <div className="relative z-10 flex items-end justify-between gap-6">
-          <p className="text-[10px] uppercase tracking-[0.22em] text-white/30">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-white/55">
             Tatami Arena · 2026
           </p>
           <svg viewBox="0 0 260 90" className="h-20 w-64 text-white/20" aria-hidden="true">
