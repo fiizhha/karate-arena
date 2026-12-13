@@ -94,6 +94,21 @@ interface ScheduleMatch {
   startedAt: string | null;
 }
 
+type EventCategoryFilter = 'all' | 'kata' | 'kumite' | 'festival-kata' | 'festival-kumite';
+
+function isFestivalEvent(event: EventSummary) {
+  return `${event.name} ${event.ageGroup ?? ''} ${event.weightClass ?? ''}`
+    .toLowerCase()
+    .includes('festival');
+}
+
+function eventCategory(event: EventSummary): Exclude<EventCategoryFilter, 'all'> {
+  if (isFestivalEvent(event)) {
+    return event.discipline === 'kata' ? 'festival-kata' : 'festival-kumite';
+  }
+  return event.discipline;
+}
+
 const TAB_ITEMS = [
   { value: 'ringkasan', label: 'Ringkasan' },
   { value: 'nomor', label: 'Nomor Pertandingan' },
@@ -132,7 +147,7 @@ export function CompetitionPage() {
   const [eventSearch, setEventSearch] = useState('');
   const [scheduleSearch, setScheduleSearch] = useState('');
   const [contingentFilter, setContingentFilter] = useState('');
-  const [disciplineFilter, setDisciplineFilter] = useState<'all' | 'kata' | 'kumite'>('all');
+  const [disciplineFilter, setDisciplineFilter] = useState<EventCategoryFilter>('all');
   const [deviceForm, setDeviceForm] = useState({ name: '', tatami: '1' });
   const [exporting, setExporting] = useState(false);
   const [sheetDialogOpen, setSheetDialogOpen] = useState(false);
@@ -234,7 +249,7 @@ export function CompetitionPage() {
   const filteredEvents = useMemo(() => {
     const term = eventSearch.trim().toLowerCase();
     return events.filter((event) => {
-      if (disciplineFilter !== 'all' && event.discipline !== disciplineFilter) return false;
+      if (disciplineFilter !== 'all' && eventCategory(event) !== disciplineFilter) return false;
       return !term || matchesEventSearch(event, term);
     });
   }, [events, disciplineFilter, eventSearch]);
@@ -816,26 +831,20 @@ export function CompetitionPage() {
                 aria-label="Cari kelas pertandingan"
               />
             </div>
-            <div className="flex items-center gap-1.5">
-              {[
-                { value: 'all' as const, label: 'Semua' },
-                { value: 'kata' as const, label: 'Kata' },
-                { value: 'kumite' as const, label: 'Kumite' },
-              ].map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setDisciplineFilter(item.value)}
-                  className={clsx(
-                    'rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition',
-                    disciplineFilter === item.value
-                      ? 'bg-ink text-white'
-                      : 'bg-white text-slate-600 ring-1 ring-line hover:text-ink',
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <div className="w-full sm:w-[190px]">
+              <Select
+                value={disciplineFilter}
+                onChange={(event) =>
+                  setDisciplineFilter(event.target.value as EventCategoryFilter)
+                }
+                aria-label="Kategori pertandingan"
+              >
+                <option value="all">Semua kategori</option>
+                <option value="kata">Kata</option>
+                <option value="kumite">Kumite</option>
+                <option value="festival-kata">Festival Kata</option>
+                <option value="festival-kumite">Festival Kumite</option>
+              </Select>
             </div>
             <Button size="sm" icon={Plus} onClick={() => setEventModalOpen(true)}>
               Tambah nomor
@@ -849,7 +858,7 @@ export function CompetitionPage() {
               description={
                 events.length === 0
                   ? 'Buat nomor Kata atau Kumite, lalu daftarkan peserta dari database atlet atau impor spreadsheet.'
-                  : 'Coba kata kunci lain atau ubah filter disiplin.'
+                  : 'Coba kata kunci lain atau ubah kategori pertandingan.'
               }
               action={
                 events.length === 0 ? (
@@ -881,6 +890,9 @@ export function CompetitionPage() {
                           <Badge tone={event.discipline === 'kata' ? 'violet' : 'red'}>
                             {event.discipline === 'kata' ? 'Kata' : 'Kumite'}
                           </Badge>
+                          {isFestivalEvent(event) ? (
+                            <Badge tone="amber">Festival</Badge>
+                          ) : null}
                           <DrawStatusBadge status={event.drawStatus} />
                           <EventStatusBadge status={event.status} />
                         </div>

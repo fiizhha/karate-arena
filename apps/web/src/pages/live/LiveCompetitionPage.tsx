@@ -110,6 +110,7 @@ export function LiveCompetitionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [medalClass, setMedalClass] = useState('all');
   const [scheduleClass, setScheduleClass] = useState('all');
+  const [scheduleTatami, setScheduleTatami] = useState('all');
   const requestedTab = searchParams.get('tab');
   const tab: LiveTab = TABS.some((item) => item.value === requestedTab)
     ? (requestedTab as LiveTab)
@@ -264,14 +265,27 @@ export function LiveCompetitionPage() {
   const activeScheduleClass = scheduleClassOptions.some(([id]) => id === scheduleClass)
     ? scheduleClass
     : 'all';
-  const visibleScheduleTatamis = (
-    activeScheduleClass === 'all'
-      ? scheduleTatamiGroups
-      : scheduleTatamiGroups.map((group) => ({
-          ...group,
-          classes: group.classes.filter((item) => item.eventId === activeScheduleClass),
-        }))
-  ).filter((group) => group.classes.length > 0);
+  const scheduleTatamiOptions = (scheduleQuery.data?.tatamis ?? [])
+    .map((group) => group.tatami)
+    .sort((a, b) => a - b);
+  const activeScheduleTatami = scheduleTatamiOptions.some(
+    (tatami) => String(tatami) === scheduleTatami,
+  )
+    ? scheduleTatami
+    : 'all';
+  const visibleScheduleTatamis = scheduleTatamiGroups
+    .filter(
+      (group) =>
+        activeScheduleTatami === 'all' || String(group.tatami) === activeScheduleTatami,
+    )
+    .map((group) => ({
+      ...group,
+      classes:
+        activeScheduleClass === 'all'
+          ? group.classes
+          : group.classes.filter((item) => item.eventId === activeScheduleClass),
+    }))
+    .filter((group) => group.classes.length > 0);
 
   // A hard refresh reloads the SPA at the top of the page. Remember where the
   // audience was reading (typically deep in the bracket) and return there once
@@ -792,32 +806,55 @@ export function LiveCompetitionPage() {
             ) : (
               <>
                 <div className="rounded-2xl border border-line bg-white p-3 sm:p-4">
-                  <label htmlFor="schedule-class" className="field-label">
-                    Filter kelas
-                  </label>
-                  <select
-                    id="schedule-class"
-                    value={activeScheduleClass}
-                    onChange={(event) => setScheduleClass(event.target.value)}
-                    className={LIVE_SELECT_CLASS}
-                  >
-                    <option value="all">Semua kelas</option>
-                    {scheduleClassOptions.map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="schedule-tatami" className="field-label">
+                        Filter tatami
+                      </label>
+                      <select
+                        id="schedule-tatami"
+                        value={activeScheduleTatami}
+                        onChange={(event) => setScheduleTatami(event.target.value)}
+                        className={LIVE_SELECT_CLASS}
+                      >
+                        <option value="all">Semua tatami</option>
+                        {scheduleTatamiOptions.map((tatami) => (
+                          <option key={tatami} value={tatami}>
+                            {tatami === 0 ? 'Belum ditentukan' : `Tatami ${tatami}`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="schedule-class" className="field-label">
+                        Filter kelas
+                      </label>
+                      <select
+                        id="schedule-class"
+                        value={activeScheduleClass}
+                        onChange={(event) => setScheduleClass(event.target.value)}
+                        className={LIVE_SELECT_CLASS}
+                      >
+                        <option value="all">Semua kelas</option>
+                        {scheduleClassOptions.map(([id, name]) => (
+                          <option key={id} value={id}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                   <p className="field-hint">
-                    Default menampilkan semua tatami. Pilih kelas untuk menyaring jadwal.
+                    Default menampilkan semua tatami dan kelas. Gunakan filter untuk menyaring
+                    jadwal.
                   </p>
                 </div>
 
                 {visibleScheduleTatamis.length === 0 ? (
                   <EmptyState
                     icon={CalendarClock}
-                    title="Belum ada pertandingan terjadwal"
-                    description="Kelas ini belum memiliki pertandingan yang ditempatkan ke tatami. Coba lagi setelah panitia mengatur jadwal."
+                    title="Tidak ada pertandingan yang cocok"
+                    description="Coba pilih tatami atau kelas lain. Jadwal akan muncul setelah panitia menetapkan pertandingan."
                   />
                 ) : (
                   <div className="grid gap-4 lg:grid-cols-2">
