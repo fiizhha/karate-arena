@@ -467,8 +467,8 @@ export function CompetitionPage() {
   ) => {
     const target = index + direction;
     if (target < 0 || target >= list.length) return;
-    if (list[target].eventId === list[index].eventId) {
-      toast('Pertandingan dalam satu nomor tidak bisa diacak urutannya.', { tone: 'error' });
+    if (list[target].eventId === list[index].eventId && list[target].round !== list[index].round) {
+      toast('Pertandingan babak berikutnya harus tetap setelah babak sebelumnya.', { tone: 'error' });
       return;
     }
     const matchIds = list.map((match) => match.matchId);
@@ -1261,13 +1261,15 @@ export function CompetitionPage() {
                       </div>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap gap-1">
+                    <div className="mt-2 space-y-1">
                       {tatamiEvents.map(([eventId, eventName]) => (
-                        <span
+                        <div
                           key={eventId}
-                          className="inline-flex max-w-full items-center gap-1 rounded-sm bg-slate-100 py-0.5 pl-2 pr-1 text-[9.5px] font-semibold text-slate-600"
+                          className="flex items-center gap-2 rounded-lg border border-line bg-paper-soft/70 py-1 pl-2.5 pr-1"
                         >
-                          <span className="max-w-[140px] truncate">{eventName}</span>
+                          <span className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                            {eventName}
+                          </span>
                           <select
                             value={tatami}
                             disabled={placeEventMutation.isPending || live}
@@ -1278,7 +1280,7 @@ export function CompetitionPage() {
                                 tatami: next || null,
                               });
                             }}
-                            className="rounded-sm border-0 bg-white/80 px-1 py-0.5 text-[9px] text-slate-500"
+                            className="shrink-0 rounded-md border border-line bg-white px-2 py-1 text-[10px] font-bold tabular-nums text-ink transition hover:border-slate-300 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label={`Pindahkan ${eventName}`}
                           >
                             {TATAMI_OPTIONS.map((number) => (
@@ -1288,7 +1290,7 @@ export function CompetitionPage() {
                             ))}
                             <option value={0}>Lepas</option>
                           </select>
-                        </span>
+                        </div>
                       ))}
                     </div>
 
@@ -1328,8 +1330,15 @@ export function CompetitionPage() {
                           );
                           const previous = fullList[fullIndex - 1];
                           const next = fullList[fullIndex + 1];
-                          const canMoveUp = Boolean(previous && previous.eventId !== match.eventId);
-                          const canMoveDown = Boolean(next && next.eventId !== match.eventId);
+                          const canMoveUp = Boolean(
+                            previous &&
+                              (previous.eventId !== match.eventId ||
+                                previous.round === match.round),
+                          );
+                          const canMoveDown = Boolean(
+                            next &&
+                              (next.eventId !== match.eventId || next.round === match.round),
+                          );
                           return (
                             <div
                               key={match.matchId}
@@ -1397,8 +1406,9 @@ export function CompetitionPage() {
                       </div>
                     )}
                     <p className="mt-2 text-[9.5px] leading-relaxed text-slate-400">
-                      Urutan di dalam satu nomor mengikuti bagan dan tidak dapat diacak. Gunakan
-                      Susun otomatis untuk mengembalikan urutan babak.
+                      Gunakan panah untuk menukar urutan pertandingan. Pertandingan dalam babak
+                      yang sama bisa diatur bebas; babak berikutnya tetap setelah babak
+                      sebelumnya. Susun otomatis mengembalikan urutan bagan.
                     </p>
                   </Card>
                 );

@@ -8,6 +8,7 @@ import {
   assertMatchQueueHead,
   autoOrderTatami,
   placeEventOnTatami,
+  reorderTatami,
   scheduleRows,
 } from './schedule-service';
 
@@ -107,8 +108,7 @@ describe('tatami scheduling', () => {
     });
   });
 
-  it('appends a new event and auto-orders by event sort order', async () => {
-    await createCompetition('comp');
+  it('appends a new event and auto-orders by event sort order', async () => {    await createCompetition('comp');
     await createEvent('first', 'comp', 2, [
       { matchNo: 1, status: 'pending' },
       { matchNo: 2, status: 'pending' },
@@ -125,5 +125,34 @@ describe('tatami scheduling', () => {
     expect(count).toBe(3);
     expect((await readMatches('second'))[0].orderNo).toBe(1);
     expect((await readMatches('first')).map((row) => row.orderNo).sort()).toEqual([2, 3]);
+  });
+
+  it('allows reordering within a round but never reverses rounds', async () => {
+    await createCompetition('comp');
+    await createEvent('evt', 'comp', 1, [
+      { matchNo: 1, status: 'pending' },
+      { matchNo: 2, status: 'pending' },
+      { matchNo: 3, status: 'pending' },
+    ]);
+    await db
+      .update(schema.matches)
+      .set({ round: 1 })
+      .where(eq(schema.matches.id, 'evt-m1'));
+    await db
+      .update(schema.matches)
+      .set({ round: 1 })
+      .where(eq(schema.matches.id, 'evt-m2'));
+    await db
+      .update(schema.matches)
+      .set({ round: 2 })
+      .where(eq(schema.matches.id, 'evt-m3'));
+    await placeEventOnTatami(db, 'evt', 1);
+
+    await expect(
+      reorderTatami(db, 'comp', 1, ['evt-m2', 'evt-m1', 'evt-m3']),
+    ).resolves.toBe(3);
+    await expect(
+      reorderTatami(db, 'comp', 1, ['evt-m3', 'evt-m1', 'evt-m2']),
+    ).rejects.toThrow('Urutan babak tidak boleh dibalik');
   });
 });

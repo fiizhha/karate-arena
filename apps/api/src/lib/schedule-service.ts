@@ -164,6 +164,7 @@ export async function reorderTatami(
     .select({
       id: matches.id,
       eventId: matches.eventId,
+      round: matches.round,
       matchNo: matches.matchNo,
       status: matches.status,
     })
@@ -188,17 +189,17 @@ export async function reorderTatami(
   }
 
   const rowById = new Map(rows.map((row) => [row.id, row]));
-  const lastByEvent = new Map<string, number>();
+  const lastRoundByEvent = new Map<string, number>();
   for (const id of matchIds) {
     const row = rowById.get(id);
     if (!row) continue;
-    const previous = lastByEvent.get(row.eventId);
-    if (previous != null && row.matchNo < previous) {
+    const previousRound = lastRoundByEvent.get(row.eventId);
+    if (previousRound != null && row.round < previousRound) {
       badRequest(
-        'Urutan bagan tidak boleh dibalik. Pertandingan babak berikutnya harus tetap setelah babak sebelumnya.',
+        'Urutan babak tidak boleh dibalik. Pertandingan babak berikutnya harus tetap setelah babak sebelumnya.',
       );
     }
-    lastByEvent.set(row.eventId, row.matchNo);
+    lastRoundByEvent.set(row.eventId, row.round);
   }
 
   for (let index = 0; index < matchIds.length; index += 1) {

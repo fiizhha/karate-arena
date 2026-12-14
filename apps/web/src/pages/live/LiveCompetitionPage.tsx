@@ -280,6 +280,9 @@ export function LiveCompetitionPage() {
     )
     .map((group) => ({
       ...group,
+      liveClass:
+        group.classes.find((item) => item.matches.some((match) => match.status === 'live')) ??
+        null,
       classes:
         activeScheduleClass === 'all'
           ? group.classes
@@ -859,6 +862,8 @@ export function LiveCompetitionPage() {
                         (sum, item) => sum + item.matches.length,
                         0,
                       );
+                      const liveMatch =
+                        group.liveClass?.matches.find((match) => match.status === 'live') ?? null;
                       return (
                         <Card key={group.tatami} className="p-4">
                           <div className="flex items-center justify-between">
@@ -868,74 +873,47 @@ export function LiveCompetitionPage() {
                                 {group.tatami === 0 ? 'Belum ditentukan' : `Tatami ${group.tatami}`}
                               </h3>
                             </div>
-                            <Badge tone={group.tatami === 0 ? 'neutral' : 'ink'}>
-                              {total} match
-                            </Badge>
+                            <div className="flex flex-col items-end gap-1">
+                              <Badge tone={group.tatami === 0 ? 'neutral' : 'ink'}>
+                                {total} match
+                              </Badge>
+                              {group.liveClass ? <Badge tone="red">Sedang bertanding</Badge> : null}
+                            </div>
                           </div>
                           <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-500">
                             {group.classes.length} kelas bertanding
                           </p>
 
+                          {group.liveClass ? (
+                            <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
+                              <span className="relative mt-1 flex size-2 shrink-0">
+                                <span className="absolute inline-flex size-full animate-ping rounded-full bg-rose-500/60" />
+                                <span className="relative inline-flex size-2 rounded-full bg-rose-500" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-rose-600">
+                                  Kelas berjalan
+                                </p>
+                                <p className="truncate text-[11.5px] font-semibold text-ink">
+                                  {group.liveClass.eventName}
+                                </p>
+                                {liveMatch ? (
+                                  <p className="truncate text-[10px] text-slate-500">
+                                    {liveMatch.label} · {liveMatch.a?.name ?? 'Menunggu'} vs{' '}
+                                    {liveMatch.b?.name ?? 'Menunggu'}
+                                  </p>
+                                ) : null}
+                              </div>
+                            </div>
+                          ) : null}
+
                           <div className="mt-3 space-y-2">
                             {group.classes.map((item) => (
-                              <details
+                              <ScheduleClassDetails
                                 key={item.eventId}
-                                className="group rounded-xl border border-line bg-paper-soft/55"
-                              >
-                                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
-                                  <div className="min-w-0 flex-1">
-                                    <p className="line-clamp-2 text-[11.5px] font-semibold leading-snug text-ink">
-                                      {item.eventName}
-                                    </p>
-                                    <p className="text-[12px] uppercase tracking-wide text-slate-500">
-                                      {item.discipline === 'kata' ? 'Kata' : 'Kumite'} •{' '}
-                                      {item.matches.length} match
-                                    </p>
-                                  </div>
-                                  <span className="hidden shrink-0 text-[12px] font-semibold uppercase tracking-[0.1em] text-slate-500 group-open:hidden sm:inline">
-                                    Lihat urutan
-                                  </span>
-                                  <ChevronDown className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
-                                </summary>
-
-                                <div className="space-y-2 border-t border-line bg-white px-3 py-2.5">
-                                  {item.matches.map((match) => (
-                                    <div
-                                      key={match.id}
-                                      className={clsx(
-                                        'rounded-xl border px-3 py-2.5',
-                                        match.status === 'live'
-                                          ? 'border-rose-300 bg-rose-50'
-                                          : 'border-line bg-paper-soft/55',
-                                      )}
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[12px] font-bold text-slate-500 ring-1 ring-line">
-                                          {match.orderNo ?? match.matchNo}
-                                        </span>
-                                        <p className="min-w-0 flex-1 truncate text-[12px] font-bold uppercase tracking-[0.1em] text-slate-500">
-                                          {match.label}
-                                        </p>
-                                        <MatchStatusBadge status={match.status} />
-                                      </div>
-                                      <p className="mt-1.5 truncate text-[11.5px] font-semibold text-ink">
-                                        {match.a?.name ?? 'Menunggu'}{' '}
-                                        <span className="font-normal text-slate-500">vs</span>{' '}
-                                        {match.b?.name ?? 'Menunggu'}
-                                      </p>
-                                      {match.status === 'completed' ||
-                                      match.status === 'walkover' ? (
-                                        <p className="mt-0.5 text-[12px] text-emerald-700">
-                                          Pemenang: {match.winner?.name ?? '—'}
-                                          {match.scoreA != null || match.scoreB != null
-                                            ? ` • ${match.scoreA ?? 0}—${match.scoreB ?? 0}`
-                                            : ''}
-                                        </p>
-                                      ) : null}
-                                    </div>
-                                  ))}
-                                </div>
-                              </details>
+                                item={item}
+                                isLive={item.eventId === group.liveClass?.eventId}
+                              />
                             ))}
                           </div>
                         </Card>
@@ -1196,6 +1174,98 @@ function LiveClock({
     >
       {formatClock(remaining)}
     </span>
+  );
+}
+
+function ScheduleClassDetails({
+  item,
+  isLive,
+}: {
+  item: {
+    eventId: string;
+    eventName: string;
+    discipline: PublicMatch['discipline'];
+    matches: PublicMatch[];
+  };
+  isLive: boolean;
+}) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+
+  // Open the class that just went live, but leave it under the reader's
+  // control afterwards (a forced `open` would re-expand on every refresh).
+  useEffect(() => {
+    if (isLive && detailsRef.current) detailsRef.current.open = true;
+  }, [isLive]);
+
+  return (
+    <details
+      ref={detailsRef}
+      className={clsx(
+        'group rounded-xl border bg-paper-soft/55',
+        isLive ? 'border-rose-200 bg-white' : 'border-line',
+      )}
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[11.5px] font-semibold leading-snug text-ink">
+            {item.eventName}
+          </p>
+          <p className="flex items-center gap-1.5 text-[12px] uppercase tracking-wide text-slate-500">
+            {isLive ? (
+              <span className="inline-flex items-center gap-1 font-bold text-rose-600">
+                <span className="size-1.5 rounded-full bg-rose-500" />
+                Sedang bertanding
+              </span>
+            ) : (
+              <>
+                {item.discipline === 'kata' ? 'Kata' : 'Kumite'} • {item.matches.length} match
+              </>
+            )}
+          </p>
+        </div>
+        <span className="hidden shrink-0 text-[12px] font-semibold uppercase tracking-[0.1em] text-slate-500 group-open:hidden sm:inline">
+          Lihat urutan
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+      </summary>
+
+      <div className="space-y-2 border-t border-line bg-white px-3 py-2.5">
+        {item.matches.map((match) => (
+          <div
+            key={match.id}
+            className={clsx(
+              'rounded-xl border px-3 py-2.5',
+              match.status === 'live'
+                ? 'border-rose-300 bg-rose-50'
+                : 'border-line bg-paper-soft/55',
+            )}
+          >
+            <div className="flex items-center gap-2">
+              <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[12px] font-bold text-slate-500 ring-1 ring-line">
+                {match.orderNo ?? match.matchNo}
+              </span>
+              <p className="min-w-0 flex-1 truncate text-[12px] font-bold uppercase tracking-[0.1em] text-slate-500">
+                {match.label}
+              </p>
+              <MatchStatusBadge status={match.status} />
+            </div>
+            <p className="mt-1.5 truncate text-[11.5px] font-semibold text-ink">
+              {match.a?.name ?? 'Menunggu'}{' '}
+              <span className="font-normal text-slate-500">vs</span>{' '}
+              {match.b?.name ?? 'Menunggu'}
+            </p>
+            {match.status === 'completed' || match.status === 'walkover' ? (
+              <p className="mt-0.5 text-[12px] text-emerald-700">
+                Pemenang: {match.winner?.name ?? '—'}
+                {match.scoreA != null || match.scoreB != null
+                  ? ` • ${match.scoreA ?? 0}—${match.scoreB ?? 0}`
+                  : ''}
+              </p>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 
