@@ -165,7 +165,6 @@ export async function reorderTatami(
       id: matches.id,
       eventId: matches.eventId,
       round: matches.round,
-      matchNo: matches.matchNo,
       status: matches.status,
     })
     .from(matches)
