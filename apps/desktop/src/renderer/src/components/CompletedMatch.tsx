@@ -71,40 +71,36 @@ export function CompletedMatch({
           <div className="flex flex-wrap items-center gap-2">
             <DisciplinePill discipline={match.discipline} />
             <StatusPill status={match.status} />
-            <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-white/35">
+            <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
               M{match.matchNo} · {match.label}
             </span>
           </div>
-          <h1 className="mt-1.5 font-display text-[2rem] font-bold uppercase leading-none tracking-tight text-white">
+          <h1 className="mt-1.5 font-display text-[2rem] font-bold uppercase leading-none tracking-tight text-ink">
             {match.eventName}
           </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-[12px] text-white/40">
-            <CheckCircle2 className="size-3.5 text-emerald-400" />
+          <p className="mt-1 flex items-center gap-1.5 text-[12px] text-slate-500">
+            <CheckCircle2 className="size-3.5 text-emerald-600" />
             Hasil sudah tercatat · {completedLabel}
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="gold" size="sm" onClick={onNext}>
+          <Button
+            variant="gold"
+            size="sm"
+            onClick={onNext}
+            title="Lanjut ke pertandingan berikutnya dan siarkan ke halaman live"
+          >
             <ArrowRight className="size-3.5" />
             Pertandingan berikutnya
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRefresh}
-            className="border-white/15 bg-white/[0.06] text-white/80 hover:border-white/25 hover:bg-white/10"
-          >
+          <Button variant="outline" size="sm" onClick={onRefresh} className="bg-white">
             <RotateCw className="size-3.5" />
             Segarkan
           </Button>
           <Button
-            variant={displayOpen ? 'primary' : 'outline'}
+            variant="outline"
             size="sm"
-            className={
-              displayOpen
-                ? 'bg-amber-400 text-amber-950 hover:bg-amber-300'
-                : 'border-white/15 bg-white/[0.06] text-white/80 hover:border-white/25 hover:bg-white/10'
-            }
+            className={clsx('bg-white', displayOpen && 'border-amber-300 bg-amber-50 text-amber-800')}
             onClick={() => {
               if (!displayOpen) onOpenDisplay();
               publishScoreboard(resultScoreboardData(match, event, session, nextUp), true);
@@ -121,90 +117,92 @@ export function CompletedMatch({
           <div
             className={clsx(
               'flex flex-col justify-between gap-4 p-4',
-              akaWins ? 'bg-red-500/[0.09]' : 'bg-transparent',
+              akaWins ? 'bg-red-50/70' : 'bg-transparent',
             )}
           >
             <div className="flex items-center justify-between">
-              <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-red-300 ring-1 ring-red-400/30">
+              <span className="rounded-md bg-aka-soft px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-red-700 ring-1 ring-red-200">
                 AKA
               </span>
               {akaWins ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-950">
+                <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-white">
                   <Trophy className="size-2.5" /> Pemenang
                 </span>
               ) : null}
             </div>
             <div>
-              <p className="font-display text-[1.7rem] font-bold uppercase leading-tight text-white">
+              <p className="font-display text-[1.7rem] font-bold uppercase leading-tight text-ink">
                 {match.a?.name ?? 'AKA'}
               </p>
-              <p className="truncate text-[10px] uppercase tracking-[0.12em] text-white/35">
+              <p className="truncate text-[10px] uppercase tracking-[0.12em] text-slate-500">
                 {match.a?.contingent}
               </p>
             </div>
-            <p className="font-display text-[3.6rem] font-bold leading-none tabular-nums text-red-400">
+            <p className="font-display text-[3.6rem] font-bold leading-none tabular-nums text-aka">
               {scoreLabel(akaScore)}
             </p>
           </div>
 
-          <div className="flex flex-col items-center justify-center gap-2 border-x border-white/10 bg-white/[0.03] px-5 py-4">
-            <p className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-white/35">
+          <div className="flex flex-col items-center justify-center gap-2 border-x border-line bg-paper-soft px-5 py-4">
+            <p className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
               {isKata ? 'Kata' : 'Kumite'}
             </p>
-            <span className="grid size-10 place-items-center rounded-full bg-amber-400 text-amber-950">
+            <span className="grid size-10 place-items-center rounded-full bg-gold text-white">
               <Trophy className="size-4" />
             </span>
-            <p className="text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">
+            <p className="text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600">
               {akaWins ? 'AKA menang' : aoWins ? 'AO menang' : 'Hasil tercatat'}
             </p>
             {result.manualWinner ? (
-              <p className="text-[9px] uppercase tracking-[0.1em] text-white/35">Keputusan operator</p>
+              <p className="text-[9px] uppercase tracking-[0.1em] text-slate-400">
+                Keputusan operator
+              </p>
             ) : null}
           </div>
 
           <div
             className={clsx(
               'flex flex-col justify-between gap-4 p-4 text-right',
-              aoWins ? 'bg-blue-500/[0.09]' : 'bg-transparent',
+              aoWins ? 'bg-blue-50/70' : 'bg-transparent',
             )}
           >
             <div className="flex items-center justify-between">
               {aoWins ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-950">
+                <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-white">
                   <Trophy className="size-2.5" /> Pemenang
                 </span>
               ) : (
                 <span />
               )}
-              <span className="rounded-full bg-blue-500/15 px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-blue-300 ring-1 ring-blue-400/30">
+              <span className="rounded-md bg-ao-soft px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700 ring-1 ring-blue-200">
                 AO
               </span>
             </div>
             <div>
-              <p className="font-display text-[1.7rem] font-bold uppercase leading-tight text-white">
+              <p className="font-display text-[1.7rem] font-bold uppercase leading-tight text-ink">
                 {match.b?.name ?? 'AO'}
               </p>
-              <p className="truncate text-[10px] uppercase tracking-[0.12em] text-white/35">
+              <p className="truncate text-[10px] uppercase tracking-[0.12em] text-slate-500">
                 {match.b?.contingent}
               </p>
             </div>
-            <p className="font-display text-[3.6rem] font-bold leading-none tabular-nums text-blue-400">
+            <p className="font-display text-[3.6rem] font-bold leading-none tabular-nums text-ao">
               {scoreLabel(aoScore)}
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 border-t border-white/10 bg-white/[0.02] px-4 py-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 border-t border-line bg-paper-soft/60 px-4 py-3 sm:grid-cols-4">
           <div>
             <SectionLabel>Disiplin</SectionLabel>
-            <p className="mt-1 text-[12px] font-semibold capitalize text-white/70">
+            <p className="mt-1 text-[12px] font-semibold capitalize text-slate-700">
               {match.discipline}
               {isKata ? ` · ${result.mode === 'flag' ? 'Bendera' : 'WKF'}` : ''}
             </p>
           </div>
           <div>
             <SectionLabel>{isKata ? 'Suara / total' : 'Senshu'}</SectionLabel>
-            <p className="mt-1 text-[12px] font-semibold text-white/70">
+            <p className="mt-1 text-[12px] font-semibold text-slate-700">
               {isKata
                 ? result.mode === 'flag'
                   ? `${result.votes?.aka ?? 0} — ${result.votes?.ao ?? 0}`
@@ -218,7 +216,7 @@ export function CompletedMatch({
           </div>
           <div>
             <SectionLabel>Penalti</SectionLabel>
-            <p className="mt-1 text-[12px] font-semibold text-white/70">
+            <p className="mt-1 text-[12px] font-semibold text-slate-700">
               {result.penalties
                 ? `${(result.penalties.aka ?? []).map((p) => PENALTY_SHORT[p]).join(' ') || '—'} / ${
                     (result.penalties.ao ?? []).map((p) => PENALTY_SHORT[p]).join(' ') || '—'
@@ -228,8 +226,8 @@ export function CompletedMatch({
           </div>
           <div>
             <SectionLabel>Durasi</SectionLabel>
-            <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-white/70">
-              <Clock3 className="size-3 text-white/35" />
+            <p className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-slate-700">
+              <Clock3 className="size-3 text-slate-400" />
               {result.elapsedMs
                 ? `${Math.floor(result.elapsedMs / 60_000)}:${String(
                     Math.floor((result.elapsedMs % 60_000) / 1000),
@@ -242,7 +240,7 @@ export function CompletedMatch({
         </div>
       </div>
 
-      <p className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[11px] leading-relaxed text-white/40">
+      <p className="mt-4 rounded-xl border border-line bg-white px-4 py-3 text-[11px] leading-relaxed text-slate-500">
         Hasil terkunci untuk menjaga konsistensi bagan. Bila perlu dikoreksi, admin dapat
         mereset pertandingan dari halaman nomor pertandingan di web, lalu operator menilai ulang.
       </p>

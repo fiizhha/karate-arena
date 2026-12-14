@@ -57,10 +57,10 @@
 
 @layer components {
   .op-card {
-    @apply rounded-2xl border border-white/10 bg-[#0d1526];
+    @apply rounded-2xl border border-line bg-white;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.04),
-      0 18px 48px -36px rgba(0, 0, 0, 0.9);
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      0 18px 48px -40px rgba(15, 23, 42, 0.35);
   }
 
   .op-input {
@@ -76,24 +76,24 @@
   }
 
   .score-key-aka {
-    @apply border-red-400/25 bg-red-500/10 text-red-200 hover:border-red-400/45 hover:bg-red-500/20;
+    @apply border-red-300 bg-red-50 text-red-700 hover:border-red-400 hover:bg-red-100;
   }
 
   .score-key-ao {
-    @apply border-blue-400/25 bg-blue-500/10 text-blue-200 hover:border-blue-400/45 hover:bg-blue-500/20;
+    @apply border-blue-300 bg-blue-50 text-blue-700 hover:border-blue-400 hover:bg-blue-100;
   }
 
   .penalty-key {
-    @apply rounded-lg border border-amber-300/20 bg-amber-300/[0.06] px-2 py-1.5 text-[11px] font-bold text-amber-200/90 transition hover:border-amber-300/40 hover:bg-amber-300/15 hover:text-amber-100 active:scale-[0.97];
+    @apply rounded-lg border border-amber-300/60 bg-amber-50 px-2 py-1.5 text-[11px] font-bold text-amber-800 transition hover:border-amber-400 hover:bg-amber-100 active:scale-[0.97];
   }
 
   .penalty-key-active {
-    @apply border-amber-300/70 bg-amber-400/25 text-amber-50 ring-1 ring-amber-300/40;
+    @apply border-amber-500 bg-amber-500 text-white ring-1 ring-amber-500/40;
   }
 
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #334155 transparent;
+    scrollbar-color: #cbd5e1 transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -102,7 +102,7 @@
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: #334155;
+    background: #cbd5e1;
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
@@ -114,6 +114,10 @@
 
   .animate-fade {
     animation: fade 0.22s ease-out both;
+  }
+
+  .animate-pop {
+    animation: pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
 
@@ -134,6 +138,17 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 

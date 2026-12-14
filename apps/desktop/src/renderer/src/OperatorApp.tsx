@@ -26,6 +26,7 @@ import {
   saveQueue,
   type PendingAction,
 } from './lib/queue';
+import { loadPrefs, savePrefs, type DesktopPrefs } from './lib/prefs';
 import { connectRealtime } from './lib/realtime';
 import { clearSession, loadSession, saveSession, type DeviceSession } from './lib/session';
 import { OperatorScreen } from './pages/OperatorScreen';
@@ -34,6 +35,7 @@ import { PairingScreen } from './pages/PairingScreen';
 export function OperatorApp() {
   const [session, setSession] = useState<DeviceSession | null>(() => loadSession());
   const [pack, setPack] = useState<DevicePack | null>(() => loadPackCache());
+  const [prefs, setPrefs] = useState<DesktopPrefs>(() => loadPrefs());
   const [overrides, setOverrides] = useState<Record<string, MatchOverride>>(() => loadOverrides());
   const [queue, setQueue] = useState<PendingAction[]>(() => loadQueue());
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -264,6 +266,11 @@ export function OperatorApp() {
     });
   }, []);
 
+  const handleSavePrefs = useCallback((next: DesktopPrefs) => {
+    setPrefs(next);
+    savePrefs(next);
+  }, []);
+
   const handleQueueResult = useCallback(
     (
       matchId: string,
@@ -312,6 +319,8 @@ export function OperatorApp() {
       onQueueState={handleQueueState}
       onQueueResult={handleQueueResult}
       onRecordResult={handleRecordResult}
+      onSavePrefs={handleSavePrefs}
+      prefs={prefs}
       onSaved={() => void refreshPack(true)}
     />
   );

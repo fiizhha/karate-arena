@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import clsx from 'clsx';
 import {
   Flag,
@@ -20,14 +21,17 @@ import {
   type Side,
 } from '@karate/core';
 import type { OperatorMatch } from '../lib/pack';
+import { playAtoshiCue, playTimeUpCue, unlockAudio } from '../lib/sound';
 import { Button, SectionLabel } from './ui';
 
 const PENALTIES: PenaltyType[] = ['chukoku', 'keikoku', 'hansoku_chui', 'hansoku', 'shikkaku'];
 const DURATION_PRESETS = [60, 90, 120, 150, 180] as const;
+const ATOSHI_THRESHOLD_MS = 15_000;
 
 interface KumiteControlProps {
   match: OperatorMatch;
   state: KumiteState;
+  soundsEnabled: boolean;
   onScore: (side: Side, points: 1 | 2 | 3) => void;
   onRemoveScore: (side: Side) => void;
   onPenalty: (side: Side, type: PenaltyType) => void;
@@ -68,145 +72,148 @@ function SidePanel({
   return (
     <section
       className={clsx(
-        'relative overflow-hidden rounded-2xl border p-3.5',
-        isAka
-          ? 'border-red-400/25 bg-[linear-gradient(160deg,rgba(220,38,38,0.16),rgba(13,21,38,0.9)_58%)]'
-          : 'border-blue-400/25 bg-[linear-gradient(160deg,rgba(37,99,235,0.16),rgba(13,21,38,0.9)_58%)]',
-        won && 'ring-2 ring-amber-300/70',
+        'relative overflow-hidden rounded-xl border bg-white',
+        isAka ? 'border-red-200' : 'border-blue-200',
+        won && 'ring-2 ring-gold/70',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={clsx(
-            'rounded-full px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] ring-1',
-            isAka
-              ? 'bg-red-500/15 text-red-300 ring-red-400/30'
-              : 'bg-blue-500/15 text-blue-300 ring-blue-400/30',
-          )}
-        >
-          {isAka ? 'AKA' : 'AO'}
-        </span>
-        <div className="flex items-center gap-1">
-          {data.senshu ? (
-            <span className="rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-300 ring-1 ring-amber-400/30">
-              Senshu
-            </span>
-          ) : null}
-          {won ? (
-            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-950">
-              Menang
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="mt-2 min-h-[46px]">
-        <p className="truncate font-display text-[1.35rem] font-bold uppercase leading-tight text-white">
-          {athlete?.name ?? 'Menunggu'}
-        </p>
-        <p className="truncate text-[10px] uppercase tracking-[0.12em] text-white/40">
-          {athlete?.contingent ?? 'Peserta belum ditentukan'}
-        </p>
-      </div>
-
-      <div className="mt-1 flex items-end justify-between">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/35">Skor</p>
-        <p
-          className={clsx(
-            'font-display text-[4.2rem] font-bold leading-[0.8] tabular-nums',
-            isAka ? 'text-red-400' : 'text-blue-400',
-          )}
-        >
-          {data.score}
-        </p>
-      </div>
-
-      <div className="mt-3 grid grid-cols-3 gap-1.5">
-        {(
-          [
-            [1, 'YUKO'],
-            [2, 'WAZA-ARI'],
-            [3, 'IPPON'],
-          ] as const
-        ).map(([points, label]) => (
-          <button
-            key={points}
-            type="button"
-            onClick={() => onScore(side, points)}
+      <div className={clsx('h-1', isAka ? 'bg-aka' : 'bg-ao')} />
+      <div className="p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span
             className={clsx(
-              'score-key flex-col gap-0.5 text-[11px] leading-none',
-              isAka ? 'score-key-aka' : 'score-key-ao',
+              'rounded-md px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] ring-1',
+              isAka
+                ? 'bg-aka-soft text-red-700 ring-red-200'
+                : 'bg-ao-soft text-blue-700 ring-blue-200',
             )}
-            aria-label={`Tambah ${label} (${points} poin) untuk ${isAka ? 'AKA' : 'AO'}`}
           >
-            <span>{label}</span>
-            <span className="text-[10px] font-bold opacity-60">+{points}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
-        <button
-          type="button"
-          onClick={() => onSenshu(side)}
-          className={clsx(
-            'flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-semibold transition active:scale-[0.97]',
-            data.senshu
-              ? 'border-amber-300/50 bg-amber-400/15 text-amber-200'
-              : 'border-white/10 bg-white/[0.04] text-white/60 hover:border-amber-300/30 hover:bg-amber-400/10 hover:text-amber-200',
-          )}
-        >
-          <Flag className="size-3.5" />
-          Senshu
-        </button>
-        <button
-          type="button"
-          onClick={() => onVideoReview(side)}
-          className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-white/60 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white active:scale-[0.97]"
-        >
-          <Video className="size-3.5" />
-          VR · {data.vrUsed}
-        </button>
-        <button
-          type="button"
-          onClick={() => onRemoveScore(side)}
-          disabled={data.score <= 0}
-          title="Koreksi: kurangi 1 poin. Penalti tidak berubah."
-          className="flex h-9 items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] text-[11px] font-semibold text-white/60 transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
-        >
-          −1
-        </button>
-      </div>
-
-      <div className="mt-2.5">
-        <div className="flex items-center justify-between">
-          <SectionLabel>Penalti</SectionLabel>
-          <span className="text-[9px] text-white/35">
-            {data.penalties.length > 0
-              ? data.penalties.map((penalty) => PENALTY_SHORT[penalty.type]).join(' · ')
-              : 'Belum ada'}
+            {isAka ? 'AKA' : 'AO'}
           </span>
+          <div className="flex items-center gap-1">
+            {data.senshu ? (
+              <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-amber-700 ring-1 ring-amber-200">
+                Senshu
+              </span>
+            ) : null}
+            {won ? (
+              <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-white">
+                Menang
+              </span>
+            ) : null}
+          </div>
         </div>
-        <div className="mt-1.5 flex flex-wrap gap-1">
-          {PENALTIES.map((type) => {
-            const active = data.penalties.some((penalty) => penalty.type === type);
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() => onPenalty(side, type)}
-                aria-pressed={active}
-                title={
-                  active
-                    ? `Hapus ${PENALTY_LABEL[type]}`
-                    : `Catat ${PENALTY_LABEL[type]} — klik lagi untuk menghapus`
-                }
-                className={clsx('penalty-key', active && 'penalty-key-active')}
-              >
-                {PENALTY_SHORT[type]}
-              </button>
-            );
-          })}
+
+        <div className="mt-2 min-h-[46px]">
+          <p className="truncate font-display text-[1.35rem] font-bold uppercase leading-tight text-ink">
+            {athlete?.name ?? 'Menunggu'}
+          </p>
+          <p className="truncate text-[10px] uppercase tracking-[0.12em] text-slate-500">
+            {athlete?.contingent ?? 'Peserta belum ditentukan'}
+          </p>
+        </div>
+
+        <div className="mt-1 flex items-end justify-between">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+            Skor
+          </p>
+          <p
+            className={clsx(
+              'font-display text-[4.2rem] font-bold leading-[0.8] tabular-nums',
+              isAka ? 'text-aka' : 'text-ao',
+            )}
+          >
+            {data.score}
+          </p>
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {(
+            [
+              [1, 'YUKO'],
+              [2, 'WAZA-ARI'],
+              [3, 'IPPON'],
+            ] as const
+          ).map(([points, label]) => (
+            <button
+              key={points}
+              type="button"
+              onClick={() => onScore(side, points)}
+              className={clsx(
+                'score-key flex-col gap-0.5 text-[11px] leading-none',
+                isAka ? 'score-key-aka' : 'score-key-ao',
+              )}
+              aria-label={`Tambah ${label} (${points} poin) untuk ${isAka ? 'AKA' : 'AO'}`}
+            >
+              <span>{label}</span>
+              <span className="text-[10px] font-bold opacity-60">+{points}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => onSenshu(side)}
+            className={clsx(
+              'flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-semibold transition active:scale-[0.97]',
+              data.senshu
+                ? 'border-amber-300 bg-amber-50 text-amber-700'
+                : 'border-line bg-white text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700',
+            )}
+          >
+            <Flag className="size-3.5" />
+            Senshu
+          </button>
+          <button
+            type="button"
+            onClick={() => onVideoReview(side)}
+            className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-white text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-paper-soft hover:text-ink active:scale-[0.97]"
+          >
+            <Video className="size-3.5" />
+            VR · {data.vrUsed}
+          </button>
+          <button
+            type="button"
+            onClick={() => onRemoveScore(side)}
+            disabled={data.score <= 0}
+            title="Koreksi: kurangi 1 poin. Penalti tidak berubah."
+            className="flex h-9 items-center justify-center gap-1 rounded-lg border border-line bg-white text-[11px] font-semibold text-slate-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            −1
+          </button>
+        </div>
+
+        <div className="mt-2.5">
+          <div className="flex items-center justify-between">
+            <SectionLabel>Penalti</SectionLabel>
+            <span className="text-[9px] text-slate-400">
+              {data.penalties.length > 0
+                ? data.penalties.map((penalty) => PENALTY_SHORT[penalty.type]).join(' · ')
+                : 'Belum ada'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {PENALTIES.map((type) => {
+              const active = data.penalties.some((penalty) => penalty.type === type);
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => onPenalty(side, type)}
+                  aria-pressed={active}
+                  title={
+                    active
+                      ? `Hapus ${PENALTY_LABEL[type]}`
+                      : `Catat ${PENALTY_LABEL[type]} — klik lagi untuk menghapus`
+                  }
+                  className={clsx('penalty-key', active && 'penalty-key-active')}
+                >
+                  {PENALTY_SHORT[type]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
@@ -216,6 +223,7 @@ function SidePanel({
 export function KumiteControl({
   match,
   state,
+  soundsEnabled,
   onScore,
   onRemoveScore,
   onPenalty,
@@ -228,12 +236,32 @@ export function KumiteControl({
   onEnd,
   onWinner,
 }: KumiteControlProps) {
-  const critical = state.remainingMs <= 30_000 && state.status !== 'ended';
+  const critical = state.remainingMs <= ATOSHI_THRESHOLD_MS && state.status !== 'ended';
+  const timeUp = state.remainingMs <= 0 && state.status !== 'ended';
+  const atoshi = state.running && state.remainingMs > 0 && critical;
   const autoWinner = calculateKumiteWinner(state);
   const progress = Math.max(
     0,
     Math.min(100, (state.remainingMs / Math.max(1, state.durationMs)) * 100),
   );
+
+  const previousRemaining = useRef(state.remainingMs);
+  const wasRunning = useRef(state.running);
+
+  useEffect(() => {
+    const previous = previousRemaining.current;
+    const next = state.remainingMs;
+    if (soundsEnabled && wasRunning.current) {
+      if (previous > ATOSHI_THRESHOLD_MS && next <= ATOSHI_THRESHOLD_MS && next > 0) {
+        playAtoshiCue();
+      }
+      if (previous > 0 && next <= 0) {
+        playTimeUpCue();
+      }
+    }
+    previousRemaining.current = next;
+    wasRunning.current = state.running;
+  }, [state.remainingMs, state.running, soundsEnabled]);
 
   return (
     <div className="mt-4">
@@ -249,8 +277,8 @@ export function KumiteControl({
           onVideoReview={onVideoReview}
         />
 
-        <div className="flex flex-col items-center justify-between rounded-2xl border border-ink/80 bg-ink px-3.5 py-4 text-white shadow-lg">
-          <div className="text-center">
+        <div className="flex flex-col items-center justify-between rounded-xl border border-ink bg-ink px-3.5 py-4 text-white shadow-lg">
+          <div className="w-full text-center">
             <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-white/40">
               Waktu
             </p>
@@ -258,7 +286,7 @@ export function KumiteControl({
               className={clsx(
                 'mt-1 font-display text-[3.2rem] font-bold leading-none tabular-nums tracking-tight',
                 critical && 'text-red-400',
-                state.status === 'paused' && 'opacity-60',
+                state.status === 'paused' && !timeUp && 'opacity-60',
               )}
             >
               {formatClock(state.remainingMs)}
@@ -275,26 +303,38 @@ export function KumiteControl({
             <span
               className={clsx(
                 'mt-2 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] ring-1',
-                state.status === 'running'
-                  ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/30'
-                  : state.status === 'ended'
-                    ? 'bg-white/10 text-white/50 ring-white/15'
-                    : 'bg-amber-400/10 text-amber-300 ring-amber-400/30',
+                timeUp
+                  ? 'bg-red-500/15 text-red-300 ring-red-400/30'
+                  : state.status === 'running'
+                    ? 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/30'
+                    : state.status === 'ended'
+                      ? 'bg-white/10 text-white/50 ring-white/15'
+                      : 'bg-amber-400/10 text-amber-300 ring-amber-400/30',
               )}
             >
-              {state.status === 'running'
-                ? 'Berjalan'
-                : state.status === 'ended'
-                  ? 'Selesai'
-                  : 'Jeda'}
+              {timeUp
+                ? 'Waktu habis'
+                : state.status === 'running'
+                  ? 'Berjalan'
+                  : state.status === 'ended'
+                    ? 'Selesai'
+                    : 'Jeda'}
             </span>
+            {atoshi ? (
+              <p className="mt-1.5 animate-pulse text-[9px] font-bold uppercase tracking-[0.18em] text-red-300">
+                Atoshi baraku
+              </p>
+            ) : null}
           </div>
 
           <div className="mt-3 w-full space-y-1.5">
             <Button
               variant="gold"
               className="w-full"
-              onClick={onToggleTimer}
+              onClick={() => {
+                unlockAudio();
+                onToggleTimer();
+              }}
               disabled={state.status === 'ended'}
             >
               {state.running ? <Pause className="size-4" /> : <Play className="size-4" />}
@@ -380,12 +420,12 @@ export function KumiteControl({
         />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="size-4 text-amber-400" />
+          <ShieldAlert className="size-4 text-gold" />
           <div>
             <SectionLabel>Pemenang</SectionLabel>
-            <p className="text-[11px] text-white/40">
+            <p className="text-[11px] text-slate-500">
               {state.manualWinner
                 ? 'Dipilih manual oleh operator'
                 : autoWinner === 'draw'
@@ -410,11 +450,11 @@ export function KumiteControl({
                 'max-w-[170px] truncate rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition',
                 state.winner === value
                   ? value === 'aka'
-                    ? 'border-red-500 bg-red-600 text-white'
+                    ? 'border-aka bg-aka text-white'
                     : value === 'ao'
-                      ? 'border-blue-500 bg-blue-600 text-white'
-                      : 'border-white/40 bg-white/15 text-white'
-                  : 'border-white/10 bg-white/[0.04] text-white/60 hover:border-white/25 hover:text-white',
+                      ? 'border-ao bg-ao text-white'
+                      : 'border-ink bg-ink text-white'
+                  : 'border-line bg-white text-slate-600 hover:border-slate-300 hover:text-ink',
               )}
             >
               {value === 'aka' ? `AKA · ${label}` : value === 'ao' ? `AO · ${label}` : label}

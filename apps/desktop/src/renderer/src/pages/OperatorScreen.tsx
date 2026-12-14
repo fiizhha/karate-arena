@@ -2,20 +2,29 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {
   CalendarClock,
+  Check,
   CloudOff,
+  Flag,
   LogOut,
   MonitorPlay,
   Radio,
   RefreshCw,
+  Scale,
+  Settings,
   Swords,
   Trophy,
+  Volume2,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
 import type { MatchStatus } from '@karate/core';
 import type { ScoreboardNextUp } from '@karate/scoreboard';
 import type { DeviceSession } from '../lib/session';
+import { startMatch } from '../lib/api';
 import { eventForMatch, type DevicePack, type MatchOverride, type OperatorMatch } from '../lib/pack';
+import type { DesktopPrefs } from '../lib/prefs';
+import { playAtoshiCue, playTimeUpCue, unlockAudio } from '../lib/sound';
 import { MatchControl } from '../components/MatchControl';
 import { CompletedMatch } from '../components/CompletedMatch';
 import { Brand, Button, DisciplinePill, SectionLabel, StatusPill, Toast, type ToastTone } from '../components/ui';
@@ -29,6 +38,7 @@ interface OperatorScreenProps {
   lastSync: string | null;
   refreshing: boolean;
   syncError: string | null;
+  prefs: DesktopPrefs;
   onRefresh: () => void;
   onUnpair: () => void;
   onQueueState: (
@@ -46,6 +56,7 @@ interface OperatorScreenProps {
     override: MatchOverride,
   ) => void;
   onRecordResult: (matchId: string, override: MatchOverride) => void;
+  onSavePrefs: (prefs: DesktopPrefs) => void;
   onSaved: () => void;
 }
 
@@ -70,17 +81,21 @@ export function OperatorScreen({
   lastSync,
   refreshing,
   syncError,
+  prefs,
   onRefresh,
   onUnpair,
   onQueueState,
   onQueueResult,
   onRecordResult,
+  onSavePrefs,
   onSaved,
 }: OperatorScreenProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('mine');
   const [eventFilter, setEventFilter] = useState<string>('all');
   const [displayOpen, setDisplayOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsDraft, setSettingsDraft] = useState<DesktopPrefs>(prefs);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
   const [savedResult, setSavedResult] = useState<SavedResultNotice | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -209,6 +224,56 @@ export function OperatorScreen({
     setDisplayOpen(false);
   };
 
+  const openSettings = () => {
+    setSettingsDraft(prefs);
+    setSettingsOpen(true);
+  };
+
+  const saveSettings = () => {
+    onSavePrefs(settingsDraft);
+    setSettingsOpen(false);
+    notify('Pengaturan operator disimpan untuk perangkat ini.', 'success');
+  };
+
+  const broadcastMatch = async (match: OperatorMatch) => {
+    if (match.status === 'live') return;
+    if (!online) {
+      notify(
+        'Mode offline — pertandingan tampil di layar ini, tetapi halaman live menunggu koneksi.',
+        'info',
+      );
+      return;
+    }
+    try {
+      await startMatch(session.token, match.id);
+      notify(`M${match.matchNo} disiarkan ke halaman live.`, 'success');
+      onRefresh();
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : 'Gagal menampilkan pertandingan di halaman live.',
+        'error',
+      );
+    }
+  };
+
+  /**
+   * "Pertandingan berikutnya" both selects the next queue entry and publishes
+   * it immediately, so the public live page never waits for a kata score or a
+   * kumite clock to reveal the match.
+   */
+  const advanceToNext = () => {
+    setSavedResult(null);
+    const next = ownQueue[0] ?? null;
+    if (!next) {
+      setSelectedId(null);
+      onRefresh();
+      return;
+    }
+    setSelectedId(next.id);
+    onRefresh();
+    void broadcastMatch(next);
+  };
+
   const rememberSavedResult = (matchId: string, override: MatchOverride) => {
     const match = matches.find((item) => item.id === matchId);
     if (!match) return;
@@ -239,24 +304,24 @@ export function OperatorScreen({
     : '—';
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-[#070c17] text-white">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-paper text-ink">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(ellipse at 12% 0%, rgba(220,38,38,0.09), transparent 34%), radial-gradient(ellipse at 88% 0%, rgba(37,99,235,0.1), transparent 34%)',
+            'radial-gradient(ellipse at 12% 0%, rgba(217,58,43,0.06), transparent 30%), radial-gradient(ellipse at 88% 0%, rgba(45,85,200,0.07), transparent 32%)',
         }}
       />
-      <header className="relative z-10 flex h-[64px] shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-[#0a1120]/90 px-5 backdrop-blur">
+      <header className="relative z-10 flex h-[64px] shrink-0 items-center justify-between gap-4 border-b border-ink bg-ink px-5 text-white">
         <div className="flex min-w-0 items-center gap-4">
           <Brand compact dark />
-          <div className="h-8 w-px bg-white/10" />
+          <div className="h-8 w-px bg-white/15" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold leading-tight text-white">
               {session.competition.name}
             </p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-white/40">
+            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-white/45">
               <Radio className="size-3" />
               {deviceLabel(session)}
             </p>
@@ -282,18 +347,28 @@ export function OperatorScreen({
             </span>
           ) : null}
           <Button
-            variant={displayOpen ? 'primary' : 'outline'}
+            variant="outline"
             size="sm"
             onClick={() => void (displayOpen ? closeDisplay() : openDisplay())}
             title={displayOpen ? 'Tutup layar penonton' : 'Buka layar penonton'}
             className={
               displayOpen
-                ? 'bg-amber-400 text-amber-950 hover:bg-amber-300'
+                ? 'border-amber-300 bg-amber-400 text-amber-950 hover:bg-amber-300'
                 : 'border-white/15 bg-white/[0.06] text-white/80 hover:border-white/25 hover:bg-white/10'
             }
           >
             <MonitorPlay className="size-3.5" />
             {displayOpen ? 'Layar aktif' : 'Tampilan'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={openSettings}
+            title="Pengaturan operator"
+            aria-label="Pengaturan operator"
+            className="text-white/60 hover:bg-white/10 hover:text-white"
+          >
+            <Settings className="size-4" />
           </Button>
           <Button
             variant="ghost"
@@ -319,7 +394,7 @@ export function OperatorScreen({
       </header>
 
       {!online || syncError ? (
-        <div className="relative z-10 flex shrink-0 items-center gap-2 border-b border-amber-400/20 bg-amber-400/[0.08] px-5 py-2 text-[12px] text-amber-200">
+        <div className="relative z-10 flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2 text-[12px] text-amber-800">
           <CloudOff className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             {syncError ?? 'Mode offline — penilaian tetap berjalan dan akan disinkronkan otomatis.'}
@@ -330,7 +405,7 @@ export function OperatorScreen({
           <button
             type="button"
             onClick={onRefresh}
-            className="rounded-md px-2 py-0.5 font-semibold underline decoration-amber-400/60 underline-offset-2 hover:bg-amber-400/10"
+            className="rounded-md px-2 py-0.5 font-semibold underline decoration-amber-400/60 underline-offset-2 hover:bg-amber-100"
           >
             Coba lagi
           </button>
@@ -338,21 +413,21 @@ export function OperatorScreen({
       ) : null}
 
       <div className="relative z-10 flex min-h-0 flex-1">
-        <aside className="flex w-[340px] shrink-0 flex-col border-r border-white/10 bg-[#0a1120]/60">
-          <div className="border-b border-white/10 px-4 pb-3 pt-4">
+        <aside className="flex w-[340px] shrink-0 flex-col border-r border-line bg-white">
+          <div className="border-b border-line px-4 pb-3 pt-4">
             <div className="flex items-center justify-between">
               <div>
                 <SectionLabel>Jadwal pertandingan</SectionLabel>
-                <p className="mt-1 font-display text-xl font-bold uppercase leading-none text-white">
+                <p className="mt-1 font-display text-xl font-bold uppercase leading-none text-ink">
                   {visibleMatches.length} nomor
                 </p>
               </div>
-              <div className="flex size-9 items-center justify-center rounded-xl bg-white/[0.06] ring-1 ring-white/10">
-                <CalendarClock className="size-4 text-white/50" />
+              <div className="flex size-9 items-center justify-center rounded-lg bg-paper-deep ring-1 ring-line">
+                <CalendarClock className="size-4 text-slate-500" />
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-white/[0.05] p-1">
+            <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-paper-deep p-1">
               {(
                 [
                   ['all', `Semua ${matches.length}`],
@@ -367,8 +442,8 @@ export function OperatorScreen({
                   className={clsx(
                     'rounded-md px-1 py-1.5 text-[10.5px] font-semibold transition',
                     filter === value
-                      ? 'bg-white/10 text-white shadow-sm ring-1 ring-white/10'
-                      : 'text-white/45 hover:text-white',
+                      ? 'bg-white text-ink shadow-sm ring-1 ring-line'
+                      : 'text-slate-500 hover:text-ink',
                   )}
                 >
                   {label}
@@ -379,13 +454,11 @@ export function OperatorScreen({
             <select
               value={eventFilter}
               onChange={(event) => setEventFilter(event.target.value)}
-              className="mt-2 w-full rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-2 text-[11.5px] font-medium text-white/70 focus:border-blue-400/60 focus:outline-none"
+              className="mt-2 w-full rounded-lg border border-line bg-white px-2.5 py-2 text-[11.5px] font-medium text-slate-600 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
             >
-              <option value="all" className="bg-[#0d1526]">
-                Semua nomor pertandingan
-              </option>
+              <option value="all">Semua nomor pertandingan</option>
               {events.map(([id, name]) => (
-                <option key={id} value={id} className="bg-[#0d1526]">
+                <option key={id} value={id}>
                   {name}
                 </option>
               ))}
@@ -395,8 +468,8 @@ export function OperatorScreen({
           <div className="scrollbar-thin min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2.5 py-3">
             {visibleMatches.length === 0 ? (
               <div className="px-3 py-10 text-center">
-                <p className="text-[12px] font-semibold text-white/60">Tidak ada pertandingan</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-white/35">
+                <p className="text-[12px] font-semibold text-slate-600">Tidak ada pertandingan</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
                   Ubah filter, atau minta admin menerbitkan bagan dan menjadwalkan tatami ini.
                 </p>
               </div>
@@ -406,14 +479,15 @@ export function OperatorScreen({
                   key={match.id}
                   match={match}
                   active={match.id === selectedId}
+                  head={ownQueue[0]?.id === match.id}
                   onClick={() => selectMatch(match)}
                 />
               ))
             )}
           </div>
 
-          <div className="border-t border-white/10 px-4 py-2.5">
-            <div className="flex items-center justify-between text-[10px] text-white/35">
+          <div className="border-t border-line px-4 py-2.5">
+            <div className="flex items-center justify-between text-[10px] text-slate-400">
               <span>{liveCount} berjalan</span>
               <span>{doneCount} selesai</span>
             </div>
@@ -422,18 +496,18 @@ export function OperatorScreen({
 
         <main className="scrollbar-thin min-w-0 flex-1 overflow-y-auto p-5">
           {savedResult ? (
-            <div className="mb-4 flex animate-fade items-center gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.08] px-4 py-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/25">
+            <div className="mb-4 flex animate-fade items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">
                 <Trophy className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-emerald-300/80">
+                <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-emerald-700">
                   Hasil M{savedResult.matchNo} tersimpan
                 </p>
-                <p className="mt-0.5 truncate font-display text-lg font-bold uppercase leading-tight text-white">
+                <p className="mt-0.5 truncate font-display text-lg font-bold uppercase leading-tight text-ink">
                   Pemenang: {savedResult.name}
                 </p>
-                <p className="truncate text-[10px] uppercase tracking-[0.1em] text-white/40">
+                <p className="truncate text-[10px] uppercase tracking-[0.1em] text-slate-500">
                   {savedResult.side === 'aka' ? 'AKA' : 'AO'}
                   {savedResult.contingent ? ` · ${savedResult.contingent}` : ''}
                 </p>
@@ -441,7 +515,7 @@ export function OperatorScreen({
               <button
                 type="button"
                 onClick={() => setSavedResult(null)}
-                className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/45 transition hover:bg-white/10 hover:text-white"
+                className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 transition hover:bg-emerald-100 hover:text-emerald-800"
               >
                 Tutup
               </button>
@@ -464,11 +538,7 @@ export function OperatorScreen({
                 displayOpen={displayOpen}
                 onOpenDisplay={() => void openDisplay()}
                 onRefresh={onRefresh}
-                onNext={() => {
-                  setSavedResult(null);
-                  setSelectedId(null);
-                  onRefresh();
-                }}
+                onNext={advanceToNext}
               />
             ) : (
               <MatchControl
@@ -478,9 +548,11 @@ export function OperatorScreen({
                 session={session}
                 nextUp={nextUp}
                 online={online}
+                prefs={prefs}
                 onQueueState={onQueueState}
                 onQueueResult={queueResult}
                 onRecordResult={recordResult}
+                onStarted={onRefresh}
                 onSaved={onSaved}
                 notify={notify}
                 displayOpen={displayOpen}
@@ -502,7 +574,7 @@ export function OperatorScreen({
         </main>
       </div>
 
-      <footer className="relative z-10 flex h-8 shrink-0 items-center justify-between border-t border-white/10 bg-[#0a1120] px-5 text-[10px] text-white/35">
+      <footer className="relative z-10 flex h-8 shrink-0 items-center justify-between border-t border-line bg-white px-5 text-[10px] text-slate-400">
         <span className="flex items-center gap-1.5">
           <span className={clsx('size-1.5 rounded-full', online ? 'bg-emerald-500' : 'bg-amber-500')} />
           Terakhir sinkron {lastSyncLabel}
@@ -511,6 +583,177 @@ export function OperatorScreen({
           Tatami Arena · {session.device.name} · v0.1
         </span>
       </footer>
+
+      {settingsOpen ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-5">
+          <button
+            type="button"
+            aria-label="Tutup pengaturan"
+            className="absolute inset-0 bg-ink/45 backdrop-blur-sm"
+            onClick={() => setSettingsOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-title"
+            className="animate-pop relative w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-white shadow-2xl"
+          >
+            <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200">
+                <Settings className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="settings-title" className="font-display text-xl font-bold uppercase leading-none text-ink">
+                  Pengaturan operator
+                </h2>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Berlaku untuk perangkat ini dan dipakai pada pertandingan berikutnya.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                aria-label="Tutup"
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-paper-deep hover:text-ink"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-5 px-5 py-5">
+              <section>
+                <div className="flex items-center gap-2">
+                  <Scale className="size-4 text-gold" />
+                  <SectionLabel>Mode penilaian kata</SectionLabel>
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  Pilih sekali sesuai sistem penilaian yang dipakai di turnamen. Semua
+                  pertandingan kata di perangkat ini memakai mode yang sama.
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      ['wkf', 'WKF', 'Nilai juri teknik dan atletik, lalu dirata-rata.'],
+                      ['flag', 'Bendera', 'Hitung perolehan suara bendera dari para juri.'],
+                    ] as Array<[DesktopPrefs['kataMode'], string, string]>
+                  ).map(([value, label, description]) => {
+                    const active = settingsDraft.kataMode === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setSettingsDraft({ ...settingsDraft, kataMode: value })}
+                        aria-pressed={active}
+                        className={clsx(
+                          'rounded-xl border p-3 text-left transition',
+                          active
+                            ? 'border-ink bg-paper-soft ring-1 ring-ink/10'
+                            : 'border-line bg-white hover:border-slate-300 hover:bg-paper-soft/60',
+                        )}
+                      >
+                        <span className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 font-display text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                            <Flag className="size-3.5 text-slate-400" />
+                            {label}
+                          </span>
+                          <span
+                            className={clsx(
+                              'grid size-4 place-items-center rounded-full ring-1',
+                              active
+                                ? 'bg-ink text-white ring-ink'
+                                : 'bg-white text-transparent ring-line',
+                            )}
+                          >
+                            <Check className="size-2.5" />
+                          </span>
+                        </span>
+                        <span className="mt-1 block text-[10.5px] leading-relaxed text-slate-500">
+                          {description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-line bg-paper-soft/70 p-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Volume2 className="mt-0.5 size-4 shrink-0 text-gold" />
+                    <div>
+                      <p className="text-[12px] font-semibold text-ink">Suara kumite</p>
+                      <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500">
+                        Bunyi peringatan saat sisa 15 detik (atoshi baraku) dan saat waktu
+                        habis.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settingsDraft.kumiteSounds}
+                    aria-label="Suara kumite"
+                    onClick={() =>
+                      setSettingsDraft({
+                        ...settingsDraft,
+                        kumiteSounds: !settingsDraft.kumiteSounds,
+                      })
+                    }
+                    className={clsx(
+                      'relative h-6 w-11 shrink-0 rounded-full transition',
+                      settingsDraft.kumiteSounds ? 'bg-emerald-600' : 'bg-slate-300',
+                    )}
+                  >
+                    <span
+                      className={clsx(
+                        'absolute top-0.5 size-5 rounded-full bg-white shadow transition-all',
+                        settingsDraft.kumiteSounds ? 'left-[22px]' : 'left-0.5',
+                      )}
+                    />
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!settingsDraft.kumiteSounds}
+                    onClick={() => {
+                      unlockAudio();
+                      playAtoshiCue();
+                    }}
+                  >
+                    Tes atoshi
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!settingsDraft.kumiteSounds}
+                    onClick={() => {
+                      unlockAudio();
+                      playTimeUpCue();
+                    }}
+                  >
+                    Tes waktu habis
+                  </Button>
+                </div>
+              </section>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-line bg-paper-soft/60 px-5 py-3">
+              <p className="text-[10px] text-slate-400">Tersimpan di perangkat ini.</p>
+              <div className="flex gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(false)}>
+                  Batal
+                </Button>
+                <Button variant="primary" size="sm" onClick={saveSettings}>
+                  <Check className="size-3.5" />
+                  Simpan pengaturan
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {toast ? <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
     </div>
@@ -527,10 +770,12 @@ function deviceLabel(session: DeviceSession): string {
 function MatchCard({
   match,
   active,
+  head,
   onClick,
 }: {
   match: OperatorMatch;
   active: boolean;
+  head: boolean;
   onClick: () => void;
 }) {
   const akaWins = Boolean(match.winner && match.a && match.winner.entryId === match.a.entryId);
@@ -539,22 +784,24 @@ function MatchCard({
     <button
       type="button"
       onClick={onClick}
+      aria-current={active ? 'true' : undefined}
       className={clsx(
         'w-full rounded-xl border px-3 py-2.5 text-left transition',
         active
-          ? 'border-amber-300/40 bg-white/[0.07] shadow-[0_10px_30px_-24px_rgba(0,0,0,0.9)] ring-1 ring-amber-300/20'
-          : 'border-transparent bg-white/[0.025] hover:border-white/10 hover:bg-white/[0.05]',
+          ? 'border-amber-300 bg-white shadow-[0_12px_30px_-26px_rgba(15,23,42,0.45)] ring-1 ring-amber-200'
+          : 'border-transparent bg-white/55 hover:border-line hover:bg-white',
+        head && !active && 'border-line bg-white',
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-display text-[11px] font-bold uppercase tracking-[0.1em] text-white/40">
+        <span className="truncate font-display text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">
           M{match.matchNo} · {match.label}
         </span>
         <StatusPill status={match.status} />
       </div>
       <div className="mt-1 flex items-center gap-1.5">
-        <DisciplinePill discipline={match.discipline} className="scale-90 origin-left" />
-        <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-white/35">
+        <DisciplinePill discipline={match.discipline} className="origin-left scale-90" />
+        <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
           {match.eventName}
         </p>
       </div>
@@ -562,7 +809,7 @@ function MatchCard({
         <p
           className={clsx(
             'flex items-center gap-1.5 truncate text-[12.5px]',
-            akaWins ? 'font-bold text-white' : 'text-white/75',
+            akaWins ? 'font-bold text-ink' : 'text-slate-700',
           )}
         >
           <span className="size-1.5 shrink-0 rounded-full bg-aka" />
@@ -571,20 +818,25 @@ function MatchCard({
         <p
           className={clsx(
             'flex items-center gap-1.5 truncate text-[12.5px]',
-            aoWins ? 'font-bold text-white' : 'text-white/75',
+            aoWins ? 'font-bold text-ink' : 'text-slate-700',
           )}
         >
           <span className="size-1.5 shrink-0 rounded-full bg-ao" />
           {match.b?.name ?? 'Menunggu'}
         </p>
       </div>
-      <div className="mt-2 flex items-center justify-between text-[10px] text-white/35">
+      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
         <span>{match.tatami ? `Tatami ${match.tatami}` : 'Belum dijadwalkan'}</span>
         {match.status === 'live' ? (
-          <span className="font-bold uppercase tracking-[0.12em] text-red-400">Live</span>
+          <span className="font-bold uppercase tracking-[0.12em] text-red-600">Live</span>
         ) : match.status === 'completed' || match.status === 'walkover' ? (
-          <span className="font-semibold tabular-nums text-white/50">
+          <span className="font-semibold tabular-nums text-slate-500">
             {match.scoreA ?? 0} — {match.scoreB ?? 0}
+          </span>
+        ) : head ? (
+          <span className="inline-flex items-center gap-1 font-bold uppercase tracking-[0.12em] text-amber-700">
+            <span className="size-1.5 rounded-full bg-amber-500" />
+            Berikutnya
           </span>
         ) : match.orderNo != null ? (
           <span>Urutan {match.orderNo}</span>
@@ -608,13 +860,13 @@ function LoadingPanel({
   return (
     <div className="grid h-full min-h-[420px] place-items-center">
       <div className="max-w-sm text-center">
-        <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-white/[0.06] ring-1 ring-white/10">
-          <RefreshCw className={clsx('size-6 text-white/40', refreshing && 'animate-spin')} />
+        <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-white shadow-sm ring-1 ring-line">
+          <RefreshCw className={clsx('size-6 text-slate-400', refreshing && 'animate-spin')} />
         </div>
-        <h2 className="mt-4 font-display text-2xl font-bold uppercase text-white">
+        <h2 className="mt-4 font-display text-2xl font-bold uppercase text-ink">
           {refreshing ? 'Menyiapkan tatami' : 'Data belum tersedia'}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-white/45">
+        <p className="mt-2 text-sm leading-relaxed text-slate-500">
           {syncError ??
             'Mengunduh bagan dan jadwal terbaru dari server turnamen. Data akan tersimpan untuk mode offline.'}
         </p>
@@ -630,7 +882,7 @@ function LoadingPanel({
           <Button
             variant="ghost"
             onClick={onUnpair}
-            className="text-white/50 hover:bg-white/10 hover:text-white"
+            className="text-slate-500 hover:bg-paper-deep hover:text-ink"
           >
             Putuskan
           </Button>
@@ -670,17 +922,17 @@ function WelcomePanel({
           className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-ao/10 blur-3xl"
         />
         <div className="relative flex items-start gap-5">
-          <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/[0.07] text-amber-300 shadow-lg ring-1 ring-white/10">
+          <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-paper-deep text-gold shadow-sm ring-1 ring-line">
             <Swords className="size-6" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-slate-500">
               Tatami {session.device.tatami}
             </p>
-            <h1 className="mt-1 font-display text-[2.2rem] font-bold uppercase leading-none text-white">
+            <h1 className="mt-1 font-display text-[2.2rem] font-bold uppercase leading-none text-ink">
               Pilih pertandingan
             </h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/45">
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-500">
               Pilih nomor dari daftar jadwal di kiri untuk mulai menilai. Pertandingan yang
               berjalan otomatis dipilih saat aplikasi dibuka.
             </p>
@@ -689,12 +941,12 @@ function WelcomePanel({
 
         <div className="relative mt-6 grid grid-cols-3 gap-2">
           {[
-            ['Total', matches.length, 'text-white'],
-            ['Berjalan', live.length, 'text-red-400'],
-            ['Selesai', completed.length, 'text-emerald-300'],
+            ['Total', matches.length, 'text-ink'],
+            ['Berjalan', live.length, 'text-red-600'],
+            ['Selesai', completed.length, 'text-emerald-700'],
           ].map(([label, value, tone]) => (
-            <div key={String(label)} className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/35">{label}</p>
+            <div key={String(label)} className="rounded-xl border border-line bg-paper-soft px-3 py-2.5">
+              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-500">{label}</p>
               <p className={clsx('mt-0.5 font-display text-2xl font-bold leading-none', tone)}>
                 {value}
               </p>
@@ -709,7 +961,7 @@ function WelcomePanel({
           variant="ghost"
           size="sm"
           onClick={onRefresh}
-          className="text-white/50 hover:bg-white/10 hover:text-white"
+          className="text-slate-500 hover:bg-paper-deep hover:text-ink"
         >
           <RefreshCw className={clsx('size-3.5', refreshing && 'animate-spin')} />
           Segarkan
@@ -719,9 +971,9 @@ function WelcomePanel({
       <div className="mt-2 space-y-2">
         {suggestions.length === 0 ? (
           <div className="op-card px-5 py-8 text-center">
-            <Trophy className="mx-auto size-7 text-amber-400" />
-            <p className="mt-2 text-sm font-semibold text-white">Belum ada pertandingan siap</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-white/40">
+            <Trophy className="mx-auto size-7 text-gold" />
+            <p className="mt-2 text-sm font-semibold text-ink">Belum ada pertandingan siap</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
               Minta admin menerbitkan bagan dan menetapkan peserta. Setelah itu jadwal akan muncul
               di sini secara otomatis.
             </p>
@@ -732,22 +984,22 @@ function WelcomePanel({
               key={match.id}
               type="button"
               onClick={() => onSelect(match.id)}
-              className="op-card flex w-full items-center gap-4 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-white/20"
+              className="op-card flex w-full items-center gap-4 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:border-slate-300"
             >
-              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/[0.06] font-display text-sm font-bold text-white/60">
+              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-paper-deep font-display text-sm font-bold text-slate-600">
                 M{match.matchNo}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <DisciplinePill discipline={match.discipline} />
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-white/35">
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
                     {match.eventName}
                   </p>
                 </div>
-                <p className="mt-1 truncate text-[13px] font-medium text-white/70">
-                  <span className="font-semibold text-red-400">{match.a?.name ?? 'Menunggu'}</span>
-                  <span className="px-1.5 text-white/20">vs</span>
-                  <span className="font-semibold text-blue-400">{match.b?.name ?? 'Menunggu'}</span>
+                <p className="mt-1 truncate text-[13px] font-medium text-slate-600">
+                  <span className="font-semibold text-red-600">{match.a?.name ?? 'Menunggu'}</span>
+                  <span className="px-1.5 text-slate-400">vs</span>
+                  <span className="font-semibold text-blue-600">{match.b?.name ?? 'Menunggu'}</span>
                 </p>
               </div>
               <StatusPill status={match.status} />
