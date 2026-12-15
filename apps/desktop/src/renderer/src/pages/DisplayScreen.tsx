@@ -16,6 +16,10 @@ export function DisplayScreen() {
 
   useEffect(() => {
     document.title = 'Tatami Arena — Tampilan';
+    // The spectator board is always dark; make sure a saved operator theme
+    // never leaks surface overrides into this window.
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.style.colorScheme = 'dark';
     return subscribeDisplay((next) => setData(next));
   }, []);
 

@@ -305,7 +305,7 @@ export function KataControl({
                     ? 'border-aka bg-aka text-white'
                     : value === 'ao'
                       ? 'border-ao bg-ao text-white'
-                      : 'border-ink bg-ink text-white'
+                      : 'winner-neutral-active'
                   : 'border-line bg-white text-slate-600 hover:border-slate-300 hover:text-ink',
               )}
             >

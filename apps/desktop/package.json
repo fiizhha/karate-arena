@@ -1,6 +1,6 @@
 {
   "name": "@karate/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Tatami Arena operator and spectator scoreboard for Windows.",
   "author": "Tatami Arena",

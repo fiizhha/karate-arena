@@ -71,21 +71,21 @@ function PenaltyChips({ penalties }: { penalties?: string[] }) {
     counts.set(penalty, (counts.get(penalty) ?? 0) + 1);
   }
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="grid w-full grid-cols-5 gap-1.5">
       {PENALTY_SLOTS.map((label) => {
         const count = counts.get(label) ?? 0;
         return (
           <span
             key={label}
             className={clsx(
-              'grid h-6 min-w-8 place-items-center rounded-md px-1 font-display text-[12px] font-bold leading-none ring-1',
+              'grid h-[clamp(1.65rem,2.1vw,2.35rem)] w-full place-items-center rounded-lg font-display text-[clamp(0.8rem,1vw,1.05rem)] font-bold leading-none ring-1',
               count > 0
                 ? 'bg-amber-400/20 text-amber-200 ring-amber-300/40'
                 : 'bg-white/[0.03] text-white/20 ring-white/10',
             )}
           >
             {label}
-            {count > 1 ? <span className="ml-0.5 text-[8px]">×{count}</span> : null}
+            {count > 1 ? <span className="ml-0.5 text-[0.68em]">×{count}</span> : null}
           </span>
         );
       })}
@@ -241,33 +241,35 @@ function AthletePanel({
           </div>
         </div>
       ) : (
-        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
-              Penalti
-            </p>
-            <div className="mt-2">
-              <PenaltyChips penalties={athlete?.penalties} />
+        <div className="mt-auto pt-4">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0 pb-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+                Penalti
+              </p>
+              <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">
+                Video review · {athlete?.vrUsed ?? 0}
+              </p>
             </div>
-            <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">
-              Video review · {athlete?.vrUsed ?? 0}
-            </p>
+            <div className="relative shrink-0 pb-1">
+              {athlete?.senshu ? (
+                <span
+                  aria-label="Senshu"
+                  className="absolute -left-5 top-1 size-0 border-x-[9px] border-b-[15px] border-x-transparent border-b-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.5)]"
+                />
+              ) : null}
+              <p
+                className={clsx(
+                  'font-display text-[clamp(5.6rem,12vw,11rem)] font-bold leading-[0.8] tabular-nums',
+                  styles.accent,
+                )}
+              >
+                {athlete?.score ?? 0}
+              </p>
+            </div>
           </div>
-          <div className="relative shrink-0">
-            {athlete?.senshu ? (
-              <span
-                aria-label="Senshu"
-                className="absolute -left-5 top-1 size-0 border-x-[9px] border-b-[15px] border-x-transparent border-b-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.5)]"
-              />
-            ) : null}
-            <p
-              className={clsx(
-                'font-display text-[clamp(6rem,13vw,12rem)] font-bold leading-[0.72] tabular-nums',
-                styles.accent,
-              )}
-            >
-              {athlete?.score ?? 0}
-            </p>
+          <div className="mt-3">
+            <PenaltyChips penalties={athlete?.penalties} />
           </div>
         </div>
       )}

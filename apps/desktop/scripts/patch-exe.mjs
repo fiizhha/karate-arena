@@ -1,5 +1,5 @@
 import { rcedit } from 'rcedit';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +15,8 @@ if (process.platform !== 'win32') {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const exe = path.join(root, 'release', 'win-unpacked', 'Tatami Arena.exe');
 const icon = path.join(root, 'build', 'icon.ico');
+const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const fileVersion = `${version}.0`;
 
 if (!existsSync(exe)) {
   console.error(`Packaged executable not found: ${exe}`);
@@ -23,8 +25,8 @@ if (!existsSync(exe)) {
 
 await rcedit(exe, {
   icon,
-  'file-version': '0.1.0.0',
-  'product-version': '0.1.0.0',
+  'file-version': fileVersion,
+  'product-version': fileVersion,
   'version-string': {
     ProductName: 'Tatami Arena',
     FileDescription: 'Tatami Arena — Operator Tatami',

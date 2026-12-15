@@ -3,12 +3,15 @@ import {
   ArrowRight,
   KeyRound,
   MonitorPlay,
+  Moon,
   RefreshCw,
   ServerCog,
   ShieldCheck,
+  Sun,
   WifiOff,
 } from 'lucide-react';
 import { ApiError, getServer, pairDevice, setServer, type PairResponse } from '../lib/api';
+import type { DesktopTheme } from '../lib/prefs';
 import { Brand, Button, Spinner } from '../components/ui';
 
 const FEATURES = [
@@ -29,7 +32,15 @@ const FEATURES = [
   },
 ];
 
-export function PairingScreen({ onPaired }: { onPaired: (response: PairResponse) => void }) {
+export function PairingScreen({
+  onPaired,
+  theme,
+  onToggleTheme,
+}: {
+  onPaired: (response: PairResponse) => void;
+  theme: DesktopTheme;
+  onToggleTheme: () => void;
+}) {
   const [server, setServerValue] = useState(getServer());
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -60,7 +71,7 @@ export function PairingScreen({ onPaired }: { onPaired: (response: PairResponse)
   };
 
   return (
-    <div className="grid h-dvh grid-cols-1 overflow-y-auto bg-paper lg:grid-cols-[1.05fr_1fr] lg:overflow-hidden">
+    <div className="relative grid h-dvh grid-cols-1 overflow-y-auto bg-paper lg:grid-cols-[1.05fr_1fr] lg:overflow-hidden">
       <aside className="relative hidden overflow-hidden bg-ink px-12 py-10 text-white lg:flex lg:flex-col">
         <div
           aria-hidden="true"
@@ -132,11 +143,22 @@ export function PairingScreen({ onPaired }: { onPaired: (response: PairResponse)
               </p>
             </div>
             <p className="font-display text-sm font-semibold uppercase tracking-[0.12em] text-white/60">
-              v0.1
+              v0.2.0
             </p>
           </div>
         </div>
       </aside>
+
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper/80 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600 shadow-sm backdrop-blur transition hover:border-slate-300 hover:text-ink"
+        title={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+        aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+      >
+        {theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+        {theme === 'dark' ? 'Terang' : 'Gelap'}
+      </button>
 
       <main className="flex items-center justify-center px-6 py-10 sm:px-10">
         <div className="w-full max-w-[420px] animate-rise">

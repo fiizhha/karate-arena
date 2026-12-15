@@ -50,6 +50,14 @@ export function OperatorApp() {
     startDisplayPublisher();
   }, []);
 
+  // Keep the document theme in sync with the saved preference. The inline
+  // script in index.html applies it before first paint; this effect covers
+  // live changes from the header button and the settings dialog.
+  useEffect(() => {
+    document.documentElement.dataset.theme = prefs.theme;
+    document.documentElement.style.colorScheme = prefs.theme;
+  }, [prefs.theme]);
+
   const refreshPack = useCallback(async (silent = false) => {
     const current = sessionRef.current;
     if (!current) return;
@@ -301,7 +309,18 @@ export function OperatorApp() {
   );
 
   if (!session) {
-    return <PairingScreen onPaired={handlePaired} />;
+    return (
+      <PairingScreen
+        onPaired={handlePaired}
+        theme={prefs.theme}
+        onToggleTheme={() =>
+          handleSavePrefs({
+            ...prefs,
+            theme: prefs.theme === 'dark' ? 'light' : 'dark',
+          })
+        }
+      />
+    );
   }
 
   return (

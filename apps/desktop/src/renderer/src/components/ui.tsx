@@ -7,8 +7,8 @@ type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger' | 'gold' | 'aka'
 type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-ink text-white hover:bg-ink-soft shadow-sm',
-  outline: 'border border-line bg-white text-ink hover:border-slate-300 hover:bg-[#fbfaf6]',
+  primary: 'btn-primary shadow-sm',
+  outline: 'border border-line bg-white text-ink hover:border-slate-300 hover:bg-paper-soft',
   ghost: 'text-slate-600 hover:bg-slate-100 hover:text-ink',
   danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
   gold: 'bg-amber-500 text-amber-950 hover:bg-amber-400 shadow-sm',

@@ -7,10 +7,12 @@ import {
   Flag,
   LogOut,
   MonitorPlay,
+  Moon,
   Radio,
   RefreshCw,
   Scale,
   Settings,
+  Sun,
   Swords,
   Trophy,
   Volume2,
@@ -235,6 +237,12 @@ export function OperatorScreen({
     notify('Pengaturan operator disimpan untuk perangkat ini.', 'success');
   };
 
+  const toggleTheme = () => {
+    const theme = prefs.theme === 'dark' ? 'light' : 'dark';
+    onSavePrefs({ ...prefs, theme });
+    notify(theme === 'dark' ? 'Mode gelap aktif.' : 'Mode terang aktif.', 'info');
+  };
+
   const broadcastMatch = async (match: OperatorMatch) => {
     if (match.status === 'live') return;
     if (!online) {
@@ -359,6 +367,16 @@ export function OperatorScreen({
           >
             <MonitorPlay className="size-3.5" />
             {displayOpen ? 'Layar aktif' : 'Tampilan'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            title={prefs.theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+            aria-label={prefs.theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+            className="text-white/60 hover:bg-white/10 hover:text-white"
+          >
+            {prefs.theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </Button>
           <Button
             variant="ghost"
@@ -580,7 +598,7 @@ export function OperatorScreen({
           Terakhir sinkron {lastSyncLabel}
         </span>
         <span className="uppercase tracking-[0.12em]">
-          Tatami Arena · {session.device.name} · v0.1
+          Tatami Arena · {session.device.name} · v0.2.0
         </span>
       </footer>
 
@@ -621,6 +639,65 @@ export function OperatorScreen({
             </div>
 
             <div className="space-y-5 px-5 py-5">
+              <section>
+                <div className="flex items-center gap-2">
+                  {settingsDraft.theme === 'dark' ? (
+                    <Moon className="size-4 text-gold" />
+                  ) : (
+                    <Sun className="size-4 text-gold" />
+                  )}
+                  <SectionLabel>Tampilan aplikasi</SectionLabel>
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  Papan skor penonton tetap gelap. Tema ini hanya mengubah tampilan operator
+                  dan layar pairing di perangkat ini.
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      ['light', 'Terang', 'Latar kertas untuk ruangan terang.', Sun],
+                      ['dark', 'Gelap', 'Latar gelap untuk ruangan minim cahaya.', Moon],
+                    ] as Array<[DesktopPrefs['theme'], string, string, typeof Sun]>
+                  ).map(([value, label, description, Icon]) => {
+                    const active = settingsDraft.theme === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setSettingsDraft({ ...settingsDraft, theme: value })}
+                        aria-pressed={active}
+                        className={clsx(
+                          'rounded-xl border p-3 text-left transition',
+                          active
+                            ? 'border-ink bg-paper-soft ring-1 ring-ink/10'
+                            : 'border-line bg-white hover:border-slate-300 hover:bg-paper-soft/60',
+                        )}
+                      >
+                        <span className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 font-display text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                            <Icon className="size-3.5 text-slate-400" />
+                            {label}
+                          </span>
+                          <span
+                            className={clsx(
+                              'grid size-4 place-items-center rounded-full ring-1',
+                              active
+                                ? 'bg-ink text-white ring-ink'
+                                : 'bg-white text-transparent ring-line',
+                            )}
+                          >
+                            <Check className="size-2.5" />
+                          </span>
+                        </span>
+                        <span className="mt-1 block text-[10.5px] leading-relaxed text-slate-500">
+                          {description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
               <section>
                 <div className="flex items-center gap-2">
                   <Scale className="size-4 text-gold" />

@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f172a" />
+    <script>
+      try {
+        const raw = localStorage.getItem('tatami.prefs');
+        const theme = raw ? JSON.parse(raw).theme : null;
+        if (theme === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch {
+        // Preferences are read again by the app once it boots.
+      }
+    </script>
     <title>Tatami Arena — Operator</title>
   </head>
   <body>
