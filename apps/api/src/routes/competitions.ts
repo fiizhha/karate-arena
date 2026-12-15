@@ -287,25 +287,35 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     if (body.tatami !== undefined && (body.tatami ?? null) !== current.tatami) {
       await placeEventOnTatami(db, id, body.tatami ?? null);
     }
-    const [updated] = await db
-      .update(events)
-      .set({
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.code !== undefined ? { code: body.code } : {}),
-        ...(body.discipline !== undefined ? { discipline: body.discipline } : {}),
-        ...(body.gender !== undefined ? { gender: body.gender } : {}),
-        ...(body.ageGroup !== undefined ? { ageGroup: body.ageGroup } : {}),
-        ...(body.weightClass !== undefined ? { weightClass: body.weightClass } : {}),
-        ...(body.bracketSize !== undefined ? { bracketSize: body.bracketSize } : {}),
-        ...(body.thirdPlaceMode !== undefined ? { thirdPlaceMode: body.thirdPlaceMode } : {}),
-        ...(body.kataMode !== undefined ? { kataMode: body.kataMode } : {}),
-        ...(body.matchDurationSec !== undefined ? { matchDurationSec: body.matchDurationSec } : {}),
-        ...(body.judgesCount !== undefined ? { judgesCount: body.judgesCount } : {}),
-        ...(body.status !== undefined ? { status: body.status } : {}),
-        ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
-      })
-      .where(eq(events.id, id))
-      .returning();
+    const changes = {
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.code !== undefined ? { code: body.code } : {}),
+      ...(body.discipline !== undefined ? { discipline: body.discipline } : {}),
+      ...(body.gender !== undefined ? { gender: body.gender } : {}),
+      ...(body.ageGroup !== undefined ? { ageGroup: body.ageGroup } : {}),
+      ...(body.weightClass !== undefined ? { weightClass: body.weightClass } : {}),
+      ...(body.bracketSize !== undefined ? { bracketSize: body.bracketSize } : {}),
+      ...(body.thirdPlaceMode !== undefined ? { thirdPlaceMode: body.thirdPlaceMode } : {}),
+      ...(body.kataMode !== undefined ? { kataMode: body.kataMode } : {}),
+      ...(body.matchDurationSec !== undefined ? { matchDurationSec: body.matchDurationSec } : {}),
+      ...(body.judgesCount !== undefined ? { judgesCount: body.judgesCount } : {}),
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
+      ...(body.tatami !== undefined ? { tatami: body.tatami ?? null } : {}),
+    };
+    // A tatami-only patch is handled by placeEventOnTatami above. Avoid an
+    // empty Drizzle update, which throws "No values to set" after the move
+    // has already been saved.
+    const updated =
+      Object.keys(changes).length > 0
+        ? (
+            await db
+              .update(events)
+              .set(changes)
+              .where(eq(events.id, id))
+              .returning()
+          )[0]
+        : (await db.select().from(events).where(eq(events.id, id)).limit(1))[0];
     if (!updated) notFound('Nomor pertandingan tidak ditemukan.');
     emitCompetition(current.slug, 'schedule:update', {
       competitionId: current.competitionId,

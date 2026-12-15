@@ -454,7 +454,15 @@ export function CompetitionPage() {
   };
 
   const placeEventMutation = useMutation({
-    mutationFn: ({ eventId, tatami }: { eventId: string; tatami: number | null }) =>
+    mutationFn: ({
+      eventId,
+      eventName,
+      tatami,
+    }: {
+      eventId: string;
+      eventName: string;
+      tatami: number | null;
+    }) =>
       api(`/events/${eventId}`, {
         method: 'PATCH',
         body: JSON.stringify({ tatami }),
@@ -463,8 +471,8 @@ export function CompetitionPage() {
       invalidateSchedule();
       toast(
         variables.tatami == null
-          ? 'Nomor dilepas dari tatami.'
-          : `Nomor ditempatkan di Tatami ${variables.tatami}.`,
+          ? `${variables.eventName} dilepas dari tatami.`
+          : `Tatami ${variables.tatami} untuk nomor ${variables.eventName} berhasil ditambahkan.`,
         { tone: 'success' },
       );
     },
@@ -1225,7 +1233,7 @@ export function CompetitionPage() {
                       onChange={(changeEvent) => {
                         const tatami = Number(changeEvent.target.value);
                         if (!tatami) return;
-                        placeEventMutation.mutate({ eventId: event.id, tatami });
+                        placeEventMutation.mutate({ eventId: event.id, eventName: event.name, tatami });
                       }}
                       className="h-8 shrink-0 rounded-lg border border-line bg-white px-2 text-[11px] font-semibold text-slate-600"
                       aria-label={`Tatami untuk ${event.name}`}
@@ -1341,6 +1349,7 @@ export function CompetitionPage() {
                                   const next = Number(changeEvent.target.value);
                                   placeEventMutation.mutate({
                                     eventId,
+                                    eventName,
                                     tatami: next || null,
                                   });
                                 }}

@@ -50,7 +50,6 @@ const SIDE_STYLES = {
     panel:
       'border-red-500/35 bg-[linear-gradient(160deg,rgba(220,38,38,0.28),rgba(69,10,10,0.18)_55%,rgba(5,11,24,0.2))]',
     glow: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_80px_-20px_rgba(239,68,68,0.55)]',
-    bar: 'bg-red-500',
   },
   ao: {
     label: 'AO',
@@ -59,7 +58,6 @@ const SIDE_STYLES = {
     panel:
       'border-blue-500/35 bg-[linear-gradient(160deg,rgba(37,99,235,0.28),rgba(15,23,42,0.25)_55%,rgba(5,11,24,0.2))]',
     glow: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_80px_-20px_rgba(59,130,246,0.55)]',
-    bar: 'bg-blue-500',
   },
 } as const;
 
@@ -90,6 +88,27 @@ function PenaltyChips({ penalties }: { penalties?: string[] }) {
         );
       })}
     </div>
+  );
+}
+
+function FlagMark({ filled, className }: { filled: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M6 21V3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M6 4h11l-3 4 3 4H6Z"
+        fill={filled ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -195,72 +214,69 @@ function AthletePanel({
       </div>
 
       {kataMode === 'flag' ? (
-        <div className="mt-auto pt-4">
-          <div className="flex items-end justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
-              Perolehan bendera
-            </p>
+        <>
+          <div className="flex min-h-0 flex-1 items-center justify-end">
             <p
               className={clsx(
-                'font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.8] tabular-nums',
+                'font-display text-[clamp(6.5rem,15vw,14rem)] font-bold leading-[0.8] tabular-nums',
                 styles.accent,
               )}
             >
               {athlete?.votes ?? 0}
             </p>
           </div>
-          <div className="mt-3 flex items-center gap-1.5">
-            {Array.from({ length: judgesCount }, (_, index) => (
-              <span
-                key={index}
-                className={clsx(
-                  'h-2.5 flex-1 rounded-full',
-                  index < (athlete?.votes ?? 0) ? styles.bar : 'bg-white/10',
-                )}
-              />
-            ))}
-          </div>
-        </div>
-      ) : kataMode === 'wkf' ? (
-        <div className="mt-auto pt-4">
           <div className="flex items-end justify-between gap-3">
             <p className="pb-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
-              Total penilaian
+              Perolehan bendera
             </p>
+            <div
+              className="flex shrink-0 items-center gap-1.5"
+              role="img"
+              aria-label={`${athlete?.votes ?? 0} dari ${judgesCount} bendera`}
+            >
+              {Array.from({ length: judgesCount }, (_, index) => (
+                <FlagMark
+                  key={index}
+                  filled={index < (athlete?.votes ?? 0)}
+                  className={clsx(
+                    'size-[clamp(1.6rem,2.8vw,2.6rem)] shrink-0',
+                    index < (athlete?.votes ?? 0) ? styles.accent : 'text-white/20',
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+        </>
+      ) : kataMode === 'wkf' ? (
+        <>
+          <div className="flex min-h-0 flex-1 items-center justify-end">
             <p
               className={clsx(
-                'font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.8] tabular-nums',
+                'font-display text-[clamp(5rem,12vw,12rem)] font-bold leading-[0.8] tabular-nums',
                 styles.accent,
               )}
             >
               {(athlete?.total ?? 0).toFixed(2)}
             </p>
           </div>
-          <div className="mt-3">
-            <JudgeGrid judges={athlete?.judges} judgesCount={judgesCount} tone={side} />
-          </div>
-        </div>
+          <p className="pb-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+            Total penilaian
+          </p>
+          <JudgeGrid judges={athlete?.judges} judgesCount={judgesCount} tone={side} />
+        </>
       ) : (
-        <div className="mt-auto pt-4">
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0 pb-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
-                Penalti
-              </p>
-              <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">
-                Video review · {athlete?.vrUsed ?? 0}
-              </p>
-            </div>
-            <div className="relative shrink-0 pb-1">
+        <>
+          <div className="flex min-h-0 flex-1 items-center justify-end">
+            <div className="relative">
               {athlete?.senshu ? (
                 <span
                   aria-label="Senshu"
-                  className="absolute -left-5 top-1 size-0 border-x-[9px] border-b-[15px] border-x-transparent border-b-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.5)]"
+                  className="absolute -left-6 top-1 size-0 border-x-[11px] border-b-[18px] border-x-transparent border-b-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.5)]"
                 />
               ) : null}
               <p
                 className={clsx(
-                  'font-display text-[clamp(5.6rem,12vw,11rem)] font-bold leading-[0.8] tabular-nums',
+                  'font-display text-[clamp(7.5rem,17vw,16rem)] font-bold leading-[0.8] tabular-nums',
                   styles.accent,
                 )}
               >
@@ -268,10 +284,16 @@ function AthletePanel({
               </p>
             </div>
           </div>
-          <div className="mt-3">
-            <PenaltyChips penalties={athlete?.penalties} />
+          <div className="flex items-end justify-between gap-3 pb-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+              Penalti
+            </p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">
+              Video review · {athlete?.vrUsed ?? 0}
+            </p>
           </div>
-        </div>
+          <PenaltyChips penalties={athlete?.penalties} />
+        </>
       )}
     </section>
   );

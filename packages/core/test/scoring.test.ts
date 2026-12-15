@@ -254,6 +254,35 @@ describe('kata scoring', () => {
     expect(state.aka.votes).toBe(4);
   });
 
+  it('fills the other side with the remaining flags in flag mode', () => {
+    let state = createKataState('k1', 'flag', 5);
+    state = setKataVotes(state, 'aka', 2);
+    expect(state.aka.votes).toBe(2);
+    expect(state.ao.votes).toBe(3);
+    state = setKataVotes(state, 'ao', 5);
+    expect(state.aka.votes).toBe(0);
+    expect(state.ao.votes).toBe(5);
+    expect(state.winner).toBe('ao');
+  });
+
+  it('keeps flag votes within the judge count', () => {
+    let state = createKataState('k1', 'flag', 5);
+    state = setKataVotes(state, 'aka', 9);
+    expect(state.aka.votes).toBe(5);
+    expect(state.ao.votes).toBe(0);
+  });
+
+  it('rebalances flag votes when the judge count changes', () => {
+    let state = createKataState('k1', 'flag', 5);
+    state = setKataVotes(state, 'aka', 4);
+    state = setKataJudges(state, 7);
+    expect(state.aka.votes).toBe(4);
+    expect(state.ao.votes).toBe(3);
+    state = setKataJudges(state, 3);
+    expect(state.aka.votes).toBe(3);
+    expect(state.ao.votes).toBe(0);
+  });
+
   it('resizes the judge list while preserving existing scores', () => {
     let state = createKataState('k1', 'wkf', 5);
     state = setKataJudgeScore(state, 'aka', 0, 9, 8.5);

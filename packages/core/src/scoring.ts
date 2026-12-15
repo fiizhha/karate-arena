@@ -466,7 +466,13 @@ export function setKataJudgeScore(
 export function setKataVotes(state: KataState, side: Side, votes: number): KataState {
   const next = cloneKataState(state);
   const target = side === 'aka' ? next.aka : next.ao;
-  target.votes = Math.max(0, Math.round(votes));
+  const other = side === 'aka' ? next.ao : next.aka;
+  target.votes = Math.max(0, Math.min(next.judgesCount, Math.round(votes)));
+  // Flag mode is zero-sum: every judge votes for exactly one side. Recording
+  // a vote on one side fills the remaining flags on the other side.
+  if (next.mode === 'flag' && (target.votes > 0 || other.votes > 0)) {
+    other.votes = next.judgesCount - target.votes;
+  }
   return recomputeKataWinner(next);
 }
 
@@ -475,7 +481,24 @@ export function setKataMode(state: KataState, mode: KataMode): KataState {
   const next = cloneKataState(state);
   next.mode = mode;
   next.manualWinner = false;
+  if (next.mode === 'flag') rebalanceFlagVotes(next);
   return recomputeKataWinner(next);
+}
+
+/**
+ * Flag voting is zero-sum. When the judge count changes, keep the leading
+ * side's flags and hand the remainder to the other side.
+ */
+function rebalanceFlagVotes(state: KataState): void {
+  const count = state.judgesCount;
+  if (state.aka.votes + state.ao.votes === 0) return;
+  if (state.aka.votes >= state.ao.votes) {
+    state.aka.votes = Math.max(0, Math.min(count, state.aka.votes));
+    state.ao.votes = count - state.aka.votes;
+  } else {
+    state.ao.votes = Math.max(0, Math.min(count, state.ao.votes));
+    state.aka.votes = count - state.ao.votes;
+  }
 }
 
 export function setKataJudges(state: KataState, judgesCount: number): KataState {
@@ -491,6 +514,9 @@ export function setKataJudges(state: KataState, judgesCount: number): KataState 
     { length: count },
     (_, index) => next.ao.scores[index] ?? { technical: 0, athletic: 0 },
   );
+  // Keep the flag split valid when the number of judges changes. The leading
+  // side keeps its flags and the other side receives the remainder.
+  if (next.mode === 'flag') rebalanceFlagVotes(next);
   next.manualWinner = false;
   return recomputeKataWinner(next);
 }
