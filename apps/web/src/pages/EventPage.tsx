@@ -800,10 +800,10 @@ export function EventPage() {
                           {medalist.rank}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[11.5px] font-semibold text-ink">
+                          <p className="break-words text-[11.5px] font-semibold leading-snug text-ink">
                             {medalist.entry?.name ?? medalist.athleteName ?? 'Atlet'}
                           </p>
-                          <p className="truncate text-[10px] text-slate-400">
+                          <p className="break-words text-[10px] leading-snug text-slate-400">
                             {medalist.entry?.contingent ?? medalist.contingent ?? '—'}
                           </p>
                         </div>
@@ -973,9 +973,9 @@ export function EventPage() {
               action={<Button onClick={() => setTab('bagan')} icon={LayoutGrid}>Buka bagan</Button>}
             />
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {scheduleGroups.map(([tatami, list]) => (
-                <Card key={tatami} className="p-4">
+                <Card key={tatami} className="min-w-0 p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="eyebrow">Tatami</p>
@@ -989,23 +989,29 @@ export function EventPage() {
                     {list.map((match) => (
                       <div
                         key={match.id}
-                        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-paper-soft/55 px-3 py-2 text-left"
+                        className="w-full rounded-xl border border-line bg-paper-soft/55 px-3 py-2.5 text-left"
                       >
-                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
-                          {match.orderNo ?? '—'}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[11px] font-semibold text-ink">
-                            {match.a?.name ?? 'Menunggu'} vs {match.b?.name ?? 'Menunggu'}
-                          </p>
-                          <p className="text-[9.5px] uppercase tracking-wider text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
+                            {match.orderNo ?? '—'}
+                          </span>
+                          <p className="min-w-0 flex-1 text-[9.5px] uppercase tracking-wider text-slate-400">
                             M{match.matchNo} • {match.label}
                             {match.status === 'walkover' || match.status === 'empty'
                               ? ' • Bye'
                               : ''}
                           </p>
+                          <span className="shrink-0">
+                            <MatchStatusBadge status={match.status} />
+                          </span>
                         </div>
-                        <MatchStatusBadge status={match.status} />
+                        <p className="mt-1.5 min-w-0 break-words text-[11.5px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
+                          <span>{match.a?.name ?? 'Menunggu'}</span>
+                          <span className="mx-1.5 text-[10px] font-normal uppercase tracking-wide text-slate-400">
+                            vs
+                          </span>
+                          <span>{match.b?.name ?? 'Menunggu'}</span>
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -1387,7 +1393,7 @@ function SideCard({
       <p className={clsx('mt-2 text-[15px] font-bold leading-tight text-ink', !entry && 'italic font-medium text-slate-400')}>
         {entry?.name ?? 'Menunggu'}
       </p>
-      <p className="mt-0.5 truncate text-[10.5px] uppercase tracking-wide text-slate-500">
+      <p className="mt-0.5 break-words text-[10.5px] uppercase leading-snug tracking-wide text-slate-500">
         {entry?.contingent ?? 'belum ditentukan'}
       </p>
     </button>
@@ -1764,10 +1770,12 @@ function AddEntriesModal({
                   </span>
                   <Avatar name={athlete.name} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] font-semibold">{athlete.name}</span>
+                    <span className="block break-words text-[12px] font-semibold leading-snug">
+                      {athlete.name}
+                    </span>
                     <span
                       className={clsx(
-                        'block truncate text-[10px]',
+                        'block break-words text-[10px] leading-snug',
                         checked ? 'text-white/55' : 'text-slate-400',
                       )}
                     >

@@ -5,8 +5,9 @@ import { getDb } from '../db';
 import { athletes, competitions, contingents, entries, events } from '../db/schema';
 import { badRequest, notFound } from '../lib/http';
 import { newId } from '../lib/ids';
-import { emitCompetition } from '../realtime';
+import { emitCompetition, emitEvent } from '../realtime';
 import { placeEventOnTatami } from '../lib/schedule-service';
+import { resetCompetition } from '../lib/reset-service';
 
 const competitionSchema = z.object({
   name: z.string().min(3, 'Nama kompetisi minimal 3 karakter.'),
@@ -20,6 +21,16 @@ const competitionSchema = z.object({
 });
 
 const competitionPatchSchema = competitionSchema.partial();
+
+const competitionResetSchema = z
+  .object({
+    schedule: z.boolean().optional(),
+    results: z.boolean().optional(),
+    draws: z.boolean().optional(),
+  })
+  .refine((value) => Boolean(value.schedule || value.results || value.draws), {
+    message: 'Pilih minimal satu bagian yang ingin direset.',
+  });
 
 const eventSchema = z.object({
   name: z.string().min(3, 'Nama nomor pertandingan minimal 3 karakter.'),
@@ -157,6 +168,30 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
       .returning();
     if (!updated) notFound('Kompetisi tidak ditemukan.');
     return { competition: updated };
+  });
+
+  app.post('/competitions/:id/reset', { preHandler: app.requireAdmin }, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = competitionResetSchema.parse(request.body ?? {});
+    const db = await getDb();
+    const outcome = await resetCompetition(db, id, body);
+    if (body.schedule) {
+      emitCompetition(outcome.slug, 'schedule:update', { competitionId: id, reset: true });
+    }
+    if (body.results || body.draws) {
+      emitCompetition(outcome.slug, 'draw:update', { competitionId: id, reset: true });
+      emitCompetition(outcome.slug, 'results:update', { competitionId: id, reset: true });
+      for (const eventId of outcome.eventIds) {
+        emitEvent(eventId, 'draw:update', { eventId, reset: true });
+        emitEvent(eventId, 'results:update', { eventId });
+      }
+    }
+    return {
+      ok: true,
+      scheduleCleared: outcome.scheduleCleared,
+      resultsReset: outcome.resultsReset,
+      drawsReset: outcome.drawsReset,
+    };
   });
 
   app.delete('/competitions/:id', { preHandler: app.requireAdmin }, async (request) => {

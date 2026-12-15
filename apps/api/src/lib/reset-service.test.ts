@@ -1,0 +1,165 @@
+import { PGlite } from '@electric-sql/pglite';
+import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/pglite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ensureSchema, type Db } from '../db';
+import * as schema from '../db/schema';
+import { resetCompetition } from './reset-service';
+
+let client: PGlite;
+let db: Db;
+
+async function seedDrawnEvent(options: { status?: string; matchStatus?: string } = {}) {
+  await db.insert(schema.competitions).values({
+    id: 'comp',
+    slug: 'comp',
+    name: 'Kompetisi Reset',
+    status: 'running',
+  });
+  await db.insert(schema.athletes).values([
+    { id: 'ath-1', competitionId: 'comp', name: 'Atlet A' },
+    { id: 'ath-2', competitionId: 'comp', name: 'Atlet B' },
+  ]);
+  await db.insert(schema.events).values({
+    id: 'evt',
+    competitionId: 'comp',
+    name: 'Kelas Reset',
+    discipline: 'kumite',
+    status: options.status ?? 'completed',
+    bracketSize: 2,
+    tatami: 1,
+  });
+  await db.insert(schema.entries).values([
+    { id: 'entry-1', eventId: 'evt', athleteId: 'ath-1' },
+    { id: 'entry-2', eventId: 'evt', athleteId: 'ath-2' },
+  ]);
+  await db.insert(schema.draws).values({
+    id: 'draw-1',
+    eventId: 'evt',
+    version: 1,
+    status: 'published',
+  });
+  await db.insert(schema.drawSlots).values([
+    { id: 'slot-1', drawId: 'draw-1', position: 1, entryId: 'entry-1' },
+    { id: 'slot-2', drawId: 'draw-1', position: 2, entryId: 'entry-2' },
+  ]);
+  await db.insert(schema.matches).values({
+    id: 'match-1',
+    drawId: 'draw-1',
+    eventId: 'evt',
+    round: 1,
+    index: 0,
+    matchNo: 1,
+    entryAId: 'entry-1',
+    entryBId: 'entry-2',
+    winnerEntryId: 'entry-1',
+    loserEntryId: 'entry-2',
+    scoreA: 3,
+    scoreB: 1,
+    status: options.matchStatus ?? 'completed',
+    result: { kind: 'kumite', scoreA: 3, scoreB: 1 },
+    tatami: 1,
+    orderNo: 4,
+    startedAt: new Date(),
+    completedAt: new Date(),
+  });
+  await db.insert(schema.results).values({
+    id: 'res-1',
+    eventId: 'evt',
+    entryId: 'entry-1',
+    rank: 1,
+    medal: 'gold',
+  });
+}
+
+beforeEach(async () => {
+  client = new PGlite();
+  await client.waitReady;
+  db = drizzle(client, { schema }) as unknown as Db;
+  await ensureSchema(db);
+});
+
+afterEach(async () => {
+  await client.close();
+});
+
+describe('competition reset', () => {
+  it('clears schedule placement and running order without touching results', async () => {
+    await seedDrawnEvent();
+    const outcome = await resetCompetition(db, 'comp', { schedule: true });
+    expect(outcome.scheduleCleared).toBe(1);
+
+    const [event] = await db.select().from(schema.events).where(eq(schema.events.id, 'evt'));
+    const [match] = await db.select().from(schema.matches).where(eq(schema.matches.id, 'match-1'));
+    const resultRows = await db.select().from(schema.results);
+    expect(event.tatami).toBeNull();
+    expect(match.tatami).toBeNull();
+    expect(match.orderNo).toBeNull();
+    expect(match.status).toBe('completed');
+    expect(resultRows).toHaveLength(1);
+  });
+
+  it('resets results from the drawn slots while keeping the bracket and queue order', async () => {
+    await seedDrawnEvent();
+    const outcome = await resetCompetition(db, 'comp', { results: true });
+    expect(outcome.resultsReset).toBe(1);
+
+    const [event] = await db.select().from(schema.events).where(eq(schema.events.id, 'evt'));
+    const [draw] = await db.select().from(schema.draws).where(eq(schema.draws.id, 'draw-1'));
+    const [match] = await db.select().from(schema.matches).where(eq(schema.matches.id, 'match-1'));
+    const resultRows = await db.select().from(schema.results);
+    expect(event.status).toBe('drawn');
+    expect(draw).toBeDefined();
+    expect(match.status).toBe('ready');
+    expect(match.entryAId).toBe('entry-1');
+    expect(match.entryBId).toBe('entry-2');
+    expect(match.winnerEntryId).toBeNull();
+    expect(match.loserEntryId).toBeNull();
+    expect(match.scoreA).toBeNull();
+    expect(match.scoreB).toBeNull();
+    expect(match.result).toBeNull();
+    expect(match.startedAt).toBeNull();
+    expect(match.completedAt).toBeNull();
+    expect(match.tatami).toBe(1);
+    expect(match.orderNo).toBe(4);
+    expect(resultRows).toHaveLength(0);
+  });
+
+  it('deletes every draw and medal while keeping participants and, when unchecked, tatami placement', async () => {
+    await seedDrawnEvent();
+    const outcome = await resetCompetition(db, 'comp', { draws: true });
+    expect(outcome.drawsReset).toBe(1);
+
+    const [event] = await db.select().from(schema.events).where(eq(schema.events.id, 'evt'));
+    const drawRows = await db.select().from(schema.draws);
+    const slotRows = await db.select().from(schema.drawSlots);
+    const matchRows = await db.select().from(schema.matches);
+    const resultRows = await db.select().from(schema.results);
+    const entryRows = await db.select().from(schema.entries);
+    expect(event.status).toBe('open');
+    expect(event.bracketSize).toBeNull();
+    expect(event.tatami).toBe(1);
+    expect(drawRows).toHaveLength(0);
+    expect(slotRows).toHaveLength(0);
+    expect(matchRows).toHaveLength(0);
+    expect(resultRows).toHaveLength(0);
+    expect(entryRows).toHaveLength(2);
+  });
+
+  it('supports resetting schedule and draws together', async () => {
+    await seedDrawnEvent();
+    await resetCompetition(db, 'comp', { schedule: true, draws: true });
+    const [event] = await db.select().from(schema.events).where(eq(schema.events.id, 'evt'));
+    expect(event.tatami).toBeNull();
+    expect(event.status).toBe('open');
+  });
+
+  it('refuses to reset while a match is live', async () => {
+    await seedDrawnEvent({ status: 'running', matchStatus: 'live' });
+    await expect(resetCompetition(db, 'comp', { schedule: true })).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    const [match] = await db.select().from(schema.matches).where(eq(schema.matches.id, 'match-1'));
+    expect(match.tatami).toBe(1);
+  });
+});

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
   Activity,
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -22,6 +23,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings2,
   Sheet,
@@ -181,6 +183,13 @@ export function CompetitionPage() {
   const [search, setSearch] = useState('');
   const [eventSearch, setEventSearch] = useState('');
   const [scheduleSearch, setScheduleSearch] = useState('');
+  const [scheduleTatamiFilter, setScheduleTatamiFilter] = useState('all');
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetSelection, setResetSelection] = useState({
+    schedule: false,
+    results: false,
+    draws: false,
+  });
   const [contingentFilter, setContingentFilter] = useState('');
   const [disciplineFilter, setDisciplineFilter] = useState<EventCategoryFilter>('all');
   const [deviceForm, setDeviceForm] = useState({ name: '', tatami: '1' });
@@ -313,10 +322,23 @@ export function CompetitionPage() {
 
   const unplacedEvents = useMemo(() => events.filter((event) => event.tatami == null), [events]);
 
+  const scheduleTatamiOptions = useMemo(
+    () => scheduleGroups.map(([tatami]) => tatami),
+    [scheduleGroups],
+  );
+  const activeScheduleTatami = scheduleTatamiOptions.some(
+    (tatami) => String(tatami) === scheduleTatamiFilter,
+  )
+    ? scheduleTatamiFilter
+    : 'all';
   const scheduleSearchTerm = scheduleSearch.trim().toLowerCase();
   const visibleScheduleGroups = useMemo(() => {
-    if (!scheduleSearchTerm) return scheduleGroups;
-    return scheduleGroups
+    const scopedGroups =
+      activeScheduleTatami === 'all'
+        ? scheduleGroups
+        : scheduleGroups.filter(([tatami]) => String(tatami) === activeScheduleTatami);
+    if (!scheduleSearchTerm) return scopedGroups;
+    return scopedGroups
       .map(([tatami, group]) => {
         const matchingEvents = group.events.filter((event) =>
           matchesEventSearch(event, scheduleSearchTerm),
@@ -330,12 +352,13 @@ export function CompetitionPage() {
         return [tatami, { events: matchingEvents, matches: matchingMatches }] as const;
       })
       .filter(([, group]) => group.events.length > 0 || group.matches.length > 0);
-  }, [scheduleGroups, scheduleSearchTerm]);
+  }, [scheduleGroups, scheduleSearchTerm, activeScheduleTatami]);
 
   const visibleUnplacedEvents = useMemo(() => {
+    if (activeScheduleTatami !== 'all') return [];
     if (!scheduleSearchTerm) return unplacedEvents;
     return unplacedEvents.filter((event) => matchesEventSearch(event, scheduleSearchTerm));
-  }, [unplacedEvents, scheduleSearchTerm]);
+  }, [unplacedEvents, scheduleSearchTerm, activeScheduleTatami]);
 
   useRoom(competition?.slug ? `comp:${competition.slug}` : null, {
     'schedule:update': () => {
@@ -362,6 +385,12 @@ export function CompetitionPage() {
   const invalidateCompetition = () => {
     void queryClient.invalidateQueries({ queryKey: ['competition', competitionId] });
     void queryClient.invalidateQueries({ queryKey: ['competitions'] });
+  };
+
+  const invalidateSchedule = () => {
+    void queryClient.invalidateQueries({ queryKey: ['schedule', competitionId] });
+    void queryClient.invalidateQueries({ queryKey: ['competition', competitionId] });
+    void queryClient.invalidateQueries({ queryKey: ['draw'] });
   };
 
   const deleteAthleteMutation = useMutation({
@@ -437,6 +466,38 @@ export function CompetitionPage() {
     onError: (error) => toast(formatApiError(error), { tone: 'error' }),
   });
 
+  const resetCompetitionMutation = useMutation({
+    mutationFn: (selection: typeof resetSelection) =>
+      api<{
+        ok: boolean;
+        scheduleCleared: number;
+        resultsReset: number;
+        drawsReset: number;
+      }>(`/competitions/${competitionId}/reset`, {
+        method: 'POST',
+        body: JSON.stringify(selection),
+      }),
+    onSuccess: (_data, selection) => {
+      const labels = [
+        selection.schedule ? 'jadwal' : null,
+        selection.results ? 'hasil pertandingan' : null,
+        selection.draws ? 'bagan' : null,
+      ].filter((label): label is string => Boolean(label));
+      invalidateCompetition();
+      invalidateSchedule();
+      void queryClient.invalidateQueries({ queryKey: ['competitions'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-competition'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-schedule'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-live'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-results'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-bracket'] });
+      setResetOpen(false);
+      setResetSelection({ schedule: false, results: false, draws: false });
+      toast(`Reset selesai: ${labels.join(', ')}.`, { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
   const deleteCompetitionMutation = useMutation({
     mutationFn: () => api(`/competitions/${competitionId}`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -446,12 +507,6 @@ export function CompetitionPage() {
     },
     onError: (error) => toast(formatApiError(error), { tone: 'error' }),
   });
-
-  const invalidateSchedule = () => {
-    void queryClient.invalidateQueries({ queryKey: ['schedule', competitionId] });
-    void queryClient.invalidateQueries({ queryKey: ['competition', competitionId] });
-    void queryClient.invalidateQueries({ queryKey: ['draw'] });
-  };
 
   const placeEventMutation = useMutation({
     mutationFn: ({
@@ -608,6 +663,28 @@ export function CompetitionPage() {
   }
 
   const publicUrl = `${window.location.origin}/live/${competition.slug}`;
+  const resetOptions = [
+    {
+      key: 'schedule' as const,
+      title: 'Reset jadwal & antrean tatami',
+      description:
+        'Melepas semua nomor dari tatami dan menghapus urutan giliran. Bagan dan hasil pertandingan tidak berubah.',
+    },
+    {
+      key: 'results' as const,
+      title: 'Reset hasil pertandingan',
+      description:
+        'Menghapus skor, pemenang, dan medali. Bagan, peserta, penempatan tatami, serta urutan giliran tetap; seluruh pertandingan kembali ke babak awal.',
+    },
+    {
+      key: 'draws' as const,
+      title: 'Reset bagan (kembali belum diundi)',
+      description:
+        'Menghapus semua bagan dan hasil. Peserta tetap tersimpan dan semua nomor kembali belum diundi.',
+    },
+  ];
+  const hasResetSelection =
+    resetSelection.schedule || resetSelection.results || resetSelection.draws;
 
   return (
     <div className="space-y-6">
@@ -1191,16 +1268,36 @@ export function CompetitionPage() {
                 Muat ulang
               </Button>
             </div>
-            <div className="relative w-full max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                type="search"
-                value={scheduleSearch}
-                onChange={(event) => setScheduleSearch(event.target.value)}
-                placeholder="Cari kelas pertandingan..."
-                className="pl-9"
-                aria-label="Cari kelas pertandingan di jadwal"
-              />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="relative w-full max-w-md flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  type="search"
+                  value={scheduleSearch}
+                  onChange={(event) => setScheduleSearch(event.target.value)}
+                  placeholder="Cari kelas pertandingan..."
+                  className="pl-9"
+                  aria-label="Cari kelas pertandingan di jadwal"
+                />
+              </div>
+              <div className="w-full sm:w-52">
+                <label htmlFor="schedule-tatami-filter" className="field-label">
+                  Filter tatami
+                </label>
+                <Select
+                  id="schedule-tatami-filter"
+                  value={activeScheduleTatami}
+                  onChange={(event) => setScheduleTatamiFilter(event.target.value)}
+                  aria-label="Filter tatami"
+                >
+                  <option value="all">Semua tatami</option>
+                  {scheduleTatamiOptions.map((tatami) => (
+                    <option key={tatami} value={tatami}>
+                      Tatami {tatami}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
           </div>
 
@@ -1222,8 +1319,10 @@ export function CompetitionPage() {
                     className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-paper-soft/55 px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[11.5px] font-semibold text-ink">{event.name}</p>
-                      <p className="truncate text-[9.5px] uppercase tracking-wider text-slate-400">
+                      <p className="break-words text-[11.5px] font-semibold leading-snug text-ink">
+                        {event.name}
+                      </p>
+                      <p className="break-words text-[9.5px] uppercase tracking-wider text-slate-400">
                         {eventMeta(event)}
                       </p>
                     </div>
@@ -1272,8 +1371,16 @@ export function CompetitionPage() {
             ) : (
               <EmptyState
                 icon={Search}
-                title="Kelas tidak ditemukan"
-                description="Tidak ada nomor yang cocok dengan kata kunci. Coba kata kunci lain."
+                title={
+                  activeScheduleTatami !== 'all'
+                    ? `Kelas tidak ditemukan di Tatami ${activeScheduleTatami}`
+                    : 'Kelas tidak ditemukan'
+                }
+                description={
+                  scheduleSearchTerm
+                    ? 'Tidak ada nomor yang cocok dengan kata kunci dan filter tatami. Coba kata kunci atau pilih tatami lain.'
+                    : 'Tidak ada nomor yang cocok dengan filter tatami. Pilih tatami lain.'
+                }
               />
             )
           ) : (
@@ -1319,7 +1426,7 @@ export function CompetitionPage() {
                           <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
                             Kelas di tatami ini
                           </p>
-                          <p className="truncate text-[11px] font-semibold text-slate-600">
+                          <p className="break-words text-[11px] font-semibold text-slate-600">
                             {tatamiEvents.length} nomor · {list.length} pertandingan
                           </p>
                         </div>
@@ -1339,7 +1446,7 @@ export function CompetitionPage() {
                               key={eventId}
                               className="flex items-center gap-2 rounded-lg border border-line bg-white py-1 pl-2.5 pr-1"
                             >
-                              <span className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                              <span className="min-w-0 flex-1 break-words text-[10px] font-semibold uppercase leading-snug tracking-[0.04em] text-slate-600">
                                 {eventName}
                               </span>
                               <select
@@ -1445,7 +1552,7 @@ export function CompetitionPage() {
                                 {blockIndex + 1}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-[11px] font-semibold text-ink">
+                                <p className="break-words text-[11px] font-semibold leading-snug text-ink">
                                   {block.eventName}
                                 </p>
                                 <p className="text-[9px] uppercase tracking-wider text-slate-400">
@@ -1794,20 +1901,47 @@ export function CompetitionPage() {
             </Card>
 
             {user?.role === 'admin' ? (
-              <Card className="border-red-200 p-5">
-                <div className="flex items-center gap-2">
-                  <Trash2 className="size-5 text-aka" />
-                  <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+              <>
+                <Card className="border-amber-200 p-5">
+                  <div className="flex items-center gap-2">
+                    <RotateCcw className="size-5 text-amber-600" />
+                    <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                      Reset pertandingan
+                    </h2>
+                  </div>
+                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-500">
+                    Kembalikan jadwal, hasil pertandingan, atau bagan ke kondisi awal tanpa
+                    menghapus peserta. Pilih bagian yang ingin direset terlebih dahulu.
+                  </p>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    icon={RotateCcw}
+                    className="mt-3"
+                    onClick={() => {
+                      setResetSelection({ schedule: false, results: false, draws: false });
+                      setResetOpen(true);
+                    }}
+                  >
+                    Reset pertandingan
+                  </Button>
+                </Card>
+
+                <Card className="border-red-200 p-5">
+                  <div className="flex items-center gap-2">
+                    <Trash2 className="size-5 text-aka" />
+                    <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                      Hapus kompetisi
+                    </h2>
+                  </div>
+                  <p className="mt-1.5 text-[11.5] leading-relaxed text-slate-500">
+                    Seluruh nomor, peserta, bagan, dan hasil pada kompetisi ini akan dihapus permanen.
+                  </p>
+                  <Button variant="danger" size="sm" className="mt-3" onClick={() => setDeleteCompetitionOpen(true)}>
                     Hapus kompetisi
-                  </h2>
-                </div>
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-500">
-                  Seluruh nomor, peserta, bagan, dan hasil pada kompetisi ini akan dihapus permanen.
-                </p>
-                <Button variant="danger" size="sm" className="mt-3" onClick={() => setDeleteCompetitionOpen(true)}>
-                  Hapus kompetisi
-                </Button>
-              </Card>
+                  </Button>
+                </Card>
+              </>
             ) : null}
           </div>
         </div>
@@ -1914,6 +2048,95 @@ export function CompetitionPage() {
       >
         Semua data kompetisi — nomor, peserta, bagan, jadwal, dan hasil — akan dihapus permanen.
       </ConfirmDialog>
+
+      <Modal
+        open={resetOpen}
+        onClose={() => {
+          if (!resetCompetitionMutation.isPending) setResetOpen(false);
+        }}
+        title="Reset pertandingan"
+        description="Centang bagian yang ingin direset. Tindakan ini tidak dapat dibatalkan."
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => setResetOpen(false)}
+              disabled={resetCompetitionMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              variant="danger"
+              icon={RotateCcw}
+              loading={resetCompetitionMutation.isPending}
+              disabled={!hasResetSelection}
+              onClick={() => resetCompetitionMutation.mutate(resetSelection)}
+            >
+              Reset yang dipilih
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-2.5">
+          {resetOptions.map((option) => {
+            const checked = resetSelection[option.key];
+            return (
+              <label
+                key={option.key}
+                className={clsx(
+                  'flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition',
+                  checked
+                    ? 'border-amber-300 bg-amber-50/70'
+                    : 'border-line bg-paper-soft/55 hover:border-slate-300 hover:bg-white',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-ink"
+                  checked={checked}
+                  disabled={resetCompetitionMutation.isPending}
+                  onChange={(event) =>
+                    setResetSelection((previous) => ({
+                      ...previous,
+                      [option.key]: event.target.checked,
+                    }))
+                  }
+                />
+                <span className="min-w-0">
+                  <span className="block text-[12px] font-semibold text-ink">{option.title}</span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                    {option.description}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+
+        {hasResetSelection ? (
+          <div className="mt-4 flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-600" />
+            <div className="min-w-0 text-[11.5px] leading-relaxed text-red-900">
+              <p className="font-bold">Bagian yang akan direset:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {resetOptions
+                  .filter((option) => resetSelection[option.key])
+                  .map((option) => (
+                    <li key={option.key}>{option.title}</li>
+                  ))}
+              </ul>
+              <p className="mt-2">
+                Peserta, data atlet, dan pengaturan nomor tidak ikut terhapus. Pertandingan yang
+                sedang berjalan harus diselesaikan atau dibatalkan terlebih dahulu.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-4 rounded-xl border border-dashed border-line bg-paper-soft px-3 py-3 text-[11.5px] text-slate-500">
+            Pilih minimal satu bagian yang ingin direset sebelum melanjutkan.
+          </p>
+        )}
+      </Modal>
     </div>
   );
 }
