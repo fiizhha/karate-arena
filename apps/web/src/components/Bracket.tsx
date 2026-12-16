@@ -550,7 +550,7 @@ export function BracketBoard({
               aria-controls={`bracket-${item.value}`}
               onClick={() => setActiveTab(item.value)}
               className={clsx(
-                'flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-bold uppercase tracking-[0.08em] transition',
+                'flex min-w-0 items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[10.5px] font-bold uppercase tracking-[0.06em] transition',
                 activeTab === item.value
                   ? 'bg-ink text-white shadow-sm'
                   : 'text-slate-600 hover:bg-white',
@@ -560,10 +560,8 @@ export function BracketBoard({
               {item.count != null ? (
                 <span
                   className={clsx(
-                    'shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold tabular-nums',
-                    activeTab === item.value
-                      ? 'bg-white/15 text-white/75'
-                      : 'bg-white text-slate-400 ring-1 ring-line',
+                    'shrink-0 text-[9.5px] font-semibold tabular-nums',
+                    activeTab === item.value ? 'text-white/60' : 'text-slate-400',
                   )}
                 >
                   {item.count}
