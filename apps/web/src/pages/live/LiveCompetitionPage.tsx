@@ -33,7 +33,7 @@ import type {
   PublicResultRow,
 } from '../../lib/types';
 import { Brand } from '../../components/Brand';
-import { BracketView } from '../../components/Bracket';
+import { BracketBoard } from '../../components/Bracket';
 import { EventStatusBadge, MatchStatusBadge, MedalBadge } from '../../components/StatusBadge';
 import { Badge, Card, EmptyState, Spinner } from '../../components/ui';
 
@@ -847,7 +847,7 @@ export function LiveCompetitionPage() {
                       />
                     ) : (
                       <div className="rounded-2xl border border-line bg-paper-soft/55 p-3 sm:p-4">
-                        <BracketView matches={bracketQuery.data?.matches ?? []} dense />
+                        <BracketBoard matches={bracketQuery.data?.matches ?? []} dense />
                       </div>
                     )}
 

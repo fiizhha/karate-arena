@@ -62,6 +62,15 @@ describe('drawSlots', () => {
     expect(result.slots[1].entry).toBeNull();
   });
 
+  it('protects every explicit seed when the seed count is omitted', () => {
+    const list = entries(11);
+    list[0].seed = 1;
+    list[1].seed = 2;
+    const result = drawSlots(list, { random: () => 0.3, separateClubs: false });
+    expect(result.slots[0].entry?.entryId).toBe('e1');
+    expect(result.slots[8].entry?.entryId).toBe('e2');
+  });
+
   it('tries to separate clubs in the first round', () => {
     const list = [
       { entryId: '1', athleteId: 'a1', name: 'A1', contingent: 'Merah' },

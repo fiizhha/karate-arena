@@ -2,8 +2,8 @@ import { and, asc, count, desc, eq, getTableColumns, inArray, sql } from 'drizzl
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { getDb } from '../db';
-import { athletes, competitions, contingents, entries, events } from '../db/schema';
-import { badRequest, notFound } from '../lib/http';
+import { athletes, competitions, contingents, draws, entries, events } from '../db/schema';
+import { badRequest, conflict, notFound } from '../lib/http';
 import { newId } from '../lib/ids';
 import { emitCompetition, emitEvent } from '../realtime';
 import { placeEventOnTatami } from '../lib/schedule-service';
@@ -54,6 +54,10 @@ const eventPatchSchema = eventSchema.partial();
 const entrySchema = z.object({
   athleteIds: z.array(z.string().min(1)).min(1, 'Pilih minimal satu atlet.'),
   seed: z.number().int().min(1).optional().nullable(),
+});
+
+const entryPatchSchema = z.object({
+  seed: z.number().int().min(1).max(128).nullable(),
 });
 
 export function slugify(value: string): string {
@@ -401,6 +405,48 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     }
     reply.code(201);
     return { added: inserted.length, entryIds: inserted };
+  });
+
+  app.patch('/entries/:id', { preHandler: app.requireAdmin }, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = entryPatchSchema.parse(request.body);
+    const db = await getDb();
+    const [entry] = await db
+      .select({ id: entries.id, eventId: entries.eventId })
+      .from(entries)
+      .where(eq(entries.id, id))
+      .limit(1);
+    if (!entry) notFound('Peserta tidak ditemukan.');
+
+    const [published] = await db
+      .select({ id: draws.id })
+      .from(draws)
+      .where(and(eq(draws.eventId, entry.eventId), eq(draws.status, 'published')))
+      .limit(1);
+    if (published) {
+      conflict('Bagan sudah terbit. Reset bagan untuk mengubah unggulan.');
+    }
+
+    if (body.seed != null) {
+      const [duplicate] = await db
+        .select({ id: entries.id })
+        .from(entries)
+        .where(and(eq(entries.eventId, entry.eventId), eq(entries.seed, body.seed)))
+        .limit(1);
+      if (duplicate && duplicate.id !== id) {
+        conflict(`Nomor unggulan #${body.seed} sudah dipakai peserta lain.`);
+      }
+      const [total] = await db
+        .select({ value: count() })
+        .from(entries)
+        .where(eq(entries.eventId, entry.eventId));
+      if (body.seed > Number(total?.value ?? 0)) {
+        badRequest(`Nomor unggulan tidak boleh melebihi jumlah peserta (${total?.value ?? 0}).`);
+      }
+    }
+
+    await db.update(entries).set({ seed: body.seed }).where(eq(entries.id, id));
+    return { ok: true, seed: body.seed };
   });
 
   app.delete('/entries/:id', { preHandler: app.requireAdmin }, async (request) => {

@@ -15,6 +15,16 @@ function isByeMatch(match: MatchRow): boolean {
   return match.status === 'walkover' || match.status === 'empty';
 }
 
+function participantCount(matches: MatchRow[]): number {
+  const ids = new Set<string>();
+  for (const match of matches) {
+    if (match.round !== 0) continue;
+    if (match.a) ids.add(match.a.entryId);
+    if (match.b) ids.add(match.b.entryId);
+  }
+  return ids.size;
+}
+
 function isWaitingMatch(match: MatchRow): boolean {
   return !match.isBronze && !isByeMatch(match) && !(match.a && match.b);
 }
@@ -258,11 +268,13 @@ export function BracketView({
   onMatchClick,
   className,
   dense = false,
+  championLabel = 'Juara',
 }: {
   matches: MatchRow[];
   onMatchClick?: (match: MatchRow) => void;
   className?: string;
   dense?: boolean;
+  championLabel?: string;
 }) {
   const cardW = dense ? 200 : CARD_W;
   const cardH = CARD_H;
@@ -399,7 +411,7 @@ export function BracketView({
             style={{ left: championX, width: cardW }}
           >
             <span className="inline-flex items-center gap-1.5 rounded-sm bg-amber-50 px-2 py-1 ring-1 ring-amber-200">
-              <Trophy className="size-3" /> Juara
+              <Trophy className="size-3" /> {championLabel}
             </span>
           </div>
 
@@ -452,6 +464,133 @@ export function BracketView({
           </div>
           <MatchStatusBadge status={bronzeMatch.status} />
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+const POOL_THRESHOLD = 32;
+
+/**
+ * Splits a bracket with more than 32 participants into two pools that meet in
+ * the overall final. The draw itself stays a normal single-elimination bracket;
+ * this only splits the drawing at the halfway point of every round so each pool
+ * fits on screen. The pool finals feed the same final and medals.
+ */
+export function BracketBoard({
+  matches,
+  onMatchClick,
+  className,
+  dense = false,
+}: {
+  matches: MatchRow[];
+  onMatchClick?: (match: MatchRow) => void;
+  className?: string;
+  dense?: boolean;
+}) {
+  const main = matches
+    .filter((match) => !match.isBronze)
+    .sort((a, b) => a.round - b.round || a.index - b.index);
+  const total = participantCount(matches);
+  const rounds = main.length > 0 ? Math.max(...main.map((match) => match.round)) + 1 : 0;
+  const usePools = total > POOL_THRESHOLD && rounds >= 2;
+
+  if (!usePools) {
+    return (
+      <BracketView matches={matches} onMatchClick={onMatchClick} className={className} dense={dense} />
+    );
+  }
+
+  const cardW = dense ? 200 : CARD_W;
+  const cardH = CARD_H;
+  const poolRounds = rounds - 1;
+  const poolSlotCount = 2 ** poolRounds;
+  const finalMatch =
+    main.find((match) => match.round === rounds - 1 && match.index === 0) ?? null;
+  const bronzeMatch = matches.find((match) => match.isBronze) ?? null;
+
+  const pools: MatchRow[][] = [[], []];
+  for (const match of main) {
+    if (match.round >= poolRounds) continue;
+    const half = 2 ** (rounds - 2 - match.round);
+    pools[match.index < half ? 0 : 1].push(match);
+  }
+
+  return (
+    <div className={clsx('space-y-5', className)}>
+      {pools.map((poolMatches, index) => {
+        const label = index === 0 ? 'Pool A' : 'Pool B';
+        return (
+          <section key={label} aria-label={label}>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-7 place-items-center rounded-lg bg-ink text-[11px] font-bold text-white">
+                  {label.slice(-1)}
+                </span>
+                <div>
+                  <p className="eyebrow">{label}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {participantCount(poolMatches)} peserta • {poolSlotCount} slot
+                  </p>
+                </div>
+              </div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                Juara pool maju ke final
+              </p>
+            </div>
+            <div className="rounded-xl border border-line bg-white/70 p-2 sm:p-3">
+              <BracketView
+                matches={poolMatches}
+                onMatchClick={onMatchClick}
+                dense={dense}
+                championLabel={`Juara ${label}`}
+              />
+            </div>
+          </section>
+        );
+      })}
+
+      {finalMatch ? (
+        <section aria-label="Final">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-7 place-items-center rounded-lg bg-amber-500 text-[11px] font-bold text-white">
+                <Trophy className="size-3.5" />
+              </span>
+              <div>
+                <p className="eyebrow">Final</p>
+                <p className="text-[11px] text-slate-500">Juara Pool A vs Juara Pool B</p>
+              </div>
+            </div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700">
+              Perebutan juara umum
+            </p>
+          </div>
+          <div className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-2 sm:grid-cols-2 sm:p-3">
+            <div>
+              <p className="mb-1.5 px-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-700">
+                Final
+              </p>
+              <BracketMatchCard
+                match={finalMatch}
+                onClick={onMatchClick}
+                style={{ width: '100%', maxWidth: cardW, height: cardH }}
+              />
+            </div>
+            {bronzeMatch ? (
+              <div>
+                <p className="mb-1.5 px-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                  Perebutan Juara 3
+                </p>
+                <BracketMatchCard
+                  match={bronzeMatch}
+                  onClick={onMatchClick}
+                  style={{ width: '100%', maxWidth: cardW, height: cardH }}
+                />
+              </div>
+            ) : null}
+          </div>
+        </section>
       ) : null}
     </div>
   );

@@ -15,6 +15,72 @@ export function isSchedulableMatchStatus(status: string): boolean {
   return !SKIPPED_STATUSES.includes(status as MatchStatus);
 }
 
+interface QueueMatch {
+  id: string;
+  round: number;
+  index: number;
+  isBronze: boolean;
+  status: string;
+}
+
+/**
+ * A match in round r+1 is fed by one match in round r: index / 2. Walkovers can
+ * skip a round entirely, so check the whole feeder range instead of only the
+ * direct parent.
+ */
+function isFedBy(feeder: QueueMatch, match: QueueMatch): boolean {
+  if (match.round <= feeder.round) return false;
+  const span = 2 ** (match.round - feeder.round);
+  const start = match.index * span;
+  return feeder.index >= start && feeder.index < start + span;
+}
+
+/**
+ * Order a single event's matches so an athlete who just won does not step back
+ * onto the tatami immediately when another match at the same round can run
+ * first. The final is left as the last match; there is no alternative there.
+ * Match numbers and bracket positions are not changed, only the queue order.
+ */
+export function orderMatchesForQueue<T extends QueueMatch>(rows: T[]): T[] {
+  const main = rows
+    .filter((row) => !row.isBronze)
+    .sort((a, b) => a.round - b.round || a.index - b.index);
+  const bronze = rows
+    .filter((row) => row.isBronze)
+    .sort((a, b) => a.round - b.round || a.index - b.index);
+  if (main.length === 0) return [...bronze];
+
+  const finalRound = Math.max(...main.map((row) => row.round));
+  const byRound = new Map<number, T[]>();
+  for (const row of main) {
+    const list = byRound.get(row.round);
+    if (list) list.push(row);
+    else byRound.set(row.round, [row]);
+  }
+
+  const ordered: T[] = [];
+  let previous: T | null = null;
+  for (let round = 0; round <= finalRound; round += 1) {
+    const list = (byRound.get(round) ?? []).sort((a, b) => a.index - b.index);
+    if (list.length === 0) continue;
+    const feeder = previous;
+    if (feeder && round > 0 && round < finalRound && list.length > 1) {
+      if (isFedBy(feeder, list[0])) {
+        const alternative = list.findIndex((match) => !isFedBy(feeder, match));
+        if (alternative > 0) {
+          const [next] = list.splice(alternative, 1);
+          list.unshift(next);
+        }
+      }
+    }
+    ordered.push(...list);
+    previous = list[list.length - 1] ?? previous;
+  }
+
+  ordered.push(...bronze);
+  return ordered;
+}
+
 async function competitionOrderStart(
   db: Db,
   competitionId: string,
@@ -68,19 +134,15 @@ export async function placeEventOnTatami(
   }
 
   const start = await competitionOrderStart(db, event.competitionId, tatami, eventId);
-  let order = start;
+  const queue = orderMatchesForQueue(
+    eventMatches.filter((match) => isSchedulableMatchStatus(match.status)),
+  );
+  const orderById = new Map(queue.map((match, index) => [match.id, start + index + 1]));
   for (const match of eventMatches) {
-    if (!isSchedulableMatchStatus(match.status)) {
-      await db
-        .update(matches)
-        .set({ tatami, orderNo: null, updatedAt: new Date() })
-        .where(eq(matches.id, match.id));
-      continue;
-    }
-    order += 1;
+    const orderNo = orderById.get(match.id) ?? null;
     await db
       .update(matches)
-      .set({ tatami, orderNo: order, updatedAt: new Date() })
+      .set({ tatami, orderNo, updatedAt: new Date() })
       .where(eq(matches.id, match.id));
   }
   await db.update(events).set({ tatami }).where(eq(events.id, eventId));
@@ -111,6 +173,10 @@ export async function autoOrderTatami(
   const rows = await db
     .select({
       id: matches.id,
+      eventId: matches.eventId,
+      round: matches.round,
+      index: matches.index,
+      isBronze: matches.isBronze,
       status: matches.status,
     })
     .from(matches)
@@ -128,13 +194,21 @@ export async function autoOrderTatami(
       asc(matches.matchNo),
     );
 
-  for (let index = 0; index < rows.length; index += 1) {
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const group = groups.get(row.eventId);
+    if (group) group.push(row);
+    else groups.set(row.eventId, [row]);
+  }
+  const ordered = [...groups.values()].flatMap((group) => orderMatchesForQueue(group));
+
+  for (let index = 0; index < ordered.length; index += 1) {
     await db
       .update(matches)
       .set({ orderNo: index + 1, updatedAt: new Date() })
-      .where(eq(matches.id, rows[index].id));
+      .where(eq(matches.id, ordered[index].id));
   }
-  return rows.length;
+  return ordered.length;
 }
 
 /** Simpan urutan manual hasil geser operator/admin untuk satu tatami. */

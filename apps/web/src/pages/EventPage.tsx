@@ -49,7 +49,7 @@ import type {
   SheetExportResult,
   ThirdPlaceMode,
 } from '../lib/types';
-import { BracketView } from '../components/Bracket';
+import { BracketBoard } from '../components/Bracket';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DrawStatusBadge, EventStatusBadge, MatchStatusBadge, MedalBadge } from '../components/StatusBadge';
 import {
@@ -118,7 +118,6 @@ export function EventPage() {
   const [sheetNotConfigured, setSheetNotConfigured] = useState(false);
   const [drawForm, setDrawForm] = useState({
     size: '',
-    seededCount: '0',
     separateClubs: true,
     publish: true,
   });
@@ -150,6 +149,7 @@ export function EventPage() {
   });
   const event = eventQuery.data?.event;
   const entries = eventQuery.data?.entries ?? [];
+  const seededEntries = entries.filter((entry) => entry.seed != null);
 
   const drawQuery = useQuery({
     queryKey: ['draw', eventId],
@@ -217,7 +217,6 @@ export function EventPage() {
         method: 'POST',
         body: JSON.stringify({
           size: drawForm.size ? Number(drawForm.size) : null,
-          seededCount: Number(drawForm.seededCount) || 0,
           separateClubs: drawForm.separateClubs,
           publish: drawForm.publish,
           force,
@@ -259,6 +258,24 @@ export function EventPage() {
       invalidateAll();
       setRemoveEntry(null);
       toast('Peserta dikeluarkan dari nomor.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const seedMutation = useMutation({
+    mutationFn: ({ entryId, seed }: { entryId: string; seed: number | null }) =>
+      api(`/entries/${entryId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ seed }),
+      }),
+    onSuccess: (_data, variables) => {
+      invalidateAll();
+      toast(
+        variables.seed == null
+          ? 'Unggulan peserta dihapus.'
+          : `Peserta ditandai unggulan #${variables.seed}.`,
+        { tone: 'success' },
+      );
     },
     onError: (error) => toast(formatApiError(error), { tone: 'error' }),
   });
@@ -524,9 +541,11 @@ export function EventPage() {
                     </div>
                   </div>
                   <p className="mt-3 max-w-xl text-[12px] leading-relaxed text-slate-500">
-                    Peserta akan diacak dengan unggulan ditempatkan pada posisi standar. Bye
-                    diberikan ke unggulan teratas, dan atlet dari kontingen yang sama diusahakan
-                    tidak bertemu di babak pertama.
+                    {seededEntries.length > 0
+                      ? `${seededEntries.length} peserta ditandai unggulan. Unggulan ditempatkan pada posisi standar dan menerima bye lebih dulu; peserta lain diacak.`
+                      : 'Belum ada peserta yang ditandai unggulan. Semua peserta diacak; bye diberikan ke posisi teratas undian.'}{' '}
+                    Atlet dari kontingen yang sama diusahakan tidak bertemu di babak pertama.
+                    Unggulan diatur dari tab Peserta.
                   </p>
 
                   {entries.length < 2 ? (
@@ -536,46 +555,35 @@ export function EventPage() {
                     </div>
                   ) : (
                     <div className="mt-5 grid gap-4">
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <Field
-                          label="Ukuran bagan"
-                          htmlFor="draw-size"
-                          hint={`${entries.length} peserta terdaftar. Kosongkan untuk otomatis.`}
+                      <Field
+                        label="Ukuran bagan"
+                        htmlFor="draw-size"
+                        hint={
+                          entries.length > 32
+                            ? `${entries.length} peserta terdaftar. Bagan dibagi menjadi 2 pool.`
+                            : `${entries.length} peserta terdaftar. Kosongkan untuk otomatis.`
+                        }
+                      >
+                        <Select
+                          id="draw-size"
+                          value={drawForm.size}
+                          onChange={(event) =>
+                            setDrawForm({ ...drawForm, size: event.target.value })
+                          }
                         >
-                          <Select
-                            id="draw-size"
-                            value={drawForm.size}
-                            onChange={(event) =>
-                              setDrawForm({ ...drawForm, size: event.target.value })
-                            }
-                          >
-                            <option value="">Otomatis</option>
-                            {[4, 8, 16, 32, 64, 128]
-                              .filter((size) => size >= entries.length)
-                              .map((size) => (
-                                <option key={size} value={size}>
-                                  {size} slot
-                                </option>
-                              ))}
-                          </Select>
-                        </Field>
-                        <Field
-                          label="Jumlah unggulan"
-                          htmlFor="draw-seeds"
-                          hint="Unggulan menerima bye lebih dulu."
-                        >
-                          <Input
-                            id="draw-seeds"
-                            type="number"
-                            min={0}
-                            max={Math.min(entries.length, 32)}
-                            value={drawForm.seededCount}
-                            onChange={(event) =>
-                              setDrawForm({ ...drawForm, seededCount: event.target.value })
-                            }
-                          />
-                        </Field>
-                      </div>
+                          <option value="">Otomatis</option>
+                          {[4, 8, 16, 32, 64, 128]
+                            .filter((size) => size >= entries.length)
+                            .map((size) => (
+                              <option key={size} value={size}>
+                                {size} slot
+                                {entries.length > 32 && size > 32
+                                  ? ` (2 pool × ${size / 2})`
+                                  : ''}
+                              </option>
+                            ))}
+                        </Select>
+                      </Field>
                       <label className="flex items-start gap-3 rounded-xl border border-line bg-paper-soft p-3.5">
                         <input
                           type="checkbox"
@@ -715,7 +723,7 @@ export function EventPage() {
                 </div>
 
                 <div className="rounded-2xl border border-line bg-paper-soft/55 p-3 sm:p-4">
-                  <BracketView
+                  <BracketBoard
                     matches={matches}
                     onMatchClick={(match) => setSelectedMatch(match)}
                   />
@@ -838,6 +846,11 @@ export function EventPage() {
               <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                 Peserta nomor
               </h2>
+              <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-slate-500">
+                {entriesLocked
+                  ? 'Unggulan terkunci karena bagan sudah terbit. Reset bagan untuk mengubahnya.'
+                  : 'Atur unggulan lewat kolom Unggulan. Nomor #1 mendapat posisi teratas dan bye lebih dulu; semua peserta tetap diundi.'}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {entriesLocked ? (
@@ -899,10 +912,45 @@ export function EventPage() {
                       </td>
                       <td className="text-[11.5px] text-slate-600">{entry.contingent ?? '—'}</td>
                       <td>
-                        {entry.seed ? (
-                          <Badge tone="gold">#{entry.seed}</Badge>
+                        {entriesLocked ? (
+                          entry.seed ? (
+                            <Badge tone="gold">#{entry.seed}</Badge>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">—</span>
+                          )
                         ) : (
-                          <span className="text-[11px] text-slate-400">—</span>
+                          <select
+                            value={entry.seed ?? ''}
+                            disabled={seedMutation.isPending}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              seedMutation.mutate({
+                                entryId: entry.entryId,
+                                seed: value ? Number(value) : null,
+                              });
+                            }}
+                            className="h-8 w-20 rounded-lg border border-line bg-white px-2 text-[11px] font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+                            aria-label={`Unggulan ${entry.name}`}
+                          >
+                            <option value="">—</option>
+                            {Array.from(
+                              { length: Math.max(entries.length, entry.seed ?? 0) },
+                              (_, index) => index + 1,
+                            )
+                              .filter(
+                                (seed) =>
+                                  seed === entry.seed ||
+                                  !entries.some(
+                                    (other) =>
+                                      other.entryId !== entry.entryId && other.seed === seed,
+                                  ),
+                              )
+                              .map((seed) => (
+                                <option key={seed} value={seed}>
+                                  #{seed}
+                                </option>
+                              ))}
+                          </select>
                         )}
                       </td>
                       <td>

@@ -7,6 +7,7 @@ import * as schema from '../db/schema';
 import {
   assertMatchQueueHead,
   autoOrderTatami,
+  orderMatchesForQueue,
   placeEventOnTatami,
   reorderTatami,
   scheduleRows,
@@ -66,6 +67,59 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await client.close();
+});
+
+describe('queue rest order', () => {
+  const row = (id: string, round: number, index: number, extra: { isBronze?: boolean; status?: string } = {}) => ({
+    id,
+    round,
+    index,
+    isBronze: extra.isBronze ?? false,
+    status: extra.status ?? 'pending',
+  });
+
+  it('moves the other semifinal first when byes leave one real first-round match', () => {
+    // 5 entrants in an 8 bracket: M1/M3/M4 are byes, so M2 is the only real
+    // first-round match and M5 (semi 1) would otherwise follow it immediately.
+    const ordered = orderMatchesForQueue([
+      row('m7', 2, 0),
+      row('m5', 1, 0),
+      row('m2', 0, 1),
+      row('m6', 1, 1),
+    ]);
+    expect(ordered.map((match) => match.id)).toEqual(['m2', 'm6', 'm5', 'm7']);
+  });
+
+  it('keeps a full bracket in round order and leaves the final last', () => {
+    const rows = [
+      row('m1', 0, 0),
+      row('m2', 0, 1),
+      row('m3', 0, 2),
+      row('m4', 0, 3),
+      row('m5', 1, 0),
+      row('m6', 1, 1),
+      row('m7', 2, 0),
+    ];
+    expect(orderMatchesForQueue(rows).map((match) => match.id)).toEqual([
+      'm1',
+      'm2',
+      'm3',
+      'm4',
+      'm5',
+      'm6',
+      'm7',
+    ]);
+  });
+
+  it('places the bronze match after the final', () => {
+    const ordered = orderMatchesForQueue([
+      row('bronze', 3, 0, { isBronze: true }),
+      row('final', 2, 0),
+      row('semi-a', 1, 0),
+      row('semi-b', 1, 1),
+    ]);
+    expect(ordered.map((match) => match.id)).toEqual(['semi-a', 'semi-b', 'final', 'bronze']);
+  });
 });
 
 describe('tatami scheduling', () => {

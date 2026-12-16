@@ -14,7 +14,6 @@ import { emitEvent } from '../realtime';
 const drawSchema = z.object({
   size: z.number().int().min(2).max(128).optional().nullable(),
   separateClubs: z.boolean().optional(),
-  seededCount: z.number().int().min(0).max(32).optional(),
   publish: z.boolean().optional(),
   force: z.boolean().optional(),
 });
@@ -131,7 +130,6 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
         {
           size: body.size ?? event.bracketSize ?? undefined,
           separateClubs: body.separateClubs ?? true,
-          seededCount: body.seededCount,
         },
       );
     } catch (error) {
@@ -162,7 +160,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
         method: 'random',
         settings: {
           separateClubs: body.separateClubs ?? true,
-          seededCount: body.seededCount ?? 0,
+          seededCount: entryList.filter((entry) => entry.seed != null).length,
           bracketSize: result.bracketSize,
         },
         publishedAt: published ? new Date() : null,

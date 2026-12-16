@@ -1,0 +1,66 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { MatchRow } from '../lib/types';
+import { BracketBoard } from './Bracket';
+
+function entry(index: number) {
+  return {
+    entryId: `e${index}`,
+    athleteId: `a${index}`,
+    name: `Atlet ${index}`,
+    contingent: `Kontingen ${index}`,
+    seed: null,
+  };
+}
+
+function bracket(size: number): MatchRow[] {
+  const rounds = Math.log2(size);
+  const rows: MatchRow[] = [];
+  let matchNo = 1;
+  for (let round = 0; round < rounds; round += 1) {
+    const count = size / 2 ** (round + 1);
+    for (let index = 0; index < count; index += 1) {
+      rows.push({
+        id: `m${matchNo}`,
+        eventId: 'evt',
+        round,
+        index,
+        matchNo,
+        isBronze: false,
+        label: `M${matchNo}`,
+        a: round === 0 ? entry(index * 2) : null,
+        b: round === 0 ? entry(index * 2 + 1) : null,
+        winner: null,
+        loser: null,
+        status: 'pending',
+        scoreA: null,
+        scoreB: null,
+        result: null,
+        tatami: null,
+        orderNo: null,
+        startedAt: null,
+        completedAt: null,
+      });
+      matchNo += 1;
+    }
+  }
+  return rows;
+}
+
+describe('BracketBoard', () => {
+  it('splits a 64-slot bracket into two 32-slot pools and a final', () => {
+    const html = renderToStaticMarkup(<BracketBoard matches={bracket(64)} />);
+    expect(html).toContain('Pool A');
+    expect(html).toContain('Pool B');
+    expect(html).toContain('Juara Pool A');
+    expect(html).toContain('Juara Pool B');
+    expect(html).toContain('Juara Pool A vs Juara Pool B');
+    expect(html.match(/32 peserta • 32 slot/g)).toHaveLength(2);
+  });
+
+  it('keeps a 32-slot bracket as a single drawing', () => {
+    const html = renderToStaticMarkup(<BracketBoard matches={bracket(32)} />);
+    expect(html).not.toContain('Pool A');
+    expect(html).toContain('Juara');
+  });
+});

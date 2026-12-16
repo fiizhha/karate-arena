@@ -133,7 +133,11 @@ export function drawSlots(entries: DrawEntryInput[], options: DrawOptions = {}):
   }));
 
   if (size - entries.length > 0) {
-    warnings.push(`${size - entries.length} bye diberikan kepada unggulan teratas.`);
+    warnings.push(
+      explicitSeeds.length > 0
+        ? `${size - entries.length} bye diberikan kepada unggulan teratas.`
+        : `${size - entries.length} bye diberikan ke posisi teratas undian (belum ada unggulan).`,
+    );
   }
 
   if (options.separateClubs !== false) {
