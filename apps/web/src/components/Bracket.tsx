@@ -513,7 +513,14 @@ export function BracketBoard({
   for (const match of main) {
     if (match.round >= poolRounds) continue;
     const half = 2 ** (rounds - 2 - match.round);
-    pools[match.index < half ? 0 : 1].push(match);
+    if (match.index < half) {
+      pools[0].push(match);
+    } else {
+      // BracketView lays cards out by round-local index. Pool B carries the
+      // global index (e.g. 16..31), so shift it back to 0..15 or its cards
+      // would fall outside the positions grid.
+      pools[1].push({ ...match, index: match.index - half });
+    }
   }
 
   return (

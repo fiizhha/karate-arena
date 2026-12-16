@@ -56,6 +56,28 @@ describe('BracketBoard', () => {
     expect(html).toContain('Juara Pool B');
     expect(html).toContain('Juara Pool A vs Juara Pool B');
     expect(html.match(/32 peserta • 32 slot/g)).toHaveLength(2);
+    // Pool B cards use the second half of the bracket, so their global index
+    // must still render inside the pool grid.
+    expect(html).toContain('Atlet 32');
+    expect(html).toContain('Atlet 63');
+  });
+
+  it('renders Pool B cards for a 49-entry bracket', () => {
+    const matches = bracket(64);
+    for (const match of matches) {
+      if (match.round !== 0) continue;
+      // Seven byes in pool A, eight in pool B: 25 + 24 entries.
+      const bye = match.index < 7 || (match.index >= 16 && match.index < 24);
+      if (bye) {
+        match.b = null;
+        match.status = 'walkover';
+      }
+    }
+    const html = renderToStaticMarkup(<BracketBoard matches={matches} />);
+    expect(html).toContain('25 peserta • 32 slot');
+    expect(html).toContain('24 peserta • 32 slot');
+    expect(html).toContain('Atlet 32');
+    expect(html).toContain('Atlet 62');
   });
 
   it('keeps a 32-slot bracket as a single drawing', () => {
