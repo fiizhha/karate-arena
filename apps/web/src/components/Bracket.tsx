@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Trophy } from 'lucide-react';
+import { MoveHorizontal, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { roundLabel } from '@karate/core';
 import type { MatchRow } from '../lib/types';
@@ -470,6 +470,7 @@ export function BracketView({
 }
 
 const POOL_THRESHOLD = 32;
+type PoolTab = 'a' | 'b' | 'final';
 
 /**
  * Splits a bracket with more than 32 participants into two pools that meet in
@@ -488,6 +489,7 @@ export function BracketBoard({
   className?: string;
   dense?: boolean;
 }) {
+  const [activeTab, setActiveTab] = useState<PoolTab>('a');
   const main = matches
     .filter((match) => !match.isBronze)
     .sort((a, b) => a.round - b.round || a.index - b.index);
@@ -523,42 +525,111 @@ export function BracketBoard({
     }
   }
 
+  const tabs: Array<{ value: PoolTab; label: string; count: number | null }> = [
+    { value: 'a', label: 'Pool A', count: participantCount(pools[0]) },
+    { value: 'b', label: 'Pool B', count: participantCount(pools[1]) },
+    { value: 'final', label: 'Final', count: null },
+  ];
+  const tabPanelClass = (value: PoolTab) => clsx(activeTab !== value && 'hidden lg:block');
+
   return (
     <div className={clsx('space-y-5', className)}>
-      {pools.map((poolMatches, index) => {
-        const label = index === 0 ? 'Pool A' : 'Pool B';
-        return (
-          <section key={label} aria-label={label}>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="grid size-7 place-items-center rounded-lg bg-ink text-[11px] font-bold text-white">
-                  {label.slice(-1)}
+      <div className="lg:hidden">
+        <div
+          role="tablist"
+          aria-label="Pilih bagian bagan"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-paper-soft p-1"
+        >
+          {tabs.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              id={`bracket-tab-${item.value}`}
+              aria-selected={activeTab === item.value}
+              aria-controls={`bracket-${item.value}`}
+              onClick={() => setActiveTab(item.value)}
+              className={clsx(
+                'flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-bold uppercase tracking-[0.08em] transition',
+                activeTab === item.value
+                  ? 'bg-ink text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white',
+              )}
+            >
+              <span className="truncate">{item.label}</span>
+              {item.count != null ? (
+                <span
+                  className={clsx(
+                    'shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold tabular-nums',
+                    activeTab === item.value
+                      ? 'bg-white/15 text-white/75'
+                      : 'bg-white text-slate-400 ring-1 ring-line',
+                  )}
+                >
+                  {item.count}
                 </span>
-                <div>
-                  <p className="eyebrow">{label}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {participantCount(poolMatches)} peserta • {poolSlotCount} slot
-                  </p>
-                </div>
+              ) : (
+                <Trophy
+                  className={clsx(
+                    'size-3 shrink-0',
+                    activeTab === item.value ? 'text-amber-300' : 'text-amber-500',
+                  )}
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {[
+        { value: 'a' as const, label: 'Pool A', matches: pools[0] },
+        { value: 'b' as const, label: 'Pool B', matches: pools[1] },
+      ].map((pool) => (
+        <section
+          key={pool.value}
+          id={`bracket-${pool.value}`}
+          role="tabpanel"
+          aria-labelledby={`bracket-tab-${pool.value}`}
+          className={tabPanelClass(pool.value)}
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-7 place-items-center rounded-lg bg-ink text-[11px] font-bold text-white">
+                {pool.label.slice(-1)}
+              </span>
+              <div>
+                <p className="eyebrow">{pool.label}</p>
+                <p className="text-[11px] text-slate-500">
+                  {participantCount(pool.matches)} peserta • {poolSlotCount} slot
+                </p>
               </div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                Juara pool maju ke final
-              </p>
             </div>
-            <div className="rounded-xl border border-line bg-white/70 p-2 sm:p-3">
-              <BracketView
-                matches={poolMatches}
-                onMatchClick={onMatchClick}
-                dense={dense}
-                championLabel={`Juara ${label}`}
-              />
-            </div>
-          </section>
-        );
-      })}
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+              Juara pool maju ke final
+            </p>
+          </div>
+          <p className="mb-2 flex items-center gap-1.5 text-[10px] font-medium text-slate-400 lg:hidden">
+            <MoveHorizontal className="size-3.5 shrink-0" />
+            Geser bagan untuk melihat babak berikutnya
+          </p>
+          <div className="rounded-xl border border-line bg-white/70 p-2 sm:p-3">
+            <BracketView
+              matches={pool.matches}
+              onMatchClick={onMatchClick}
+              dense={dense}
+              championLabel={`Juara ${pool.label}`}
+            />
+          </div>
+        </section>
+      ))}
 
       {finalMatch ? (
-        <section aria-label="Final">
+        <section
+          id="bracket-final"
+          role="tabpanel"
+          aria-labelledby="bracket-tab-final"
+          className={tabPanelClass('final')}
+        >
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="grid size-7 place-items-center rounded-lg bg-amber-500 text-[11px] font-bold text-white">

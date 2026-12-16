@@ -80,9 +80,22 @@ describe('BracketBoard', () => {
     expect(html).toContain('Atlet 62');
   });
 
+  it('offers pool tabs on small screens so Pool B is one tap away', () => {
+    const html = renderToStaticMarkup(<BracketBoard matches={bracket(64)} />);
+    expect(html).toContain('aria-label="Pilih bagian bagan"');
+    expect(html).toContain('aria-controls="bracket-a"');
+    expect(html).toContain('aria-controls="bracket-b"');
+    expect(html).toContain('aria-controls="bracket-final"');
+    expect(html).toContain('id="bracket-a"');
+    expect(html).toContain('id="bracket-b"');
+    expect(html).toContain('id="bracket-final"');
+    expect(html).toContain('Geser bagan untuk melihat babak berikutnya');
+  });
+
   it('keeps a 32-slot bracket as a single drawing', () => {
     const html = renderToStaticMarkup(<BracketBoard matches={bracket(32)} />);
     expect(html).not.toContain('Pool A');
+    expect(html).not.toContain('Pilih bagian bagan');
     expect(html).toContain('Juara');
   });
 });
