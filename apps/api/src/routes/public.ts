@@ -148,6 +148,23 @@ async function publicMatchesForCompetition(db: Db, competitionId: string) {
     .filter((match): match is NonNullable<typeof match> => Boolean(match));
 }
 
+// Keep enough recent/queued matches per tatami so the live page's tatami
+// filter can show a complete list for any tatami while the payload stays small.
+const LIVE_MATCHES_PER_TATAMI = 8;
+
+function takePerTatami<T extends { tatami: number | null }>(matches: T[], limit: number): T[] {
+  const counts = new Map<number, number>();
+  const result: T[] = [];
+  for (const match of matches) {
+    const key = match.tatami ?? 0;
+    const count = counts.get(key) ?? 0;
+    if (count >= limit) continue;
+    counts.set(key, count + 1);
+    result.push(match);
+  }
+  return result;
+}
+
 export async function publicRoutes(app: FastifyInstance): Promise<void> {
   app.get('/public/competitions', async () => {
     const db = await getDb();
@@ -237,14 +254,19 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     const competition = await publicCompetition(db, slug);
     const all = await publicMatchesForCompetition(db, competition.id);
     const live = all.filter((match) => match.status === 'live');
-    const upcoming = all.filter((match) => match.status === 'ready').slice(0, 30);
-    const recent = all
-      .filter((match) => match.status === 'completed')
-      .sort(
-        (a, b) =>
-          (b.completedAt ?? b.updatedAt).getTime() - (a.completedAt ?? a.updatedAt).getTime(),
-      )
-      .slice(0, 8);
+    const upcoming = takePerTatami(
+      all.filter((match) => match.status === 'ready'),
+      LIVE_MATCHES_PER_TATAMI,
+    );
+    const recent = takePerTatami(
+      all
+        .filter((match) => match.status === 'completed')
+        .sort(
+          (a, b) =>
+            (b.completedAt ?? b.updatedAt).getTime() - (a.completedAt ?? a.updatedAt).getTime(),
+        ),
+      LIVE_MATCHES_PER_TATAMI,
+    );
     return { competition, live, upcoming, recent, updatedAt: new Date().toISOString() };
   });
 

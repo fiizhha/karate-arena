@@ -249,7 +249,7 @@ export function LiveCompetitionPage() {
   const liveTatamiOptions = Array.from(
     new Set([
       ...(mainQuery.data?.tatamis ?? []),
-      ...liveMatches
+      ...[...liveMatches, ...upcoming, ...recentMatches]
         .map((match) => match.tatami)
         .filter((value): value is number => value != null),
     ]),
@@ -257,10 +257,13 @@ export function LiveCompetitionPage() {
   const activeLiveTatami = liveTatamiOptions.some((tatami) => String(tatami) === liveTatami)
     ? liveTatami
     : 'all';
-  const visibleLiveMatches =
+  const matchesActiveLiveTatami = (matches: PublicMatch[]) =>
     activeLiveTatami === 'all'
-      ? liveMatches
-      : liveMatches.filter((match) => String(match.tatami) === activeLiveTatami);
+      ? matches
+      : matches.filter((match) => String(match.tatami) === activeLiveTatami);
+  const visibleLiveMatches = matchesActiveLiveTatami(liveMatches);
+  const visibleRecentMatches = matchesActiveLiveTatami(recentMatches);
+  const visibleUpcomingMatches = matchesActiveLiveTatami(upcoming);
 
   // Medalists are grouped by event (the competition class). The dropdown keeps
   // one class on screen instead of mixing every class in the sidebar.
@@ -555,7 +558,8 @@ export function LiveCompetitionPage() {
                 ) : null}
               </div>
 
-              {liveMatches.length > 0 && liveTatamiOptions.length > 1 ? (
+              {liveTatamiOptions.length > 1 &&
+              (liveMatches.length > 0 || upcoming.length > 0 || recentMatches.length > 0) ? (
                 <div className="rounded-2xl border border-line bg-white p-3 sm:p-4">
                   <label htmlFor="live-tatami" className="field-label">
                     Filter tatami
@@ -574,7 +578,8 @@ export function LiveCompetitionPage() {
                     ))}
                   </select>
                   <p className="field-hint">
-                    Tampilkan pertandingan yang sedang berjalan pada tatami tertentu.
+                    Tampilkan pertandingan live, pemenang terbaru, dan antrean berikutnya pada
+                    tatami tertentu.
                   </p>
                 </div>
               ) : null}
@@ -598,11 +603,11 @@ export function LiveCompetitionPage() {
                       langsung muncul di sini.
                     </p>
                   </div>
-                  {upcoming.length > 0 ? (
+                  {visibleUpcomingMatches.length > 0 ? (
                     <div className="border-t border-line p-5">
                       <p className="eyebrow">Berikutnya</p>
                       <div className="mt-3 space-y-2">
-                        {upcoming.slice(0, 6).map((match) => (
+                        {visibleUpcomingMatches.slice(0, 6).map((match) => (
                           <UpcomingRow key={match.id} match={match} />
                         ))}
                       </div>
@@ -615,7 +620,9 @@ export function LiveCompetitionPage() {
                     Tidak ada pertandingan live di Tatami {activeLiveTatami}
                   </h3>
                   <p className="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-slate-500">
-                    Pilih tatami lain atau lihat antrean pertandingan berikutnya di bawah.
+                    {visibleUpcomingMatches.length > 0
+                      ? 'Pilih tatami lain atau lihat antrean pertandingan berikutnya di bawah.'
+                      : 'Pilih tatami lain untuk melihat pertandingan yang sedang berjalan.'}
                   </p>
                 </div>
               ) : (
@@ -626,7 +633,7 @@ export function LiveCompetitionPage() {
                 </div>
               )}
 
-              {recentMatches.length > 0 ? (
+              {visibleRecentMatches.length > 0 ? (
                 <Card className="overflow-hidden p-0">
                   <div className="flex items-center justify-between border-b border-line bg-paper-soft px-5 py-3.5">
                     <div>
@@ -638,14 +645,14 @@ export function LiveCompetitionPage() {
                     <Trophy className="size-5 text-gold" />
                   </div>
                   <div className="divide-y divide-line/60">
-                    {recentMatches.slice(0, 8).map((match) => (
+                    {visibleRecentMatches.slice(0, 8).map((match) => (
                       <DecidedMatchRow key={match.id} match={match} />
                     ))}
                   </div>
                 </Card>
               ) : null}
 
-              {liveMatches.length > 0 && upcoming.length > 0 ? (
+              {liveMatches.length > 0 && visibleUpcomingMatches.length > 0 ? (
                 <Card className="p-5">
                   <div className="flex items-center justify-between">
                     <div>
@@ -654,10 +661,10 @@ export function LiveCompetitionPage() {
                         Pertandingan berikutnya
                       </h3>
                     </div>
-                    <Badge tone="neutral">{upcoming.length} match</Badge>
+                    <Badge tone="neutral">{visibleUpcomingMatches.length} match</Badge>
                   </div>
                   <div className="mt-3 space-y-2">
-                    {upcoming.slice(0, 8).map((match) => (
+                    {visibleUpcomingMatches.slice(0, 8).map((match) => (
                       <UpcomingRow key={match.id} match={match} />
                     ))}
                   </div>
