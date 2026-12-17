@@ -80,7 +80,7 @@ describe('BracketBoard', () => {
     expect(html).toContain('Atlet 62');
   });
 
-  it('offers pool tabs on small screens so Pool B is one tap away', () => {
+  it('offers pool tabs so each section is one tap away', () => {
     const html = renderToStaticMarkup(<BracketBoard matches={bracket(64)} />);
     expect(html).toContain('aria-label="Pilih bagian bagan"');
     expect(html).toContain('aria-controls="bracket-a"');
@@ -90,6 +90,11 @@ describe('BracketBoard', () => {
     expect(html).toContain('id="bracket-b"');
     expect(html).toContain('id="bracket-final"');
     expect(html).toContain('Geser bagan untuk melihat babak berikutnya');
+    // Inactive tabs are hidden on every screen size; only the selected panel
+    // is visible until the user switches tabs.
+    expect(html).not.toMatch(/id="bracket-a"[^>]*hidden/);
+    expect(html).toMatch(/id="bracket-b"[^>]*hidden/);
+    expect(html).toMatch(/id="bracket-final"[^>]*hidden/);
   });
 
   it('keeps a 32-slot bracket as a single drawing', () => {

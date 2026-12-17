@@ -530,15 +530,15 @@ export function BracketBoard({
     { value: 'b', label: 'Pool B', count: participantCount(pools[1]) },
     { value: 'final', label: 'Final', count: null },
   ];
-  const tabPanelClass = (value: PoolTab) => clsx(activeTab !== value && 'hidden lg:block');
+  const tabPanelClass = (value: PoolTab) => clsx(activeTab !== value && 'hidden');
 
   return (
     <div className={clsx('space-y-5', className)}>
-      <div className="lg:hidden">
+      <div>
         <div
           role="tablist"
           aria-label="Pilih bagian bagan"
-          className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-paper-soft p-1"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-paper-soft p-1 sm:max-w-md"
         >
           {tabs.map((item) => (
             <button
@@ -550,7 +550,7 @@ export function BracketBoard({
               aria-controls={`bracket-${item.value}`}
               onClick={() => setActiveTab(item.value)}
               className={clsx(
-                'flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-[10px] font-bold uppercase tracking-[0.02em] transition sm:px-1.5 sm:text-[10.5px] sm:tracking-[0.06em]',
+                'flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-[10px] font-bold uppercase tracking-[0.02em] transition sm:px-1.5 sm:text-[10.5px] sm:tracking-[0.06em] lg:px-2 lg:py-2.5 lg:text-[11.5px] lg:tracking-[0.08em]',
                 activeTab === item.value
                   ? 'bg-ink text-white shadow-sm'
                   : 'text-slate-600 hover:bg-white',
@@ -560,7 +560,7 @@ export function BracketBoard({
               {item.count != null ? (
                 <span
                   className={clsx(
-                    'shrink-0 text-[9.5px] font-semibold tabular-nums',
+                    'shrink-0 text-[9.5px] font-semibold tabular-nums lg:text-[10px]',
                     activeTab === item.value ? 'text-white/60' : 'text-slate-400',
                   )}
                 >
@@ -569,7 +569,7 @@ export function BracketBoard({
               ) : (
                 <Trophy
                   className={clsx(
-                    'size-3 shrink-0',
+                    'size-3 shrink-0 lg:size-3.5',
                     activeTab === item.value ? 'text-amber-300' : 'text-amber-500',
                   )}
                 />
