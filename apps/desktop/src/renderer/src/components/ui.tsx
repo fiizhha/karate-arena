@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { AlertTriangle, CheckCircle2, Info, Loader2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Loader2, Lock, X } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import type { MatchStatus } from '@karate/core';
 
@@ -195,5 +195,19 @@ export function SectionLabel({ children, className }: { children: ReactNode; cla
     >
       {children}
     </p>
+  );
+}
+
+export function ReadOnlyBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={clsx(
+        'inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-slate-600 ring-1 ring-line',
+        className,
+      )}
+    >
+      <Lock className="size-2.5" aria-hidden="true" />
+      Hanya baca
+    </span>
   );
 }

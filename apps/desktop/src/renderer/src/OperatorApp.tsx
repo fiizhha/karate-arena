@@ -296,16 +296,19 @@ export function OperatorApp() {
     [handleRecordResult],
   );
 
+  // Every published match (including byes and waiting slots) feeds the
+  // read-only bracket, schedule, and medal views.
+  const allMatches = useMemo(
+    () => buildMatches(pack).map((match) => applyOverride(match, overrides[match.id])),
+    [pack, overrides],
+  );
+
   const matches = useMemo(
     () =>
-      sortMatches(
-        buildMatches(pack)
-          .map((match) => applyOverride(match, overrides[match.id]))
-          // Hide BYEs and matches whose participants are still TBD; they are not
-          // actionable for the tatami operator and only add noise to the schedule.
-          .filter((match) => match.a && match.b),
-      ),
-    [pack, overrides],
+      // Hide BYEs and matches whose participants are still TBD; they are not
+      // actionable for the tatami operator and only add noise to the schedule.
+      sortMatches(allMatches.filter((match) => match.a && match.b)),
+    [allMatches],
   );
 
   if (!session) {
@@ -328,6 +331,7 @@ export function OperatorApp() {
       session={session}
       pack={pack}
       matches={matches}
+      allMatches={allMatches}
       online={online}
       queueCount={queue.length}
       lastSync={lastSync}

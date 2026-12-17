@@ -5,7 +5,9 @@ import {
   Check,
   CloudOff,
   Flag,
+  LayoutGrid,
   LogOut,
+  Medal,
   MonitorPlay,
   Moon,
   Radio,
@@ -29,12 +31,35 @@ import type { DesktopPrefs } from '../lib/prefs';
 import { playAtoshiCue, playTimeUpCue, unlockAudio } from '../lib/sound';
 import { MatchControl } from '../components/MatchControl';
 import { CompletedMatch } from '../components/CompletedMatch';
-import { Brand, Button, DisciplinePill, SectionLabel, StatusPill, Toast, type ToastTone } from '../components/ui';
+import { ReadonlyBracket } from '../components/ReadonlyBracket';
+import { ReadonlyMedals } from '../components/ReadonlyMedals';
+import { ReadonlySchedule } from '../components/ReadonlySchedule';
+import {
+  Brand,
+  Button,
+  DisciplinePill,
+  ReadOnlyBadge,
+  SectionLabel,
+  StatusPill,
+  Toast,
+  type ToastTone,
+} from '../components/ui';
+
+type OperatorView = 'operator' | 'bracket' | 'schedule' | 'medals';
+
+const VIEWS: Array<{ value: OperatorView; label: string; icon: typeof Swords; readonly: boolean }> = [
+  { value: 'operator', label: 'Operator', icon: Swords, readonly: false },
+  { value: 'bracket', label: 'Bagan', icon: LayoutGrid, readonly: true },
+  { value: 'schedule', label: 'Jadwal', icon: CalendarClock, readonly: true },
+  { value: 'medals', label: 'Medali', icon: Medal, readonly: true },
+];
 
 interface OperatorScreenProps {
   session: DeviceSession;
   pack: DevicePack | null;
   matches: OperatorMatch[];
+  /** All published matches, including byes and waiting slots, for read-only views. */
+  allMatches: OperatorMatch[];
   online: boolean;
   queueCount: number;
   lastSync: string | null;
@@ -78,6 +103,7 @@ export function OperatorScreen({
   session,
   pack,
   matches,
+  allMatches,
   online,
   queueCount,
   lastSync,
@@ -92,6 +118,7 @@ export function OperatorScreen({
   onSavePrefs,
   onSaved,
 }: OperatorScreenProps) {
+  const [view, setView] = useState<OperatorView>('operator');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('mine');
   const [eventFilter, setEventFilter] = useState<string>('all');
@@ -430,7 +457,62 @@ export function OperatorScreen({
         </div>
       ) : null}
 
-      <div className="relative z-10 flex min-h-0 flex-1">
+      <nav
+        aria-label="Tampilan"
+        className="relative z-10 flex h-[46px] shrink-0 items-center justify-between gap-4 border-b border-line bg-white px-5"
+      >
+        <div
+          role="tablist"
+          aria-label="Pilih tampilan"
+          className="flex h-full items-center gap-0.5"
+        >
+          {VIEWS.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                id={`op-tab-${item.value}`}
+                aria-selected={active}
+                aria-controls={`op-panel-${item.value}`}
+                onClick={() => setView(item.value)}
+                className={clsx(
+                  'relative inline-flex h-full items-center gap-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.1em] transition',
+                  active ? 'text-ink' : 'text-slate-500 hover:text-ink',
+                )}
+              >
+                <Icon className={clsx('size-3.5', active && 'text-aka')} />
+                {item.label}
+                {active ? (
+                  <span className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-aka" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        {view !== 'operator' ? (
+          <p className="flex items-center gap-2 text-[10.5px] text-slate-500">
+            <ReadOnlyBadge />
+            <span className="hidden lg:inline">
+              Tampilan hanya baca — perubahan data dilakukan di web.
+            </span>
+          </p>
+        ) : (
+          <p className="hidden text-[10.5px] text-slate-400 lg:block">
+            Tatami {session.device.tatami} · {ownQueue.length} pertandingan menunggu
+          </p>
+        )}
+      </nav>
+
+      <div
+        id="op-panel-operator"
+        role="tabpanel"
+        aria-labelledby="op-tab-operator"
+        className="relative z-10 min-h-0 flex-1"
+        style={{ display: view === 'operator' ? 'flex' : 'none' }}
+      >
         <aside className="flex w-[340px] shrink-0 flex-col border-r border-line bg-white">
           <div className="border-b border-line px-4 pb-3 pt-4">
             <div className="flex items-center justify-between">
@@ -590,6 +672,36 @@ export function OperatorScreen({
             />
           )}
         </main>
+      </div>
+
+      <div
+        id="op-panel-bracket"
+        role="tabpanel"
+        aria-labelledby="op-tab-bracket"
+        className="scrollbar-thin relative z-10 min-h-0 flex-1 overflow-y-auto"
+        style={{ display: view === 'bracket' ? 'block' : 'none' }}
+      >
+        <ReadonlyBracket pack={pack} matches={allMatches} />
+      </div>
+
+      <div
+        id="op-panel-schedule"
+        role="tabpanel"
+        aria-labelledby="op-tab-schedule"
+        className="scrollbar-thin relative z-10 min-h-0 flex-1 overflow-y-auto"
+        style={{ display: view === 'schedule' ? 'block' : 'none' }}
+      >
+        <ReadonlySchedule pack={pack} matches={allMatches} />
+      </div>
+
+      <div
+        id="op-panel-medals"
+        role="tabpanel"
+        aria-labelledby="op-tab-medals"
+        className="scrollbar-thin relative z-10 min-h-0 flex-1 overflow-y-auto"
+        style={{ display: view === 'medals' ? 'block' : 'none' }}
+      >
+        <ReadonlyMedals pack={pack} />
       </div>
 
       <footer className="relative z-10 flex h-8 shrink-0 items-center justify-between border-t border-line bg-white px-5 text-[10px] text-slate-400">

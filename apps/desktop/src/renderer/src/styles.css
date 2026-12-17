@@ -510,3 +510,92 @@ html[data-theme='dark'] .scrollbar-thin {
 html[data-theme='dark'] .scrollbar-thin::-webkit-scrollbar-thumb {
   background: #334155;
 }
+
+/* Read-only bracket, schedule, and medal views */
+html[data-theme='dark'] .bg-white\/70 {
+  background-color: rgb(18 27 43 / 0.7);
+}
+
+html[data-theme='dark'] .bg-white\/80 {
+  background-color: rgb(18 27 43 / 0.8);
+}
+
+html[data-theme='dark'] .bg-slate-50\/80 {
+  background-color: rgb(255 255 255 / 0.03);
+}
+
+html[data-theme='dark'] .border-slate-100 {
+  border-color: #1c2739;
+}
+
+html[data-theme='dark'] .ring-slate-200 {
+  --tw-ring-color: #2c3a51;
+}
+
+html[data-theme='dark'] .bg-red-50\/35 {
+  background-color: rgb(220 38 38 / 0.06);
+}
+
+html[data-theme='dark'] .bg-blue-50\/35 {
+  background-color: rgb(37 99 235 / 0.07);
+}
+
+html[data-theme='dark'] .bg-red-100\/70 {
+  background-color: rgb(220 38 38 / 0.2);
+}
+
+html[data-theme='dark'] .bg-blue-100\/70 {
+  background-color: rgb(37 99 235 / 0.24);
+}
+
+html[data-theme='dark'] .text-rose-600 {
+  color: #fb7185;
+}
+
+html[data-theme='dark'] .border-rose-300 {
+  border-color: rgb(251 113 133 / 0.4);
+}
+
+html[data-theme='dark'] .border-rose-400 {
+  border-color: rgb(251 113 133 / 0.65);
+}
+
+html[data-theme='dark'] .ring-rose-200 {
+  --tw-ring-color: rgb(251 113 133 / 0.35);
+}
+
+html[data-theme='dark'] .bg-rose-50\/70 {
+  background-color: rgb(225 29 72 / 0.14);
+}
+
+html[data-theme='dark'] .bg-amber-50\/40 {
+  background-color: rgb(245 158 11 / 0.08);
+}
+
+html[data-theme='dark'] .border-amber-300 {
+  border-color: rgb(251 191 36 / 0.38);
+}
+
+html[data-theme='dark'] .text-amber-600 {
+  color: #fbbf24;
+}
+
+html[data-theme='dark'] .text-amber-950 {
+  color: #fde68a;
+}
+
+html[data-theme='dark'] .bg-orange-50 {
+  background-color: rgb(249 115 22 / 0.14);
+}
+
+html[data-theme='dark'] .text-orange-700 {
+  color: #fdba74;
+}
+
+html[data-theme='dark'] .ring-orange-200 {
+  --tw-ring-color: rgb(251 146 60 / 0.35);
+}
+
+html[data-theme='dark'] .bracket-connector {
+  stroke: #475569;
+}
