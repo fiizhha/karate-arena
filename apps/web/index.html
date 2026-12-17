@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0d1218" />
+    <script>
+      try {
+        if (localStorage.getItem('tatami.web.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch (error) {
+        // The theme preference is optional; the app boots in light mode.
+      }
+    </script>
     <meta
       name="description"
       content="Tatami Arena — undian bagan, papan skor, dan hasil live turnamen karate."

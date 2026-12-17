@@ -383,6 +383,7 @@ export function BracketView({
               <path
                 key={connector.key}
                 d={connector.d}
+                className="bracket-connector"
                 fill="none"
                 stroke="#c4b7a2"
                 strokeWidth={1.5}

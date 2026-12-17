@@ -35,6 +35,7 @@ import type {
 import { Brand } from '../../components/Brand';
 import { BracketBoard } from '../../components/Bracket';
 import { EventStatusBadge, MatchStatusBadge, MedalBadge } from '../../components/StatusBadge';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { Badge, Card, EmptyState, Spinner } from '../../components/ui';
 
 interface PublicCompetitionResponse {
@@ -474,6 +475,7 @@ export function LiveCompetitionPage() {
               <span className="size-1.5 rounded-full bg-emerald-400" />
               Live
             </span>
+            <ThemeToggle tone="onDark" />
           </div>
         </div>
       </header>

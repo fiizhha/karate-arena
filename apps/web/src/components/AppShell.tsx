@@ -19,6 +19,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { Competition } from '../lib/types';
 import { Brand } from './Brand';
+import { ThemeToggle } from './ThemeToggle';
 import { Avatar, buttonClass } from './ui';
 
 const NAV = [
@@ -233,6 +234,7 @@ export function AppShell() {
             <span className="size-1.5 rounded-full bg-emerald-500" />
             Sistem aktif
           </span>
+          <ThemeToggle />
           <Link
             to="/kompetisi"
             className="rounded-md p-1.5 transition-colors duration-150 hover:bg-white"

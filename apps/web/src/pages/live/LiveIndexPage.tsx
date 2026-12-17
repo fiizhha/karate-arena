@@ -13,6 +13,7 @@ import { formatDate } from '@karate/core';
 import { api } from '../../lib/api';
 import type { PublicCompetition } from '../../lib/types';
 import { Brand } from '../../components/Brand';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { Spinner } from '../../components/ui';
 
 export function LiveIndexPage() {
@@ -35,6 +36,7 @@ export function LiveIndexPage() {
               <span className="size-1.5 rounded-full bg-emerald-400" />
               Live
             </span>
+            <ThemeToggle tone="onDark" />
           </div>
         </div>
       </header>
