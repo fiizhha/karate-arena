@@ -208,9 +208,10 @@ export function ImportPage() {
         back={
           <Link
             to={`/kompetisi/${competitionId}`}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-ink"
+            className="inline-flex max-w-full items-start gap-1.5 text-left text-[11px] font-semibold text-slate-500 hover:text-ink"
           >
-            <ArrowLeft className="size-3.5" /> {competition?.name ?? 'Kompetisi'}
+            <ArrowLeft className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{competition?.name ?? 'Kompetisi'}</span>
           </Link>
         }
         eyebrow="Impor peserta"
@@ -301,8 +302,8 @@ export function ImportPage() {
           </div>
         </Card>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
-          <div className="space-y-5">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+          <div className="min-w-0 space-y-5">
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -380,7 +381,7 @@ export function ImportPage() {
                     <span className="grid size-12 place-items-center rounded-2xl bg-white text-slate-500 shadow-sm ring-1 ring-line">
                       <UploadCloud className="size-6" />
                     </span>
-                    <p className="mt-3 text-[13px] font-semibold text-ink">
+                    <p className="mt-3 max-w-full break-all text-[13px] font-semibold text-ink">
                       {file ? file.name : 'Letakkan file di sini atau klik untuk memilih'}
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">
@@ -409,7 +410,7 @@ export function ImportPage() {
                     <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                       Pratinjau impor
                     </h2>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
+                    <p className="mt-0.5 break-words text-[11px] text-slate-500">
                       Sumber: {result.source === 'google' ? 'Google Sheets' : result.source === 'xlsx' ? 'File XLSX' : result.source === 'csv' ? 'File CSV' : 'Data baris'}
                       {result.sheetName ? ` • Sheet "${result.sheetName}"` : ''}
                     </p>
@@ -427,13 +428,13 @@ export function ImportPage() {
                         type="button"
                         onClick={() => switchSheet(sheet.name)}
                         className={clsx(
-                          'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[11px] font-semibold transition',
+                          'inline-flex max-w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[11px] font-semibold transition',
                           sheet.name === activeSheetName
                             ? 'bg-ink text-white'
                             : 'bg-white text-slate-600 ring-1 ring-line hover:text-ink',
                         )}
                       >
-                        {sheet.name}
+                        <span className="min-w-0 break-words">{sheet.name}</span>
                         <span
                           className={clsx(
                             'rounded-sm px-1.5 py-0.5 text-[9px]',
@@ -532,7 +533,7 @@ export function ImportPage() {
                                 {event.athletes.slice(0, 8).map((athlete, athleteIndex) => (
                                   <span
                                     key={`${athlete.name}-${athleteIndex}`}
-                                    className="rounded-sm bg-paper px-2 py-0.5 text-[10px] text-slate-600"
+                                    className="max-w-full break-words rounded-sm bg-paper px-2 py-0.5 text-[10px] text-slate-600"
                                     title={athlete.contingent}
                                   >
                                     {athlete.name}
@@ -570,7 +571,7 @@ export function ImportPage() {
             ) : null}
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <Card className="overflow-hidden p-0">
               <div className="bg-ink p-5 text-white">
                 <Sparkles className="size-5 text-gold" />
@@ -629,7 +630,7 @@ export function ImportPage() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
                   Tujuan impor
                 </p>
-                <p className="mt-1 font-display text-lg font-semibold uppercase tracking-wide text-ink">
+                <p className="mt-1 break-words font-display text-lg font-semibold uppercase tracking-wide text-ink">
                   {competition.name}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-500">

@@ -36,7 +36,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[1.08fr_0.92fr]">
+    <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
       <section className="corner-marks relative hidden overflow-hidden bg-ink px-10 py-10 text-white lg:flex lg:flex-col xl:px-14">
         <div className="absolute inset-0 texture-weave opacity-90" />
 
@@ -97,7 +97,7 @@ export function LoginPage() {
 
       <section className="flex min-h-dvh items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-[420px]">
-          <div className="mb-8 flex items-center justify-between lg:hidden">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3 lg:hidden">
             <Brand tone="dark" />
             <Link to="/live" className="text-[11px] font-semibold text-slate-500 hover:text-ink">
               Live publik
@@ -166,7 +166,7 @@ export function LoginPage() {
             ) : null}
           </form>
 
-          <div className="mt-6 flex items-center justify-between gap-4 text-[11px] text-slate-500">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-slate-500">
             <Link to="/live" className="font-semibold text-ink hover:text-aka">
               Lihat halaman live →
             </Link>

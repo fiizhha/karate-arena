@@ -484,19 +484,24 @@ export function LiveCompetitionPage() {
         <div className="absolute inset-0 texture-weave opacity-40" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-white/60">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3.5" />
-              {formatDate(competition.startDate)}
-              {competition.endDate && competition.endDate !== competition.startDate
-                ? ` — ${formatDate(competition.endDate)}`
-                : ''}
+            <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
+              <CalendarDays className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">
+                {formatDate(competition.startDate)}
+                {competition.endDate && competition.endDate !== competition.startDate
+                  ? ` — ${formatDate(competition.endDate)}`
+                  : ''}
+              </span>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="size-3.5" />
-              {[competition.venue, competition.city].filter(Boolean).join(', ') || 'Lokasi belum diisi'}
+            <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
+              <MapPin className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">
+                {[competition.venue, competition.city].filter(Boolean).join(', ') ||
+                  'Lokasi belum diisi'}
+              </span>
             </span>
           </div>
-          <h1 className="display-title mt-3 max-w-4xl text-4xl leading-[0.92] sm:text-5xl lg:text-6xl">
+          <h1 className="display-title mt-3 max-w-4xl break-words text-[32px] leading-[0.95] sm:text-5xl sm:leading-[0.92] lg:text-6xl">
             {competition.name}
           </h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-white/70">
@@ -517,7 +522,7 @@ export function LiveCompetitionPage() {
             ) : null}
           </div>
 
-          <div className="mt-6 flex gap-1.5 overflow-x-auto pb-1 md:hidden">
+          <div className="mt-6 flex flex-wrap gap-1.5 md:hidden">
             {TABS.map((item) => {
               const Icon = item.icon;
               return (
@@ -526,7 +531,7 @@ export function LiveCompetitionPage() {
                   type="button"
                   onClick={() => setTab(item.value)}
                   className={clsx(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-semibold transition',
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-semibold transition',
                     tab === item.value
                       ? 'bg-white text-ink'
                       : 'bg-white/10 text-white/60',
@@ -543,12 +548,12 @@ export function LiveCompetitionPage() {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6">
         {tab === 'live' ? (
-          <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <p className="eyebrow">Papan live</p>
-                  <h2 className="font-display text-3xl font-semibold uppercase tracking-wide text-ink">
+                  <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink sm:text-3xl">
                     Sedang bertanding
                   </h2>
                 </div>
@@ -637,14 +642,14 @@ export function LiveCompetitionPage() {
 
               {visibleRecentMatches.length > 0 ? (
                 <Card className="overflow-hidden p-0">
-                  <div className="flex items-center justify-between border-b border-line bg-paper-soft px-5 py-3.5">
-                    <div>
+                  <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
+                    <div className="min-w-0">
                       <p className="eyebrow">Baru diputuskan</p>
-                      <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                      <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                         Pemenang pertandingan
                       </h3>
                     </div>
-                    <Trophy className="size-5 text-gold" />
+                    <Trophy className="size-5 shrink-0 text-gold" />
                   </div>
                   <div className="divide-y divide-line/60">
                     {visibleRecentMatches.slice(0, 8).map((match) => (
@@ -655,15 +660,17 @@ export function LiveCompetitionPage() {
               ) : null}
 
               {liveMatches.length > 0 && visibleUpcomingMatches.length > 0 ? (
-                <Card className="p-5">
-                  <div className="flex items-center justify-between">
-                    <div>
+                <Card className="p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <p className="eyebrow">Antrean</p>
-                      <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                      <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                         Pertandingan berikutnya
                       </h3>
                     </div>
-                    <Badge tone="neutral">{visibleUpcomingMatches.length} match</Badge>
+                    <Badge tone="neutral" className="shrink-0">
+                      {visibleUpcomingMatches.length} match
+                    </Badge>
                   </div>
                   <div className="mt-3 space-y-2">
                     {visibleUpcomingMatches.slice(0, 8).map((match) => (
@@ -676,14 +683,14 @@ export function LiveCompetitionPage() {
 
             <div className="min-w-0 space-y-4">
               <Card className="overflow-hidden p-0">
-                <div className="flex items-center justify-between border-b border-line bg-paper-soft px-5 py-3.5">
-                  <div>
+                <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
+                  <div className="min-w-0">
                     <p className="eyebrow">Klasemen</p>
-                    <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                    <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                       Medali kontingen
                     </h3>
                   </div>
-                  <Trophy className="size-5 text-gold" />
+                  <Trophy className="size-5 shrink-0 text-gold" />
                 </div>
                 <div className="p-3">
                   {(mainQuery.data?.medalTable.length ?? 0) === 0 ? (
@@ -714,10 +721,10 @@ export function LiveCompetitionPage() {
                           >
                             {index + 1}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-ink">
+                          <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold leading-snug text-ink">
                             {row.contingent}
                           </span>
-                          <span className="flex items-center gap-1.5 text-[12px] font-bold">
+                          <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold">
                             <span className="text-gold">{row.gold}</span>
                             <span className="text-slate-300">/</span>
                             <span className="text-slate-500">{row.silver}</span>
@@ -762,15 +769,19 @@ export function LiveCompetitionPage() {
                         key={`${row.eventId}-${row.rank}-${row.athleteName}`}
                         className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-soft/55 px-3 py-2"
                       >
-                        <MedalBadge medal={row.medal} />
+                        <span className="shrink-0">
+                          <MedalBadge medal={row.medal} />
+                        </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-semibold text-ink">
+                          <p className="break-words text-[12px] font-semibold leading-snug text-ink">
                             {row.athleteName}
                           </p>
-                          <p className="truncate text-[12px] font-medium uppercase tracking-wide text-slate-500">
+                          <p className="break-words text-[12px] font-medium uppercase leading-snug tracking-wide text-slate-500">
                             {row.contingent ?? 'Tanpa dojo'}
                           </p>
-                          <p className="truncate text-[12px] text-slate-500">{row.eventName}</p>
+                          <p className="break-words text-[12px] leading-snug text-slate-500">
+                            {row.eventName}
+                          </p>
                         </div>
                       </div>
                     ))
@@ -785,7 +796,7 @@ export function LiveCompetitionPage() {
           <div className="space-y-5">
             <div>
               <p className="eyebrow">Bagan pertandingan</p>
-              <h2 className="font-display text-3xl font-semibold uppercase tracking-wide text-ink">
+              <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink sm:text-3xl">
                 Pilih kelas
               </h2>
             </div>
@@ -822,16 +833,16 @@ export function LiveCompetitionPage() {
 
                 {selectedEvent ? (
                   <Card className="p-4 sm:p-5">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 basis-56">
+                        <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink sm:text-2xl">
                           {selectedEvent.name}
                         </h3>
-                        <p className="mt-0.5 text-[12px] text-slate-500">
+                        <p className="mt-0.5 break-words text-[12px] text-slate-500">
                           {eventMeta(selectedEvent)} • {selectedEvent.entryCount ?? 0} peserta
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <EventStatusBadge status={selectedEvent.status} />
                         <Badge tone="neutral">{selectedEvent.bracketSize ?? 0} slot</Badge>
                       </div>
@@ -865,10 +876,10 @@ export function LiveCompetitionPage() {
                               className="rounded-xl border border-amber-200/70 bg-white px-3 py-2"
                             >
                               <MedalBadge medal={row.medal} />
-                              <p className="mt-1.5 truncate text-[11.5px] font-bold text-ink">
+                              <p className="mt-1.5 break-words text-[11.5px] font-bold leading-snug text-ink">
                                 {row.athleteName}
                               </p>
-                              <p className="truncate text-[12px] uppercase tracking-wide text-slate-500">
+                              <p className="break-words text-[12px] uppercase leading-snug tracking-wide text-slate-500">
                                 {row.contingent ?? '—'}
                               </p>
                             </div>
@@ -887,7 +898,7 @@ export function LiveCompetitionPage() {
           <div className="space-y-5">
             <div>
               <p className="eyebrow">Jadwal tatami</p>
-              <h2 className="font-display text-3xl font-semibold uppercase tracking-wide text-ink">
+              <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink sm:text-3xl">
                 Urutan pertandingan
               </h2>
               <p className="mt-1 text-[11.5px] text-slate-500">
@@ -1054,7 +1065,7 @@ export function LiveCompetitionPage() {
           <div className="space-y-5">
             <div>
               <p className="eyebrow">Hasil resmi</p>
-              <h2 className="font-display text-3xl font-semibold uppercase tracking-wide text-ink">
+              <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink sm:text-3xl">
                 Medali & juara
               </h2>
             </div>
@@ -1070,69 +1081,77 @@ export function LiveCompetitionPage() {
                 description={formatApiError(resultsQuery.error)}
               />
             ) : (
-              <div className="grid gap-5 xl:grid-cols-[1fr_1.4fr]">
+              <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
                 <Card className="h-fit overflow-hidden p-0">
-                  <div className="flex items-center justify-between border-b border-line bg-paper-soft px-5 py-3.5">
-                    <div>
+                  <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
+                    <div className="min-w-0">
                       <p className="eyebrow">Klasemen</p>
-                      <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                      <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                         Perolehan medali
                       </h3>
                     </div>
-                    <Trophy className="size-5 text-gold" />
+                    <Trophy className="size-5 shrink-0 text-gold" />
                   </div>
                   {(resultsQuery.data?.medalTable.length ?? 0) === 0 ? (
                     <p className="px-5 py-10 text-center text-[11.5px] leading-relaxed text-slate-500">
                       Belum ada medali. Klasemen akan diperbarui otomatis setelah nomor selesai.
                     </p>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-[12px]">
-                        <thead>
-                          <tr className="border-b border-line text-[12px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                            <th className="px-4 py-2.5">#</th>
-                            <th className="px-2 py-2.5">Kontingen</th>
-                            <th className="px-2 py-2.5 text-center text-gold">E</th>
-                            <th className="px-2 py-2.5 text-center">P</th>
-                            <th className="px-2 py-2.5 text-center text-amber-700">B</th>
-                            <th className="px-4 py-2.5 text-center">Total</th>
+                    <table className="w-full text-left text-[12px]">
+                      <thead>
+                        <tr className="border-b border-line text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 sm:text-[12px] sm:tracking-[0.14em]">
+                          <th className="w-10 px-2 py-2.5 sm:w-auto sm:px-4">#</th>
+                          <th className="px-1.5 py-2.5 sm:px-2">Kontingen</th>
+                          <th className="px-1.5 py-2.5 text-center text-gold sm:px-2">E</th>
+                          <th className="px-1.5 py-2.5 text-center sm:px-2">P</th>
+                          <th className="px-1.5 py-2.5 text-center text-amber-700 sm:px-2">B</th>
+                          <th className="px-2 py-2.5 text-center sm:px-4">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {resultsQuery.data?.medalTable.map((row, index) => (
+                          <tr
+                            key={row.contingentId ?? row.contingent}
+                            className={clsx(
+                              'border-b border-line/60 last:border-0',
+                              index < 3 && 'bg-paper-soft',
+                            )}
+                          >
+                            <td className="px-2 py-2.5 sm:px-4">
+                              <span
+                                className={clsx(
+                                  'grid size-6 place-items-center rounded-sm text-[12px] font-bold',
+                                  index === 0
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : index === 1
+                                      ? 'bg-slate-200 text-slate-700'
+                                      : index === 2
+                                        ? 'bg-orange-100 text-orange-800'
+                                        : 'bg-slate-100 text-slate-500',
+                                )}
+                              >
+                                {index + 1}
+                              </span>
+                            </td>
+                            <td className="break-words px-1.5 py-2.5 font-semibold leading-snug text-ink sm:px-2">
+                              {row.contingent}
+                            </td>
+                            <td className="px-1.5 py-2.5 text-center font-bold text-gold sm:px-2">
+                              {row.gold}
+                            </td>
+                            <td className="px-1.5 py-2.5 text-center text-slate-600 sm:px-2">
+                              {row.silver}
+                            </td>
+                            <td className="px-1.5 py-2.5 text-center text-amber-700 sm:px-2">
+                              {row.bronze}
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-bold text-ink sm:px-4">
+                              {row.total}
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {resultsQuery.data?.medalTable.map((row, index) => (
-                            <tr
-                              key={row.contingentId ?? row.contingent}
-                              className={clsx(
-                                'border-b border-line/60 last:border-0',
-                                index < 3 && 'bg-paper-soft',
-                              )}
-                            >
-                              <td className="px-4 py-2.5">
-                                <span
-                                  className={clsx(
-                                    'grid size-6 place-items-center rounded-sm text-[12px] font-bold',
-                                    index === 0
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : index === 1
-                                        ? 'bg-slate-200 text-slate-700'
-                                        : index === 2
-                                          ? 'bg-orange-100 text-orange-800'
-                                          : 'bg-slate-100 text-slate-500',
-                                  )}
-                                >
-                                  {index + 1}
-                                </span>
-                              </td>
-                              <td className="px-2 py-2.5 font-semibold text-ink">{row.contingent}</td>
-                              <td className="px-2 py-2.5 text-center font-bold text-gold">{row.gold}</td>
-                              <td className="px-2 py-2.5 text-center text-slate-600">{row.silver}</td>
-                              <td className="px-2 py-2.5 text-center text-amber-700">{row.bronze}</td>
-                              <td className="px-4 py-2.5 text-center font-bold text-ink">{row.total}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                        ))}
+                      </tbody>
+                    </table>
                   )}
                 </Card>
 
@@ -1146,12 +1165,12 @@ export function LiveCompetitionPage() {
                   ) : (
                     resultsQuery.data?.events.map((event) => (
                       <Card key={event.id} className="p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1 basis-56">
                             <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-slate-500">
                               {event.discipline === 'kata' ? 'Kata' : 'Kumite'}
                             </p>
-                            <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                            <h3 className="break-words font-display text-lg font-semibold uppercase leading-tight tracking-wide text-ink sm:text-xl">
                               {event.name}
                             </h3>
                           </div>
@@ -1170,14 +1189,16 @@ export function LiveCompetitionPage() {
                                   {row.rank}
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate text-[11.5px] font-semibold text-ink">
+                                  <p className="break-words text-[11.5px] font-semibold leading-snug text-ink">
                                     {row.athleteName}
                                   </p>
-                                  <p className="truncate text-[12px] uppercase tracking-wide text-slate-500">
+                                  <p className="break-words text-[12px] uppercase leading-snug tracking-wide text-slate-500">
                                     {row.contingent ?? '—'}
                                   </p>
                                 </div>
-                                <MedalBadge medal={row.medal} />
+                                <span className="shrink-0">
+                                  <MedalBadge medal={row.medal} />
+                                </span>
                               </div>
                             ))}
                           </div>
@@ -1201,7 +1222,7 @@ export function LiveCompetitionPage() {
           <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-[0.16em]">
             <Trophy className="size-3.5 text-gold" /> Tatami Arena
           </span>
-          <span>{competition.name} • diperbarui otomatis</span>
+          <span className="min-w-0 break-words">{competition.name} • diperbarui otomatis</span>
         </div>
       </footer>
     </div>
@@ -1291,7 +1312,7 @@ function LiveClock({
   return (
     <span
       className={clsx(
-        'font-display text-3xl font-bold leading-none tabular-nums tracking-tight',
+        'font-display text-2xl font-bold leading-none tabular-nums tracking-tight sm:text-3xl',
         remaining <= 30_000 ? 'text-rose-600' : 'text-ink',
         !state.running && 'opacity-60',
       )}
@@ -1326,7 +1347,7 @@ function ScheduleClassDetails({
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[11.5px] font-semibold leading-snug text-ink">
+          <p className="break-words text-[11.5px] font-semibold leading-snug text-ink">
             {item.eventName}
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] uppercase tracking-wide text-slate-500">
@@ -1423,103 +1444,109 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
   const running = kumite ? kumite.running !== false : true;
   return (
     <article className="overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-[0_20px_45px_-35px_rgba(190,18,60,0.6)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 bg-rose-50/70 px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-sm bg-rose-600 px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-white">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-rose-100 bg-rose-50/70 px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 flex-1 basis-40 items-start gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-rose-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white sm:text-[12px] sm:tracking-[0.14em]">
             <span className="size-1.5 animate-pulse rounded-full bg-white" />
             Live
           </span>
-          <p className="truncate text-[12px] font-bold uppercase tracking-[0.1em] text-rose-900">
+          <p className="min-w-0 break-words pt-0.5 text-[11.5px] font-bold uppercase leading-snug tracking-[0.08em] text-rose-900 sm:text-[12px] sm:tracking-[0.1em]">
             {match.eventName}
           </p>
         </div>
-        <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-rose-700">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-rose-700 sm:text-[12px] sm:tracking-[0.12em]">
           {match.tatami ? <span>Tatami {match.tatami}</span> : null}
           <span>•</span>
           <span>{match.label}</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-[1fr_auto_1fr] items-stretch">
-        <div className="bg-gradient-to-br from-red-50 to-white p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-aka">Aka</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch">
+        <div className="min-w-0 bg-gradient-to-br from-red-50 to-white p-2.5 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-aka sm:text-[12px] sm:tracking-[0.18em]">
+              Aka
+            </p>
             {kumite?.aka?.senshu ? (
-              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-amber-800 ring-1 ring-amber-200">
+              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-amber-800 ring-1 ring-amber-200">
                 Senshu
               </span>
             ) : null}
           </div>
-          <p className="mt-1.5 text-[15px] font-bold leading-tight text-ink">
+          <p className="mt-1.5 break-words text-[13px] font-bold leading-tight text-ink [overflow-wrap:anywhere] sm:text-[15px]">
             {match.a?.name ?? 'Menunggu'}
           </p>
-          <p className="mt-0.5 truncate text-[12px] uppercase tracking-wide text-slate-500">
+          <p className="mt-0.5 break-words text-[11px] uppercase leading-snug tracking-wide text-slate-500 [overflow-wrap:anywhere] sm:text-[12px]">
             {match.a?.contingent ?? '—'}
           </p>
           <PenaltyStrip penalties={kumite?.aka?.penalties} />
         </div>
-        <div className="flex min-w-[104px] flex-col items-center justify-center gap-1 border-x border-line/70 bg-paper-soft px-4 py-3">
+        <div className="flex min-w-[84px] flex-col items-center justify-center gap-1 border-x border-line/70 bg-paper-soft px-2 py-3 sm:min-w-[112px] sm:px-4">
           {isKata ? (
             <>
-              <span className="font-display text-[12px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              <span className="font-display text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500 sm:text-[12px] sm:tracking-[0.14em]">
                 {kata?.mode === 'flag' ? 'Bendera' : 'Kata'}
               </span>
-              <span className="font-display text-xl font-bold leading-none tabular-nums text-ink">
+              <span className="whitespace-nowrap font-display text-[17px] font-bold leading-none tabular-nums text-ink sm:text-xl">
                 {kata?.mode === 'flag'
                   ? `${kata?.aka?.votes ?? match.scoreA ?? 0} : ${kata?.ao?.votes ?? match.scoreB ?? 0}`
                   : `${(kata?.aka?.total ?? match.scoreA ?? 0).toFixed(2)} : ${(kata?.ao?.total ?? match.scoreB ?? 0).toFixed(2)}`}
               </span>
-              <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              <span className="text-center text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-slate-500 sm:text-[9.5px] sm:tracking-[0.16em]">
                 {kata?.mode === 'flag' ? 'Suara juri' : 'Total nilai'}
               </span>
             </>
           ) : (
             <>
               {kumite ? <LiveClock state={kumite} syncedAt={match.updatedAt} /> : null}
-              <span className="font-display text-3xl font-bold leading-none tracking-tight text-ink">
+              <span className="whitespace-nowrap font-display text-2xl font-bold leading-none tracking-tight text-ink sm:text-3xl">
                 <span className="text-aka">{kumite?.aka?.score ?? match.scoreA ?? 0}</span>
-                <span className="mx-1.5 text-xl text-slate-300">:</span>
+                <span className="mx-1 text-lg text-slate-300 sm:mx-1.5 sm:text-xl">:</span>
                 <span className="text-ao">{kumite?.ao?.score ?? match.scoreB ?? 0}</span>
               </span>
-              <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              <span className="text-center text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-slate-500 sm:text-[9.5px] sm:tracking-[0.16em]">
                 {running ? 'Waktu berjalan' : 'Jeda'}
               </span>
             </>
           )}
         </div>
-        <div className="bg-gradient-to-bl from-blue-50 to-white p-4 text-right">
-          <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 bg-gradient-to-bl from-blue-50 to-white p-2.5 text-right sm:p-4">
+          <div className="flex items-start justify-between gap-2">
             {kumite?.ao?.senshu ? (
-              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-amber-800 ring-1 ring-amber-200">
+              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-amber-800 ring-1 ring-amber-200">
                 Senshu
               </span>
             ) : (
               <span />
             )}
-            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-ao">Ao</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ao sm:text-[12px] sm:tracking-[0.18em]">
+              Ao
+            </p>
           </div>
-          <p className="mt-1.5 text-[15px] font-bold leading-tight text-ink">
+          <p className="mt-1.5 break-words text-[13px] font-bold leading-tight text-ink [overflow-wrap:anywhere] sm:text-[15px]">
             {match.b?.name ?? 'Menunggu'}
           </p>
-          <p className="mt-0.5 truncate text-[12px] uppercase tracking-wide text-slate-500">
+          <p className="mt-0.5 break-words text-[11px] uppercase leading-snug tracking-wide text-slate-500 [overflow-wrap:anywhere] sm:text-[12px]">
             {match.b?.contingent ?? '—'}
           </p>
           <PenaltyStrip penalties={kumite?.ao?.penalties} align="right" />
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-line bg-white px-4 py-2">
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-rose-600">
-          <CircleDot className="size-3 animate-pulse" />
-          {isKata
-            ? kata?.mode === 'flag'
-              ? `Voting bendera · ${kata?.aka?.votes ?? 0} : ${kata?.ao?.votes ?? 0}`
-              : 'Penilaian juri berlangsung'
-            : running
-              ? 'Pertandingan berlangsung'
-              : 'Waktu dijeda'}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line bg-white px-3 py-2 sm:px-4">
+        <span className="inline-flex min-w-0 items-start gap-1.5 text-[11px] font-semibold uppercase leading-snug tracking-[0.08em] text-rose-600 sm:text-[12px] sm:tracking-[0.12em]">
+          <CircleDot className="mt-0.5 size-3 shrink-0 animate-pulse" />
+          <span className="min-w-0 break-words">
+            {isKata
+              ? kata?.mode === 'flag'
+                ? `Voting bendera · ${kata?.aka?.votes ?? 0} : ${kata?.ao?.votes ?? 0}`
+                : 'Penilaian juri berlangsung'
+              : running
+                ? 'Pertandingan berlangsung'
+                : 'Waktu dijeda'}
+          </span>
         </span>
-        <div className="flex items-center gap-2 text-[12px] tabular-nums text-slate-500">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-slate-500 sm:text-[12px]">
           {kumite ? <span>VR {kumite.aka?.vrUsed ?? 0} : {kumite.ao?.vrUsed ?? 0}</span> : null}
           {match.startedAt ? (
             <span>
@@ -1538,20 +1565,20 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
 
 function UpcomingRow({ match }: { match: PublicMatch }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl border border-line bg-paper-soft/55 px-3 py-2">
+    <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-xl border border-line bg-paper-soft/55 px-3 py-2">
       <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white text-[12px] font-bold text-slate-500 ring-1 ring-line">
         {match.matchNo}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-[12px] font-bold uppercase leading-snug tracking-[0.08em] text-slate-500">
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="break-words text-[12px] font-bold uppercase leading-snug tracking-[0.08em] text-slate-500">
           {match.eventName} • {match.label}
         </p>
-        <p className="line-clamp-2 text-[12px] font-semibold leading-snug text-ink">
+        <p className="break-words text-[12px] font-semibold leading-snug text-ink">
           {match.a?.name ?? 'Menunggu'} <span className="font-normal text-slate-500">vs</span>{' '}
           {match.b?.name ?? 'Menunggu'}
         </p>
       </div>
-      <span className="w-full shrink-0 pl-9 text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-500 sm:ml-auto sm:w-auto sm:pl-0">
+      <span className="w-full shrink-0 pl-9 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 sm:ml-auto sm:w-auto sm:pl-0 sm:text-[12px] sm:tracking-[0.12em]">
         {match.tatami ? `Tatami ${match.tatami}` : 'Belum dijadwalkan'}
       </span>
     </div>
@@ -1560,19 +1587,19 @@ function UpcomingRow({ match }: { match: PublicMatch }) {
 
 function DecidedMatchRow({ match }: { match: PublicMatch }) {
   return (
-    <div className="flex items-start gap-3 px-4 py-3">
+    <div className="flex items-start gap-3 px-3 py-3 sm:px-4">
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
         <Trophy className="size-3.5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[12px] font-bold uppercase tracking-[0.12em] text-slate-500">
+        <p className="break-words text-[12px] font-bold uppercase leading-snug tracking-[0.1em] text-slate-500 sm:tracking-[0.12em]">
           {match.eventName} • {match.label}
           {match.tatami ? ` • Tatami ${match.tatami}` : ''}
         </p>
-        <p className="truncate text-[12.5px] font-bold text-ink">
+        <p className="break-words text-[12.5px] font-bold leading-snug text-ink">
           {match.winner?.name ?? 'Pemenang belum ditetapkan'}
         </p>
-        <p className="truncate text-[12px] text-slate-500">
+        <p className="break-words text-[12px] leading-snug text-slate-500">
           {match.winner?.contingent ?? '—'}
           {match.loser?.name ? ` · mengalahkan ${match.loser.name}` : ''}
         </p>

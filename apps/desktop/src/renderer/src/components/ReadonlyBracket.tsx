@@ -12,7 +12,7 @@ import {
 import { DisciplinePill, SectionLabel, StatusPill } from './ui';
 
 const CARD_W = 224;
-const CARD_H = 82;
+const CARD_H = 100;
 const GAP_X = 58;
 const GAP_Y = 18;
 const HEADER_H = 34;
@@ -21,9 +21,10 @@ function isWaitingMatch(match: OperatorMatch): boolean {
   return !match.isBronze && !isByeMatch(match) && !(match.a && match.b);
 }
 
-function ByeCard({ match, style }: { match: OperatorMatch; style?: React.CSSProperties }) {
+function WaitingCard({ match, style }: { match: OperatorMatch; style?: React.CSSProperties }) {
+  // Byes, empty slots, and slots waiting for a previous-round winner all read
+  // as "Menunggu". A bye still shows the athlete who advances without playing.
   const athlete = match.winner ?? match.a ?? match.b;
-  const isEmpty = match.status === 'empty';
   return (
     <div
       style={style}
@@ -31,84 +32,31 @@ function ByeCard({ match, style }: { match: OperatorMatch; style?: React.CSSProp
     >
       <div className="flex h-5 shrink-0 items-center justify-between border-b border-dashed border-line px-2">
         <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-          {isEmpty ? 'Kosong' : 'Bye'}
-        </span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-          {isEmpty ? 'Tanpa peserta' : 'Lolos otomatis'}
+          Menunggu
         </span>
       </div>
       {athlete ? (
         <div
           className={clsx(
-            'flex flex-1 items-center gap-2 border-l-[3px] px-2',
+            'flex min-h-0 flex-1 items-center gap-2 border-l-[3px] px-2 py-1',
             match.a ? 'border-aka/40' : 'border-ao/40',
           )}
         >
-          <div className="min-w-0 flex-1 leading-none">
+          <div className="min-w-0 flex-1 leading-tight">
             <p
-              className="truncate text-[11.5px] font-semibold text-slate-700"
+              className="break-words text-[11.5px] font-semibold text-slate-700"
               title={`${athlete.name} — ${athlete.contingent}`}
             >
               {athlete.name}
             </p>
-            <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-slate-500">
-              {athlete.contingent}
-            </p>
-          </div>
-          <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-700">
-            Maju
-          </span>
-        </div>
-      ) : (
-        <div className="flex flex-1 items-center justify-center px-3 text-center">
-          <p className="text-[11px] font-semibold text-slate-500">Tidak ada peserta</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function WaitingCard({ match, style }: { match: OperatorMatch; style?: React.CSSProperties }) {
-  const athlete = match.a ?? match.b;
-  const akaSide = Boolean(match.a);
-  return (
-    <div
-      style={style}
-      className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white/60 text-left"
-    >
-      <div className="flex h-5 shrink-0 items-center justify-between border-b border-dashed border-slate-200 px-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-          Menunggu
-        </span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-          Lawan
-        </span>
-      </div>
-      {athlete ? (
-        <div
-          className={clsx(
-            'flex flex-1 items-center gap-2 border-l-[3px] px-2',
-            akaSide ? 'border-aka/40' : 'border-ao/40',
-          )}
-        >
-          <div className="min-w-0 flex-1 leading-none">
-            <p
-              className="truncate text-[11.5px] font-semibold text-slate-700"
-              title={`${athlete.name} — ${athlete.contingent}`}
-            >
-              {athlete.name}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-slate-500">
+            <p className="mt-0.5 break-words text-[10.5px] uppercase leading-tight tracking-wide text-slate-500">
               {athlete.contingent}
             </p>
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center px-3 text-center">
-          <p className="text-[11px] font-semibold text-slate-500">Peserta menyusul</p>
-          <p className="mt-0.5 text-[10px] uppercase tracking-[0.1em] text-slate-400">
-            dari babak sebelumnya
-          </p>
+        <div className="flex min-h-0 flex-1 items-center justify-center px-3 text-center">
+          <p className="text-[11px] font-semibold text-slate-500">Belum ada peserta</p>
         </div>
       )}
     </div>
@@ -121,47 +69,47 @@ function SideRow({
   score,
   winner,
   live,
-  bye,
 }: {
   side: 'aka' | 'ao';
   entry: OperatorMatch['a'];
   score: number | null;
   winner: boolean;
   live: boolean;
-  bye: boolean;
 }) {
   const isAka = side === 'aka';
-  const emptyLabel = bye ? 'BYE' : 'Menunggu';
-  const emptyHint = bye ? 'tanpa lawan' : 'belum ditentukan';
   return (
     <div
       className={clsx(
-        'flex h-[30px] items-center gap-1.5 border-l-[3px] px-2',
+        'flex min-h-0 flex-1 items-center gap-1.5 border-l-[3px] px-2 py-1',
         isAka ? 'border-aka/70' : 'border-ao/70',
         !entry && 'opacity-60',
         winner && (isAka ? 'bg-red-100/70' : 'bg-blue-100/70'),
         !winner && (isAka ? 'bg-red-50/35' : 'bg-blue-50/35'),
       )}
     >
-      <div className="min-w-0 flex-1 leading-none">
-        <p
-          className={clsx(
-            'truncate text-[11.5px]',
-            winner ? 'font-bold text-ink' : 'font-medium text-slate-700',
-            !entry && 'italic font-normal text-slate-500',
-          )}
-          title={entry ? `${entry.name} — ${entry.contingent}` : emptyLabel}
-        >
-          {entry?.name ?? emptyLabel}
-        </p>
+      <div className="min-w-0 flex-1 leading-tight">
         {entry ? (
-          <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-slate-500">
-            {entry.contingent}
-          </p>
+          <>
+            <p
+              className={clsx(
+                'break-words text-[11.5px]',
+                winner ? 'font-bold text-ink' : 'font-medium text-slate-700',
+              )}
+              title={`${entry.name} — ${entry.contingent}`}
+            >
+              {entry.name}
+            </p>
+            <p className="mt-0.5 break-words text-[10.5px] uppercase leading-tight tracking-wide text-slate-500">
+              {entry.contingent}
+            </p>
+          </>
         ) : (
-          <p className="mt-0.5 text-[11px] uppercase tracking-wide text-slate-500">
-            {emptyHint}
-          </p>
+          <>
+            <p className="text-[11.5px] font-normal italic text-slate-500">Menunggu</p>
+            <p className="mt-0.5 text-[10.5px] uppercase leading-tight tracking-wide text-slate-500">
+              belum ditentukan
+            </p>
+          </>
         )}
       </div>
       <span
@@ -185,17 +133,13 @@ function BracketMatchCard({
   match: OperatorMatch;
   style?: React.CSSProperties;
 }) {
-  if (isByeMatch(match)) return <ByeCard match={match} style={style} />;
-  if (isWaitingMatch(match)) return <WaitingCard match={match} style={style} />;
+  if (isByeMatch(match) || isWaitingMatch(match)) {
+    return <WaitingCard match={match} style={style} />;
+  }
   const live = match.status === 'live';
   const done = match.status === 'completed';
   const akaWins = Boolean(match.winner && match.a && match.winner.entryId === match.a.entryId);
   const aoWins = Boolean(match.winner && match.b && match.winner.entryId === match.b.entryId);
-  // Byes only exist in the first round of the main bracket. Empty slots in later
-  // rounds are simply waiting for a winner from the previous round.
-  const byeSlot = !match.isBronze && (match.round === 0 || match.status === 'empty');
-  const akaBye = byeSlot && !match.a;
-  const aoBye = byeSlot && !match.b;
   return (
     <div
       style={style}
@@ -227,16 +171,14 @@ function BracketMatchCard({
         score={match.scoreA}
         winner={akaWins}
         live={live}
-        bye={akaBye}
       />
-      <div className="h-px bg-slate-100" />
+      <div className="h-px shrink-0 bg-slate-100" />
       <SideRow
         side="ao"
         entry={match.b}
         score={match.scoreB}
         winner={aoWins}
         live={live}
-        bye={aoBye}
       />
     </div>
   );
@@ -418,14 +360,14 @@ function BracketView({
           })}
 
           <div
-            className="absolute flex flex-col justify-center overflow-hidden rounded-lg border border-amber-300 bg-amber-50 px-3 text-center"
+            className="absolute flex flex-col justify-center rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-center"
             style={{ left: championX, top: finalY, width: cardW, height: cardH }}
           >
-            <Trophy className="mx-auto size-4 text-amber-600" />
-            <p className="mt-1 truncate text-[13px] font-bold text-amber-950">
+            <Trophy className="mx-auto size-4 shrink-0 text-amber-600" />
+            <p className="mt-1 break-words text-[12.5px] font-bold leading-tight text-amber-950">
               {champion?.name ?? 'Menunggu juara'}
             </p>
-            <p className="truncate text-[11px] uppercase tracking-wide text-amber-800">
+            <p className="break-words text-[10.5px] uppercase leading-tight tracking-wide text-amber-800">
               {champion?.contingent ?? 'Final belum selesai'}
             </p>
           </div>
@@ -442,8 +384,8 @@ function BracketView({
               {bronzeMatch.a?.name ?? 'Menunggu'} vs {bronzeMatch.b?.name ?? 'Menunggu'}
             </p>
           </div>
-          <div className="h-[82px] w-[200px] shrink-0">
-            <BracketMatchCard match={bronzeMatch} style={{ height: 82 }} />
+          <div style={{ height: CARD_H, width: CARD_W }} className="shrink-0">
+            <BracketMatchCard match={bronzeMatch} style={{ height: CARD_H }} />
           </div>
           <StatusPill status={bronzeMatch.status} />
         </div>
@@ -492,7 +434,7 @@ function BracketBoard({ matches }: { matches: OperatorMatch[] }) {
                   : 'text-slate-600 hover:bg-white',
               )}
             >
-              <span className="truncate">{item.label}</span>
+              <span className="whitespace-nowrap leading-tight">{item.label}</span>
               {item.count != null ? (
                 <span
                   className={clsx(
@@ -639,7 +581,7 @@ export function ReadonlyBracket({
         <div>
           <SectionLabel>Bagan pertandingan</SectionLabel>
           <p className="mt-1.5 text-[11.5px] text-slate-500">
-            Bagan lengkap semua nomor, termasuk bye dan peserta yang menunggu lawan. Undian dan
+            Bagan lengkap semua nomor, termasuk peserta yang masih menunggu lawan. Undian dan
             hasil hanya dapat diubah di web.
           </p>
         </div>

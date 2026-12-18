@@ -1,6 +1,7 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { displayMatchNumberMap } from '@karate/core';
 import { getDb } from '../db';
 import {
   athletes,
@@ -255,14 +256,25 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     for (const entry of entryRows) {
       (entriesByEvent[entry.eventId] ??= []).push(entry);
     }
+    const matchesByDraw = new Map<string, Array<typeof matches.$inferSelect>>();
+    for (const row of matchRows) {
+      const list = matchesByDraw.get(row.matches.drawId);
+      if (list) list.push(row.matches);
+      else matchesByDraw.set(row.matches.drawId, [row.matches]);
+    }
     const drawsByEvent: Record<string, unknown> = {};
     for (const { draws: draw } of drawRows) {
+      const drawMatches = matchesByDraw.get(draw.id) ?? [];
+      const displayNumbers = displayMatchNumberMap(drawMatches);
       drawsByEvent[draw.eventId] ??= {
         draw,
         slots: slotRows
           .filter((row) => row.draw_slots.drawId === draw.id)
           .map((row) => ({ position: row.draw_slots.position, entryId: row.draw_slots.entryId })),
-        matches: matchRows.filter((row) => row.matches.drawId === draw.id).map((row) => row.matches),
+        matches: drawMatches.map((match) => ({
+          ...match,
+          matchNo: displayNumbers.get(match.matchNo) ?? match.matchNo,
+        })),
         results: resultRows.filter((row) => row.eventId === draw.eventId),
       };
     }

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AthleteRef, MatchStatus } from '@karate/core';
-import { roundLabel } from '@karate/core';
+import { displayMatchNumberMap, roundLabel } from '@karate/core';
 import { getDb, type Db } from '../db';
 import {
   athletes,
@@ -91,6 +91,7 @@ function mapPublicMatch(
   refs: Map<string, AthleteRef>,
   event: typeof events.$inferSelect,
   mainRounds: number,
+  matchNo: number = row.matchNo,
 ) {
   return {
     id: row.id,
@@ -99,7 +100,7 @@ function mapPublicMatch(
     discipline: event.discipline,
     round: row.round,
     index: row.index,
-    matchNo: row.matchNo,
+    matchNo,
     isBronze: row.isBronze,
     label: row.isBronze ? 'Perebutan Juara 3' : roundLabel(row.round, mainRounds),
     status: row.status as MatchStatus,
@@ -133,17 +134,26 @@ async function publicMatchesForCompetition(db: Db, competitionId: string) {
     .where(and(eq(events.competitionId, competitionId), eq(draws.status, 'published')))
     .orderBy(matches.tatami, matches.orderNo, matches.matchNo);
   const roundsByEvent = new Map<string, number>();
+  const matchesByDraw = new Map<string, Array<typeof matches.$inferSelect>>();
   for (const { match } of rows) {
     const event = eventById.get(match.eventId);
     if (!event) continue;
+    const list = matchesByDraw.get(match.drawId);
+    if (list) list.push(match);
+    else matchesByDraw.set(match.drawId, [match]);
     if (match.isBronze) continue;
     roundsByEvent.set(match.eventId, Math.max(roundsByEvent.get(match.eventId) ?? 0, match.round));
+  }
+  const numbersByDraw = new Map<string, Map<number, number>>();
+  for (const [drawId, list] of matchesByDraw) {
+    numbersByDraw.set(drawId, displayMatchNumberMap(list));
   }
   return rows
     .map(({ match }) => {
       const event = eventById.get(match.eventId);
       if (!event) return null;
-      return mapPublicMatch(match, refs, event, (roundsByEvent.get(match.eventId) ?? 0) + 1);
+      const displayNo = numbersByDraw.get(match.drawId)?.get(match.matchNo) ?? match.matchNo;
+      return mapPublicMatch(match, refs, event, (roundsByEvent.get(match.eventId) ?? 0) + 1, displayNo);
     })
     .filter((match): match is NonNullable<typeof match> => Boolean(match));
 }
@@ -363,6 +373,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(matches.drawId, draw.id))
       .orderBy(matches.round, matches.index);
     const mainRounds = Math.max(...matchRows.filter((match) => !match.isBronze).map((match) => match.round), 0) + 1;
+    const displayNumbers = displayMatchNumberMap(matchRows);
     const resultRows = await db
       .select({
         rank: results.rank,
@@ -382,7 +393,15 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       event: row.event,
       draw,
       slots,
-      matches: matchRows.map((match) => mapPublicMatch(match, refs, row.event, mainRounds)),
+      matches: matchRows.map((match) =>
+        mapPublicMatch(
+          match,
+          refs,
+          row.event,
+          mainRounds,
+          displayNumbers.get(match.matchNo) ?? match.matchNo,
+        ),
+      ),
       results: resultRows,
     };
   });
@@ -400,14 +419,27 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     if (!row) notFound('Pertandingan tidak ditemukan.');
     const refs = await entryRefMap(db, row.competition.id);
     const matchRows = await db
-      .select({ round: matches.round })
+      .select({
+        matchNo: matches.matchNo,
+        round: matches.round,
+        index: matches.index,
+        isBronze: matches.isBronze,
+        status: matches.status,
+      })
       .from(matches)
       .where(eq(matches.drawId, row.match.drawId));
-    const mainRounds = Math.max(...matchRows.map((match) => match.round), 0) + 1;
+    const mainRounds = Math.max(...matchRows.filter((match) => !match.isBronze).map((match) => match.round), 0) + 1;
+    const displayNumbers = displayMatchNumberMap(matchRows);
     return {
       competition: row.competition,
       event: row.event,
-      match: mapPublicMatch(row.match, refs, row.event, mainRounds),
+      match: mapPublicMatch(
+        row.match,
+        refs,
+        row.event,
+        mainRounds,
+        displayNumbers.get(row.match.matchNo) ?? row.match.matchNo,
+      ),
     };
   });
 }

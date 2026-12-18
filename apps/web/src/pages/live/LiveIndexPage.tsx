@@ -80,10 +80,10 @@ export function LiveIndexPage() {
       </section>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-8 sm:px-6">
-        <div className="mb-5 flex items-end justify-between gap-4">
-          <div>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <div className="min-w-0">
             <p className="eyebrow">Turnamen tersedia</p>
-            <h2 className="font-display text-3xl font-semibold uppercase tracking-wide text-ink">
+            <h2 className="break-words font-display text-3xl font-semibold uppercase tracking-wide text-ink">
               Pilih kompetisi
             </h2>
           </div>
@@ -124,20 +124,22 @@ export function LiveIndexPage() {
                       <span className="size-1.5 rounded-full bg-emerald-500" />
                       {competition.status === 'running' ? 'Sedang berlangsung' : 'Live page'}
                     </span>
-                    <h3 className="mt-2.5 line-clamp-2 font-display text-[27px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
+                    <h3 className="mt-2.5 break-words font-display text-[27px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
                       {competition.name}
                     </h3>
                     <div className="mt-2 space-y-1 text-[12px] text-slate-500">
-                      <p className="flex items-center gap-1.5">
-                        <CalendarDays className="size-3.5 text-slate-400" />
-                        {formatDate(competition.startDate)}
-                        {competition.endDate && competition.endDate !== competition.startDate
-                          ? ` — ${formatDate(competition.endDate)}`
-                          : ''}
+                      <p className="flex items-start gap-1.5">
+                        <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+                        <span className="min-w-0 break-words">
+                          {formatDate(competition.startDate)}
+                          {competition.endDate && competition.endDate !== competition.startDate
+                            ? ` — ${formatDate(competition.endDate)}`
+                            : ''}
+                        </span>
                       </p>
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="size-3.5 text-slate-400" />
-                        <span className="truncate">
+                      <p className="flex items-start gap-1.5">
+                        <MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+                        <span className="min-w-0 break-words">
                           {[competition.venue, competition.city].filter(Boolean).join(', ') ||
                             'Lokasi belum diisi'}
                         </span>
@@ -148,7 +150,7 @@ export function LiveIndexPage() {
                     <ArrowRight className="size-4" />
                   </span>
                 </div>
-                <div className="mt-4 flex items-center gap-4 border-t border-line pt-3 text-[12px] text-slate-500">
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-[12px] text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <Trophy className="size-3.5 text-gold" />
                     <strong className="font-display text-base text-ink tnum">

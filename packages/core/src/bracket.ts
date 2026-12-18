@@ -260,6 +260,52 @@ export function isTerminalStatus(status: MatchStatus): boolean {
   return status === 'completed' || status === 'walkover' || status === 'empty';
 }
 
+export interface DisplayMatchNumberInput {
+  matchNo: number;
+  round: number;
+  index: number;
+  isBronze?: boolean | null;
+  status: MatchStatus | string;
+}
+
+/**
+ * Number matches for display so byes and empty slots are not counted as
+ * matches. Real matches are numbered in bracket order (round, then index),
+ * with the bronze match always last. The returned map is keyed by the stored
+ * match number, which is never modified in the database.
+ */
+export function displayMatchNumberMap(matches: DisplayMatchNumberInput[]): Map<number, number> {
+  const main = matches
+    .filter((match) => !match.isBronze)
+    .sort((a, b) => a.round - b.round || a.index - b.index);
+  const bronze = matches
+    .filter((match) => match.isBronze)
+    .sort((a, b) => a.round - b.round || a.index - b.index);
+  const numbers = new Map<number, number>();
+  let next = 1;
+  for (const match of [...main, ...bronze]) {
+    if (match.status === 'walkover' || match.status === 'empty') continue;
+    numbers.set(match.matchNo, next);
+    next += 1;
+  }
+  return numbers;
+}
+
+export function displayMatchNo(
+  matches: DisplayMatchNumberInput[],
+  storedMatchNo: number,
+): number {
+  return displayMatchNumberMap(matches).get(storedMatchNo) ?? storedMatchNo;
+}
+
+export function withDisplayMatchNumbers<T extends DisplayMatchNumberInput>(matches: T[]): T[] {
+  const numbers = displayMatchNumberMap(matches);
+  return matches.map((match) => ({
+    ...match,
+    matchNo: numbers.get(match.matchNo) ?? match.matchNo,
+  }));
+}
+
 function nextMatchOf(match: BracketMatchSeed): { round: number; index: number; side: 'a' | 'b' } {
   return {
     round: match.round + 1,

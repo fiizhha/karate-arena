@@ -2,7 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AthleteRef, MatchStatus } from '@karate/core';
-import { buildMatches, drawSlots, roundLabel, settleMatches } from '@karate/core';
+import { buildMatches, displayMatchNumberMap, drawSlots, roundLabel, settleMatches, withDisplayMatchNumbers } from '@karate/core';
 import { getDb } from '../db';
 import { draws, drawSlots as drawSlotTable, events, matches, results } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/http';
@@ -58,11 +58,12 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
       ...matchRows.filter((row) => !row.isBronze).map((row) => row.round),
       0,
     ) + 1;
+    const displayNumbers = displayMatchNumberMap(matchRows);
     const mapped = matchRows.map((row) => ({
       id: row.id,
       round: row.round,
       index: row.index,
-      matchNo: row.matchNo,
+      matchNo: displayNumbers.get(row.matchNo) ?? row.matchNo,
       isBronze: row.isBronze,
       label: row.isBronze ? 'Perebutan Juara 3' : roundLabel(row.round, mainRounds),
       a: row.entryAId ? toRef(entryMap.get(row.entryAId)) : null,
@@ -215,7 +216,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     return {
       draw,
       slots: result.slots,
-      matches: seeds,
+      matches: withDisplayMatchNumbers(seeds),
       warnings: result.warnings,
       bracketSize: result.bracketSize,
       byes: result.byes,

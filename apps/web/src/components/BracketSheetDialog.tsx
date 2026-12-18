@@ -192,11 +192,11 @@ export function BracketSheetDialog({
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <FileSheetMark />
-          <div>
+          <div className="min-w-0">
             <p className="eyebrow">Integrasi spreadsheet</p>
-            <p className="text-sm font-semibold text-ink">
+            <p className="break-words text-sm font-semibold text-ink">
               {configured ? 'Web App siap menerima bagan' : 'Belum terhubung ke spreadsheet'}
             </p>
           </div>
@@ -280,14 +280,16 @@ export function BracketSheetDialog({
                 htmlFor="sheet-token"
                 hint="Harus sama dengan TOKEN di skrip Apps Script. Ganti token = salin ulang skrip."
               >
-                <div className="flex gap-2">
-                  <Input
-                    id="sheet-token"
-                    value={form.token}
-                    onChange={(event) => setForm({ ...form, token: event.target.value })}
-                    placeholder="Token acak"
-                    disabled={!isAdmin}
-                  />
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      id="sheet-token"
+                      value={form.token}
+                      onChange={(event) => setForm({ ...form, token: event.target.value })}
+                      placeholder="Token acak"
+                      disabled={!isAdmin}
+                    />
+                  </div>
                   <Button
                     variant="secondary"
                     size="sm"

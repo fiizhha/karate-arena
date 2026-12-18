@@ -103,4 +103,21 @@ describe('BracketBoard', () => {
     expect(html).not.toContain('Pilih bagian bagan');
     expect(html).toContain('Juara');
   });
+
+  it('shows byes and empty slots as Menunggu without bye labels', () => {
+    const matches = bracket(8);
+    matches[0].b = null;
+    matches[0].status = 'walkover';
+    matches[1].a = null;
+    matches[1].b = null;
+    matches[1].status = 'empty';
+    const html = renderToStaticMarkup(<BracketBoard matches={matches} />);
+    expect(html).toContain('Menunggu');
+    // The athlete in the bye slot is still shown; the empty slot has no name.
+    expect(html).toContain('Atlet 0');
+    expect(html).not.toContain('Atlet 2');
+    expect(html).not.toMatch(
+      /Lolos otomatis|Tanpa peserta|Tidak ada peserta|>Bye<|>Kosong<|>Maju<|>BYE</,
+    );
+  });
 });

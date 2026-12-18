@@ -1,5 +1,5 @@
-import { and, asc, eq, lt, ne, notInArray, sql } from 'drizzle-orm';
-import type { MatchStatus } from '@karate/core';
+import { and, asc, eq, lt, ne, notInArray } from 'drizzle-orm';
+import { displayMatchNumberMap, type MatchStatus } from '@karate/core';
 import type { Db } from '../db';
 import { events, matches } from '../db/schema';
 import { ApiError, badRequest, conflict, notFound } from './http';
@@ -315,6 +315,7 @@ export async function assertMatchQueueHead(
   const [previous] = await db
     .select({
       id: matches.id,
+      drawId: matches.drawId,
       matchNo: matches.matchNo,
       status: matches.status,
       eventName: events.name,
@@ -332,15 +333,16 @@ export async function assertMatchQueueHead(
     .orderBy(asc(matches.orderNo))
     .limit(1);
   if (previous) {
+    const displayNo = await displayMatchNoForDraw(db, previous.drawId, previous.matchNo);
     throw new ApiError(
       409,
-      `Selesaikan M${previous.matchNo} (${previous.eventName}) terlebih dahulu. Pertandingan harus mengikuti urutan Tatami ${match.tatami}.`,
+      `Selesaikan M${displayNo} (${previous.eventName}) terlebih dahulu. Pertandingan harus mengikuti urutan Tatami ${match.tatami}.`,
       'match_out_of_order',
     );
   }
 
   const [otherLive] = await db
-    .select({ matchNo: matches.matchNo })
+    .select({ drawId: matches.drawId, matchNo: matches.matchNo })
     .from(matches)
     .innerJoin(events, eq(matches.eventId, events.id))
     .where(
@@ -353,20 +355,37 @@ export async function assertMatchQueueHead(
     )
     .limit(1);
   if (otherLive) {
-    conflict(`Tatami ${match.tatami} masih dipakai M${otherLive.matchNo}. Selesaikan pertandingan tersebut dulu.`);
+    const displayNo = await displayMatchNoForDraw(db, otherLive.drawId, otherLive.matchNo);
+    conflict(`Tatami ${match.tatami} masih dipakai M${displayNo}. Selesaikan pertandingan tersebut dulu.`);
   }
+}
+
+async function displayMatchNoForDraw(db: Db, drawId: string, storedMatchNo: number): Promise<number> {
+  const rows = await db
+    .select({
+      matchNo: matches.matchNo,
+      round: matches.round,
+      index: matches.index,
+      isBronze: matches.isBronze,
+      status: matches.status,
+    })
+    .from(matches)
+    .where(eq(matches.drawId, drawId));
+  return displayMatchNumberMap(rows).get(storedMatchNo) ?? storedMatchNo;
 }
 
 /** Ringkasan antrean untuk endpoint jadwal. */
 export async function scheduleRows(db: Db, competitionId: string) {
-  return db
+  const rows = await db
     .select({
       matchId: matches.id,
+      drawId: matches.drawId,
       eventId: matches.eventId,
       eventName: events.name,
       discipline: events.discipline,
       round: matches.round,
       matchNo: matches.matchNo,
+      index: matches.index,
       isBronze: matches.isBronze,
       status: matches.status,
       tatami: matches.tatami,
@@ -376,13 +395,29 @@ export async function scheduleRows(db: Db, competitionId: string) {
     })
     .from(matches)
     .innerJoin(events, eq(matches.eventId, events.id))
-    .where(
-      and(
-        eq(events.competitionId, competitionId),
-        notInArray(matches.status, SKIPPED_STATUSES),
-        sql`${matches.orderNo} IS NOT NULL`,
-        sql`${matches.tatami} IS NOT NULL`,
-      ),
-    )
+    .where(eq(events.competitionId, competitionId))
     .orderBy(asc(matches.tatami), asc(matches.orderNo), asc(matches.matchNo));
+
+  const matchesByDraw = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const list = matchesByDraw.get(row.drawId);
+    if (list) list.push(row);
+    else matchesByDraw.set(row.drawId, [row]);
+  }
+  const numbersByDraw = new Map<string, Map<number, number>>();
+  for (const [drawId, list] of matchesByDraw) {
+    numbersByDraw.set(drawId, displayMatchNumberMap(list));
+  }
+
+  return rows
+    .filter(
+      (row) =>
+        !SKIPPED_STATUSES.includes(row.status as MatchStatus) &&
+        row.orderNo != null &&
+        row.tatami != null,
+    )
+    .map(({ drawId, index: _index, ...row }) => ({
+      ...row,
+      matchNo: numbersByDraw.get(drawId)?.get(row.matchNo) ?? row.matchNo,
+    }));
 }

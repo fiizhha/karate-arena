@@ -29,27 +29,29 @@ export function CompetitionCard({ competition, index = 0 }: { competition: Compe
         </span>
       </div>
 
-      <h3 className="mt-4 line-clamp-2 font-display text-[24px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
+      <h3 className="mt-4 break-words font-display text-[24px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
         {competition.name}
       </h3>
 
       <div className="mt-3 space-y-1.5 text-[11.5px] text-slate-500">
-        <p className="flex items-center gap-2">
-          <CalendarDays className="size-3.5 text-slate-400" />
-          {formatDate(competition.startDate)}
-          {competition.endDate && competition.endDate !== competition.startDate
-            ? ` — ${formatDate(competition.endDate)}`
-            : ''}
+        <p className="flex items-start gap-2">
+          <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+          <span className="min-w-0 break-words">
+            {formatDate(competition.startDate)}
+            {competition.endDate && competition.endDate !== competition.startDate
+              ? ` — ${formatDate(competition.endDate)}`
+              : ''}
+          </span>
         </p>
-        <p className="flex items-center gap-2">
-          <MapPin className="size-3.5 text-slate-400" />
-          <span className="truncate">
+        <p className="flex items-start gap-2">
+          <MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+          <span className="min-w-0 break-words">
             {[competition.venue, competition.city].filter(Boolean).join(', ') || 'Lokasi belum diisi'}
           </span>
         </p>
       </div>
 
-      <div className="mt-4 flex items-center gap-4 border-t border-line pt-3.5 text-[11px] text-slate-500">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3.5 text-[11px] text-slate-500">
         <span className="inline-flex items-center gap-1.5">
           <span className="font-display text-lg font-semibold text-ink tnum">
             {competition.eventCount ?? 0}

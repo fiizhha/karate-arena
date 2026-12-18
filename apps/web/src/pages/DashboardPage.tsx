@@ -137,8 +137,8 @@ export function DashboardPage() {
           {featured ? (
             <Card className="corner-marks relative overflow-hidden border-ink/20 bg-ink p-0 text-white">
               <div className="absolute inset-0 texture-weave opacity-90" />
-              <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr] lg:items-center">
-                <div>
+              <div className="relative grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-center">
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/65">
                       <Sparkles className="size-3 text-gold" />
@@ -149,7 +149,7 @@ export function DashboardPage() {
                       {featured.status === 'running' ? 'Sedang berjalan' : 'Siap dikelola'}
                     </span>
                   </div>
-                  <h2 className="display-title mt-4 max-w-2xl text-4xl leading-[0.95] sm:text-5xl">
+                  <h2 className="display-title mt-4 max-w-2xl break-words text-4xl leading-[0.95] sm:text-5xl">
                     {featured.name}
                   </h2>
                   <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-white/55">
@@ -221,7 +221,7 @@ export function DashboardPage() {
             </Card>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Total kompetisi" value={competitions.length} icon={Trophy} tone="ink" />
             <StatCard label="Atlet terdaftar" value={stats.athletes} icon={Users} tone="ao" />
             <StatCard label="Nomor pertandingan" value={stats.events} icon={ClipboardList} tone="aka" />
@@ -234,13 +234,13 @@ export function DashboardPage() {
             />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-            <section>
-              <div className="mb-3 flex items-center justify-between">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <section className="min-w-0">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                   Kompetisi Anda
                 </h2>
-                <Link to="/kompetisi" className="text-[11px] font-semibold text-slate-500 hover:text-ink">
+                <Link to="/kompetisi" className="shrink-0 text-[11px] font-semibold text-slate-500 hover:text-ink">
                   Lihat semua →
                 </Link>
               </div>
@@ -251,7 +251,7 @@ export function DashboardPage() {
               </div>
             </section>
 
-            <section>
+            <section className="min-w-0">
               <h2 className="mb-3 font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                 Alur cepat
               </h2>

@@ -106,8 +106,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 className="group flex items-start gap-2.5 rounded-md px-3 py-2 text-white/50 transition-colors duration-150 hover:bg-white/[0.04] hover:text-white"
               >
                 <span className="mt-1.5 size-1 shrink-0 bg-aka/80" />
-                <span className="min-w-0">
-                  <span className="block truncate text-[11px] font-semibold leading-tight">
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[11px] font-semibold leading-tight">
                     {competition.name}
                   </span>
                   <span className="mt-0.5 block text-[9px] uppercase tracking-[0.12em] text-white/30 tnum">
@@ -144,8 +144,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               className="min-w-0 flex-1 rounded-lg outline-none transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/40"
             >
-              <p className="truncate text-[11.5px] font-semibold text-white">{user.name}</p>
-              <p className="truncate text-[9.5px] uppercase tracking-wider text-white/35">
+              <p className="break-words text-[11.5px] font-semibold leading-tight text-white">
+                {user.name}
+              </p>
+              <p className="break-words text-[9.5px] uppercase tracking-wider text-white/35">
                 {user.role === 'admin' ? 'Administrator' : 'Operator'}
               </p>
             </Link>
@@ -196,7 +198,7 @@ export function AppShell() {
             className="absolute inset-0 animate-fade bg-ink/60 backdrop-blur-sm"
             onClick={() => setOpen(false)}
           />
-          <aside className="texture-weave relative h-full w-[280px] animate-rise border-r border-white/10 bg-ink shadow-2xl">
+          <aside className="texture-weave relative h-full w-[min(86vw,280px)] animate-rise border-r border-white/10 bg-ink shadow-2xl">
             <button
               type="button"
               onClick={() => setOpen(false)}

@@ -183,8 +183,8 @@ export function AccountPage() {
         <Card className="p-5 sm:p-6">
           <div className="flex items-center gap-4">
             <Avatar name={user.name} size="lg" />
-            <div className="min-w-0">
-              <h2 className="truncate font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                 {user.name}
               </h2>
               <Badge tone={user.role === 'admin' ? 'red' : 'blue'} className="mt-2">
@@ -200,18 +200,18 @@ export function AccountPage() {
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500">
                 <Mail className="size-4" />
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                   Email
                 </dt>
-                <dd className="mt-0.5 truncate text-[13px] font-semibold text-ink">{user.email}</dd>
+                <dd className="mt-0.5 break-all text-[13px] font-semibold text-ink">{user.email}</dd>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500">
                 <UserRound className="size-4" />
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                   Peran
                 </dt>
@@ -222,7 +222,7 @@ export function AccountPage() {
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
                 <ShieldCheck className="size-4" />
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                   Status sesi
                 </dt>
@@ -315,6 +315,7 @@ export function AccountPage() {
               <Button
                 type="submit"
                 loading={submitting}
+                className="w-full sm:w-auto"
                 disabled={
                   !form.currentPassword || !form.newPassword || !form.confirmPassword
                 }

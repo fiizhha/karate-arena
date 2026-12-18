@@ -35,7 +35,7 @@ export function buttonClass(
   className?: string,
 ): string {
   return clsx(
-    'inline-flex select-none items-center justify-center font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0',
+    'inline-flex select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0',
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],
     className,
@@ -210,14 +210,14 @@ export function Tabs({
   }
 
   return (
-    <div className={clsx('flex items-center gap-1 overflow-x-auto border-b border-line', className)}>
+    <div className={clsx('flex flex-wrap items-center gap-x-1 border-b border-line', className)}>
       {items.map((item) => (
         <button
           key={item.value}
           type="button"
           onClick={() => onChange(item.value)}
           className={clsx(
-            'relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-3 text-[12px] font-semibold transition-colors duration-150',
+            'relative -mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-[12px] font-semibold transition-colors duration-150 sm:px-3.5 sm:py-3',
             value === item.value
               ? 'border-aka text-ink'
               : 'border-transparent text-slate-500 hover:text-ink',
@@ -287,30 +287,32 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={clsx(
-          'relative z-10 max-h-[92vh] w-full animate-pop overflow-hidden rounded-t-2xl border border-line bg-white shadow-2xl sm:rounded-2xl',
+          'relative z-10 flex max-h-[92dvh] w-full animate-pop flex-col overflow-hidden rounded-t-2xl border border-line bg-white shadow-2xl sm:rounded-2xl',
           widths[size],
         )}
       >
-        <div className="h-1 bg-aka" aria-hidden="true" />
-        <div className="flex items-start justify-between gap-4 border-b border-line bg-white px-5 py-4 sm:px-6">
-          <div>
-            <h2 className="font-display text-2xl font-semibold uppercase leading-none tracking-[0.01em] text-ink">
+        <div className="h-1 shrink-0 bg-aka" aria-hidden="true" />
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line bg-white px-4 py-4 sm:gap-4 sm:px-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="break-words font-display text-xl font-semibold uppercase leading-tight tracking-[0.01em] text-ink sm:text-2xl sm:leading-none">
               {title}
             </h2>
-            {description ? <p className="mt-1.5 text-[12px] text-slate-500">{description}</p> : null}
+            {description ? (
+              <p className="mt-1.5 break-words text-[12px] leading-relaxed text-slate-500">{description}</p>
+            ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-2 text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-ink"
+            className="shrink-0 rounded-md p-2 text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-ink"
             aria-label="Tutup"
           >
             <X className="size-5" />
           </button>
         </div>
-        <div className="max-h-[calc(92vh-9rem)] overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-paper-soft px-5 py-4 sm:px-6">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-paper-soft px-4 py-4 sm:px-6">
             {footer}
           </div>
         ) : null}
@@ -336,16 +338,18 @@ export function PageHeader({
   return (
     <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
-        {back ? <div className="mb-2">{back}</div> : null}
+        {back ? <div className="mb-2 min-w-0 break-words">{back}</div> : null}
         {eyebrow ? (
-          <p className="eyebrow mb-2 flex items-center gap-2">
-            <span className="inline-block h-px w-6 bg-aka" aria-hidden="true" />
-            {eyebrow}
+          <p className="eyebrow mb-2 flex items-start gap-2 break-words">
+            <span className="mt-[0.45em] inline-block h-px w-6 shrink-0 bg-aka" aria-hidden="true" />
+            <span className="min-w-0">{eyebrow}</span>
           </p>
         ) : null}
-        <h1 className="display-title text-[34px] text-ink sm:text-[42px]">{title}</h1>
+        <h1 className="display-title break-words text-[30px] text-ink sm:text-[42px]">{title}</h1>
         {description ? (
-          <p className="mt-2.5 max-w-3xl text-[13px] leading-relaxed text-slate-600">{description}</p>
+          <p className="mt-2.5 max-w-3xl break-words text-[13px] leading-relaxed text-slate-600">
+            {description}
+          </p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -384,14 +388,14 @@ export function StatCard({
     <Card className="relative overflow-hidden p-4 pl-4">
       <span className={clsx('absolute inset-y-0 left-0 w-0.5', rules[tone])} aria-hidden="true" />
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">
+        <div className="min-w-0">
+          <p className="break-words text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">
             {label}
           </p>
-          <p className="mt-2 font-display text-[32px] font-semibold leading-none text-ink tnum">
+          <p className="mt-2 break-words font-display text-[32px] font-semibold leading-none text-ink tnum">
             {value}
           </p>
-          {hint ? <p className="mt-2 text-[11px] leading-snug text-slate-500">{hint}</p> : null}
+          {hint ? <p className="mt-2 break-words text-[11px] leading-snug text-slate-500">{hint}</p> : null}
         </div>
         {Icon ? (
           <span className={clsx('grid size-8 shrink-0 place-items-center rounded-md', tones[tone])}>
@@ -426,11 +430,11 @@ export function EmptyState({
       <span className="grid size-11 place-items-center rounded-lg border border-line bg-paper-soft text-slate-500">
         <Icon className="size-5" />
       </span>
-      <h3 className="mt-4 font-display text-2xl font-semibold uppercase tracking-[0.01em] text-ink">
+      <h3 className="mt-4 break-words font-display text-2xl font-semibold uppercase tracking-[0.01em] text-ink">
         {title}
       </h3>
       {description ? (
-        <p className="mt-1.5 max-w-sm text-[12.5px] leading-relaxed text-slate-500">{description}</p>
+        <p className="mt-1.5 max-w-sm break-words text-[12.5px] leading-relaxed text-slate-500">{description}</p>
       ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>

@@ -142,12 +142,14 @@ describe('tatami scheduling', () => {
     expect(byNo.get(4)?.orderNo).toBe(2);
 
     const schedule = await scheduleRows(db, 'comp');
-    expect(schedule.map((row) => row.matchNo)).toEqual([2, 4]);
+    // Byes and empty slots are skipped, so the two real matches are M1 and M2.
+    expect(schedule.map((row) => row.matchNo)).toEqual([1, 2]);
 
     const [event] = await db.select().from(schema.events).where(eq(schema.events.id, 'evt'));
     const pending = byNo.get(4)!;
     await expect(assertMatchQueueHead(db, pending, event)).rejects.toMatchObject({
       code: 'match_out_of_order',
+      message: expect.stringContaining('Selesaikan M1 (Nomor evt)'),
     });
 
     await db

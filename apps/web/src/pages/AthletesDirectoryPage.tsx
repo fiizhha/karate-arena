@@ -46,8 +46,8 @@ export function AthletesDirectoryPage() {
         description="Atlet tersimpan per kompetisi. Pilih kompetisi untuk mengelola data atlet, kontingen, dan pendaftaran nomor."
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[240px] flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:min-w-[240px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={search}
@@ -56,7 +56,7 @@ export function AthletesDirectoryPage() {
             className="pl-9"
           />
         </div>
-        <Badge tone="blue">
+        <Badge tone="blue" className="self-start sm:self-auto">
           <Users className="size-3" /> {totalAthletes} atlet terdaftar
         </Badge>
       </div>
@@ -89,13 +89,13 @@ export function AthletesDirectoryPage() {
                       {formatDate(competition.startDate)}
                     </span>
                   </span>
-                  <span className="mt-1 block truncate font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                  <span className="mt-1 block break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                     {competition.name}
                   </span>
-                  <span className="mt-0.5 block text-[11px] text-slate-500">
+                  <span className="mt-0.5 block break-words text-[11px] text-slate-500">
                     {competition.venue ?? 'Venue belum diisi'} • {competition.city ?? '—'}
                   </span>
-                  <span className="mt-2 flex items-center gap-4 text-[11px] text-slate-500">
+                  <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
                     <span>
                       <strong className="font-display text-base text-ink">
                         {competition.athleteCount ?? 0}

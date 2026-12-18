@@ -56,8 +56,8 @@ export function CompetitionsPage() {
         actions={<CreateCompetitionButton />}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[240px] flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 flex-1 basis-full sm:basis-auto">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={search}
@@ -69,7 +69,7 @@ export function CompetitionsPage() {
         <Select
           value={status}
           onChange={(event) => setStatus(event.target.value)}
-          className="w-auto min-w-[170px]"
+          className="w-full sm:w-auto sm:min-w-[170px]"
         >
           {STATUS_FILTERS.map((item) => (
             <option key={item.value} value={item.value}>

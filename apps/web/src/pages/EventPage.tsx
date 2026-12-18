@@ -409,9 +409,10 @@ export function EventPage() {
         back={
           <Link
             to={`/kompetisi/${competitionId}?tab=nomor`}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-ink"
+            className="inline-flex max-w-full items-start gap-1.5 text-left text-[11px] font-semibold text-slate-500 hover:text-ink"
           >
-            <ArrowLeft className="size-3.5" /> {event.competitionName ?? 'Kompetisi'}
+            <ArrowLeft className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{event.competitionName ?? 'Kompetisi'}</span>
           </Link>
         }
         eyebrow={
@@ -425,10 +426,10 @@ export function EventPage() {
         }
         title={event.name}
         description={
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>{eventMeta(event)}</span>
+          <span className="flex flex-wrap items-start gap-x-4 gap-y-1">
+            <span className="min-w-0 break-words">{eventMeta(event)}</span>
             <span className="inline-flex items-center gap-1.5">
-              <Users className="size-3.5 text-slate-400" />
+              <Users className="size-3.5 shrink-0 text-slate-400" />
               {entries.length} peserta
             </span>
             {event.competitionSlug ? (
@@ -524,18 +525,18 @@ export function EventPage() {
       </Card>
 
       {tab === 'bagan' ? (
-        <div className="grid gap-5 xl:grid-cols-[1fr_310px]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,310px)]">
           <Card className="min-w-0 p-4 sm:p-5">
             {!draw ? (
-              <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="grid size-10 place-items-center rounded-2xl bg-ink text-white">
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
+                <div className="min-w-0">
+                  <div className="flex items-start gap-2">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-ink text-white">
                       <LayoutGrid className="size-5" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <p className="eyebrow">Undian</p>
-                      <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                      <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                         Buat bagan
                       </h2>
                     </div>
@@ -739,8 +740,8 @@ export function EventPage() {
                       tatami diatur dari halaman Jadwal kompetisi.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-32 overflow-hidden rounded-full bg-slate-100">
+                  <div className="flex shrink-0 items-center gap-2">
+                    <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100 sm:w-32">
                       <div
                         className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
                         style={{ width: `${progress.percent}%` }}
@@ -783,14 +784,14 @@ export function EventPage() {
             </Card>
 
             <Card className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="eyebrow">Hasil akhir</p>
-                  <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                  <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                     Peraih medali
                   </h3>
                 </div>
-                <Trophy className="size-5 text-gold" />
+                <Trophy className="size-5 shrink-0 text-gold" />
               </div>
               <div className="mt-3">
                 {medalists.length === 0 ? (
@@ -815,7 +816,9 @@ export function EventPage() {
                             {medalist.entry?.contingent ?? medalist.contingent ?? '—'}
                           </p>
                         </div>
-                        <MedalBadge medal={medalist.medal} />
+                        <span className="shrink-0">
+                          <MedalBadge medal={medalist.medal} />
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -840,10 +843,10 @@ export function EventPage() {
 
       {tab === 'peserta' ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-64">
               <p className="eyebrow">Pendaftaran</p>
-              <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+              <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                 Peserta nomor
               </h2>
               <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-slate-500">
@@ -888,105 +891,188 @@ export function EventPage() {
               }
             />
           ) : (
-            <div className="table-wrap">
-              <table className="table-base">
-                <thead>
-                  <tr>
-                    <th className="w-12">#</th>
-                    <th>Atlet</th>
-                    <th>Kontingen</th>
-                    <th>Unggulan</th>
-                    <th>Status</th>
-                    <th className="text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry, index) => (
-                    <tr key={entry.entryId}>
-                      <td className="text-[11px] tabular-nums text-slate-400">{index + 1}</td>
-                      <td>
-                        <div className="flex items-center gap-2.5">
-                          <Avatar name={entry.name} size="sm" />
-                          <span className="text-[12px] font-semibold text-ink">{entry.name}</span>
-                        </div>
-                      </td>
-                      <td className="text-[11.5px] text-slate-600">{entry.contingent ?? '—'}</td>
-                      <td>
-                        {entriesLocked ? (
-                          entry.seed ? (
-                            <Badge tone="gold">#{entry.seed}</Badge>
-                          ) : (
-                            <span className="text-[11px] text-slate-400">—</span>
-                          )
-                        ) : (
-                          <select
-                            value={entry.seed ?? ''}
-                            disabled={seedMutation.isPending}
-                            onChange={(event) => {
-                              const value = event.target.value;
-                              seedMutation.mutate({
-                                entryId: entry.entryId,
-                                seed: value ? Number(value) : null,
-                              });
-                            }}
-                            className="h-8 w-20 rounded-lg border border-line bg-white px-2 text-[11px] font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
-                            aria-label={`Unggulan ${entry.name}`}
-                          >
-                            <option value="">—</option>
-                            {Array.from(
-                              { length: Math.max(entries.length, entry.seed ?? 0) },
-                              (_, index) => index + 1,
-                            )
-                              .filter(
-                                (seed) =>
-                                  seed === entry.seed ||
-                                  !entries.some(
-                                    (other) =>
-                                      other.entryId !== entry.entryId && other.seed === seed,
-                                  ),
-                              )
-                              .map((seed) => (
-                                <option key={seed} value={seed}>
-                                  #{seed}
-                                </option>
-                              ))}
-                          </select>
-                        )}
-                      </td>
-                      <td>
-                        <Badge tone={entry.status === 'active' ? 'green' : 'neutral'}>
-                          {entry.status === 'active' ? 'Aktif' : entry.status}
-                        </Badge>
-                      </td>
-                      <td>
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => setRemoveEntry(entry)}
-                            disabled={entriesLocked}
-                            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka disabled:cursor-not-allowed disabled:opacity-40"
-                            aria-label={`Keluarkan ${entry.name}`}
-                            title={entriesLocked ? 'Reset bagan untuk mengubah peserta' : 'Keluarkan peserta'}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                      </td>
+            <>
+              <div className="table-wrap hidden md:block">
+                <table className="table-base">
+                  <thead>
+                    <tr>
+                      <th className="w-12">#</th>
+                      <th>Atlet</th>
+                      <th>Kontingen</th>
+                      <th>Unggulan</th>
+                      <th>Status</th>
+                      <th className="text-right">Aksi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {entries.map((entry, index) => (
+                      <tr key={entry.entryId}>
+                        <td className="text-[11px] tabular-nums text-slate-400">{index + 1}</td>
+                        <td>
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={entry.name} size="sm" />
+                            <span className="break-words text-[12px] font-semibold leading-snug text-ink">
+                              {entry.name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="break-words text-[11.5px] text-slate-600">
+                          {entry.contingent ?? '—'}
+                        </td>
+                        <td>
+                          {entriesLocked ? (
+                            entry.seed ? (
+                              <Badge tone="gold">#{entry.seed}</Badge>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )
+                          ) : (
+                            <select
+                              value={entry.seed ?? ''}
+                              disabled={seedMutation.isPending}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                seedMutation.mutate({
+                                  entryId: entry.entryId,
+                                  seed: value ? Number(value) : null,
+                                });
+                              }}
+                              className="h-8 w-20 rounded-lg border border-line bg-white px-2 text-[11px] font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+                              aria-label={`Unggulan ${entry.name}`}
+                            >
+                              <option value="">—</option>
+                              {Array.from(
+                                { length: Math.max(entries.length, entry.seed ?? 0) },
+                                (_, index) => index + 1,
+                              )
+                                .filter(
+                                  (seed) =>
+                                    seed === entry.seed ||
+                                    !entries.some(
+                                      (other) =>
+                                        other.entryId !== entry.entryId && other.seed === seed,
+                                    ),
+                                )
+                                .map((seed) => (
+                                  <option key={seed} value={seed}>
+                                    #{seed}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
+                        </td>
+                        <td>
+                          <Badge tone={entry.status === 'active' ? 'green' : 'neutral'}>
+                            {entry.status === 'active' ? 'Aktif' : entry.status}
+                          </Badge>
+                        </td>
+                        <td>
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setRemoveEntry(entry)}
+                              disabled={entriesLocked}
+                              className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka disabled:cursor-not-allowed disabled:opacity-40"
+                              aria-label={`Keluarkan ${entry.name}`}
+                              title={entriesLocked ? 'Reset bagan untuk mengubah peserta' : 'Keluarkan peserta'}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="space-y-2 md:hidden">
+                {entries.map((entry, index) => (
+                  <div key={entry.entryId} className="rounded-xl border border-line bg-white p-3">
+                    <div className="flex items-start gap-2.5">
+                      <span className="mt-1 grid size-6 shrink-0 place-items-center rounded-sm bg-slate-100 text-[10px] font-bold tabular-nums text-slate-500">
+                        {index + 1}
+                      </span>
+                      <Avatar name={entry.name} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-[12.5px] font-semibold leading-snug text-ink">
+                          {entry.name}
+                        </p>
+                        <p className="mt-0.5 break-words text-[11px] text-slate-500">
+                          {entry.contingent ?? '—'}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Badge tone={entry.status === 'active' ? 'green' : 'neutral'}>
+                            {entry.status === 'active' ? 'Aktif' : entry.status}
+                          </Badge>
+                          {entriesLocked ? (
+                            entry.seed ? (
+                              <Badge tone="gold">Unggulan #{entry.seed}</Badge>
+                            ) : null
+                          ) : (
+                            <label className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                              Unggulan
+                              <select
+                                value={entry.seed ?? ''}
+                                disabled={seedMutation.isPending}
+                                onChange={(event) => {
+                                  const value = event.target.value;
+                                  seedMutation.mutate({
+                                    entryId: entry.entryId,
+                                    seed: value ? Number(value) : null,
+                                  });
+                                }}
+                                className="h-8 w-20 rounded-lg border border-line bg-white px-2 text-[11px] font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                aria-label={`Unggulan ${entry.name}`}
+                              >
+                                <option value="">—</option>
+                                {Array.from(
+                                  { length: Math.max(entries.length, entry.seed ?? 0) },
+                                  (_, index) => index + 1,
+                                )
+                                  .filter(
+                                    (seed) =>
+                                      seed === entry.seed ||
+                                      !entries.some(
+                                        (other) =>
+                                          other.entryId !== entry.entryId && other.seed === seed,
+                                      ),
+                                  )
+                                  .map((seed) => (
+                                    <option key={seed} value={seed}>
+                                      #{seed}
+                                    </option>
+                                  ))}
+                              </select>
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRemoveEntry(entry)}
+                        disabled={entriesLocked}
+                        className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka disabled:cursor-not-allowed disabled:opacity-40"
+                        aria-label={`Keluarkan ${entry.name}`}
+                        title={entriesLocked ? 'Reset bagan untuk mengubah peserta' : 'Keluarkan peserta'}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
       ) : null}
 
       {tab === 'jadwal' ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-64">
               <p className="eyebrow">Urutan bagan</p>
-              <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+              <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                 Jadwal per tatami
               </h2>
               <p className="mt-1 text-[11.5px] text-slate-500">
@@ -1024,10 +1110,10 @@ export function EventPage() {
             <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {scheduleGroups.map(([tatami, list]) => (
                 <Card key={tatami} className="min-w-0 p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <p className="eyebrow">Tatami</p>
-                      <h3 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                      <h3 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                         {tatami === 0 ? 'Belum ditentukan' : `Tatami ${tatami}`}
                       </h3>
                     </div>
@@ -1043,11 +1129,8 @@ export function EventPage() {
                           <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-slate-500 ring-1 ring-line">
                             {match.orderNo ?? '—'}
                           </span>
-                          <p className="min-w-0 flex-1 text-[9.5px] uppercase tracking-wider text-slate-400">
+                          <p className="min-w-0 flex-1 break-words text-[9.5px] uppercase leading-snug tracking-wider text-slate-400">
                             M{match.matchNo} • {match.label}
-                            {match.status === 'walkover' || match.status === 'empty'
-                              ? ' • Bye'
-                              : ''}
                           </p>
                           <span className="shrink-0">
                             <MatchStatusBadge status={match.status} />
@@ -1071,13 +1154,13 @@ export function EventPage() {
       ) : null}
 
       {tab === 'pengaturan' ? (
-        <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-          <Card className="p-5">
-            <div className="flex items-center gap-2">
-              <Settings2 className="size-5 text-slate-400" />
-              <div>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <Card className="p-4 sm:p-5">
+            <div className="flex items-start gap-2">
+              <Settings2 className="mt-0.5 size-5 shrink-0 text-slate-400" />
+              <div className="min-w-0">
                 <p className="eyebrow">Nomor pertandingan</p>
-                <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                   Pengaturan
                 </h2>
               </div>
@@ -1256,11 +1339,11 @@ export function EventPage() {
             </div>
           </Card>
 
-          <div className="space-y-5">
-            <Card className="p-5">
-              <div className="flex items-center gap-2">
-                <ListOrdered className="size-5 text-slate-400" />
-                <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+          <div className="min-w-0 space-y-5">
+            <Card className="p-4 sm:p-5">
+              <div className="flex items-start gap-2">
+                <ListOrdered className="mt-0.5 size-5 shrink-0 text-slate-400" />
+                <h2 className="min-w-0 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                   Format pertandingan
                 </h2>
               </div>
@@ -1283,10 +1366,10 @@ export function EventPage() {
               </div>
             </Card>
 
-            <Card className="border-red-200 p-5">
-              <div className="flex items-center gap-2">
-                <Trash2 className="size-5 text-aka" />
-                <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+            <Card className="border-red-200 p-4 sm:p-5">
+              <div className="flex items-start gap-2">
+                <Trash2 className="mt-0.5 size-5 shrink-0 text-aka" />
+                <h2 className="min-w-0 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                   Hapus nomor
                 </h2>
               </div>
@@ -1384,8 +1467,8 @@ export function EventPage() {
 function InfoRow({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex items-start justify-between gap-3">
-      <span className="text-slate-500">{label}</span>
-      <span className="text-right font-semibold text-ink">{value}</span>
+      <span className="shrink-0 text-slate-500">{label}</span>
+      <span className="min-w-0 break-words text-right font-semibold text-ink">{value}</span>
     </div>
   );
 }
@@ -1412,7 +1495,7 @@ function SideCard({
       onClick={onSelect}
       disabled={disabled || !entry || !onSelect}
       className={clsx(
-        'relative w-full overflow-hidden rounded-2xl border p-4 text-left transition',
+        'relative w-full overflow-hidden rounded-2xl border p-3 text-left transition sm:p-4',
         isAka ? 'border-red-200 bg-red-50/70' : 'border-blue-200 bg-blue-50/70',
         selected && (isAka ? 'ring-2 ring-aka' : 'ring-2 ring-ao'),
         !entry && 'opacity-60',
@@ -1438,7 +1521,12 @@ function SideCard({
           </span>
         ) : null}
       </div>
-      <p className={clsx('mt-2 text-[15px] font-bold leading-tight text-ink', !entry && 'italic font-medium text-slate-400')}>
+      <p
+        className={clsx(
+          'mt-2 break-words text-[14px] font-bold leading-tight text-ink [overflow-wrap:anywhere] sm:text-[15px]',
+          !entry && 'font-medium italic text-slate-400',
+        )}
+      >
         {entry?.name ?? 'Menunggu'}
       </p>
       <p className="mt-0.5 break-words text-[10.5px] uppercase leading-snug tracking-wide text-slate-500">
@@ -1580,7 +1668,7 @@ function MatchModal({
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
           <SideCard
             side="aka"
             entry={match.a}

@@ -702,18 +702,23 @@ export function CompetitionPage() {
         }
         title={competition.name}
         description={
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3.5 text-slate-400" />
-              {formatDate(competition.startDate)}
-              {competition.endDate ? ` — ${formatDate(competition.endDate)}` : ''}
+          <span className="flex flex-wrap items-start gap-x-4 gap-y-1">
+            <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
+              <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+              <span className="min-w-0 break-words">
+                {formatDate(competition.startDate)}
+                {competition.endDate ? ` — ${formatDate(competition.endDate)}` : ''}
+              </span>
+            </span>
+            <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
+              <MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+              <span className="min-w-0 break-words">
+                {[competition.venue, competition.city].filter(Boolean).join(', ') ||
+                  'Lokasi belum diisi'}
+              </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <MapPin className="size-3.5 text-slate-400" />
-              {[competition.venue, competition.city].filter(Boolean).join(', ') || 'Lokasi belum diisi'}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Users className="size-3.5 text-slate-400" />
+              <Users className="size-3.5 shrink-0 text-slate-400" />
               {competition.athleteCount ?? 0} atlet
             </span>
           </span>
@@ -789,23 +794,23 @@ export function CompetitionPage() {
 
       {tab === 'ringkasan' ? (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Nomor pertandingan" value={events.length} icon={ClipboardList} tone="ink" />
             <StatCard label="Atlet terdaftar" value={competition.athleteCount ?? 0} icon={Users} tone="ao" />
             <StatCard label="Bagan terbit" value={stats.drawn} icon={LayoutGrid} tone="aka" hint={`${events.length - stats.drawn} belum diundi`} />
             <StatCard label="Pertandingan selesai" value={stats.completedMatches} icon={Activity} tone="green" hint={`dari ${stats.totalMatches} pertandingan`} />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
-            <Card className="p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+            <Card className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
                   <p className="eyebrow">Progres nomor</p>
-                  <h2 className="mt-1 font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                  <h2 className="mt-1 break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                     Status pertandingan
                   </h2>
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => setTab('nomor')}>
+                <Button variant="secondary" size="sm" onClick={() => setTab('nomor')} className="shrink-0">
                   Lihat semua
                 </Button>
               </div>
@@ -841,10 +846,12 @@ export function CompetitionPage() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="truncate text-[12.5px] font-semibold text-ink">{event.name}</p>
+                              <p className="min-w-0 break-words text-[12.5px] font-semibold leading-snug text-ink">
+                                {event.name}
+                              </p>
                               <EventStatusBadge status={event.status} />
                             </div>
-                            <p className="mt-0.5 text-[10.5px] text-slate-500">
+                            <p className="mt-0.5 break-words text-[10.5px] text-slate-500">
                               {eventMeta(event)} • {event.entryCount ?? 0} peserta
                             </p>
                             <div className="mt-2 flex items-center gap-3">
@@ -864,24 +871,26 @@ export function CompetitionPage() {
             </Card>
 
             <div className="min-w-0 space-y-5">
-              <Card className="relative overflow-hidden bg-ink p-5 text-white">
+              <Card className="relative overflow-hidden bg-ink p-4 text-white sm:p-5">
                 <div className="absolute inset-0 texture-weave opacity-40" />
                 <div className="relative">
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/40">
                     Halaman publik
                   </p>
-                  <h2 className="mt-1 font-display text-2xl font-semibold uppercase tracking-wide">
+                  <h2 className="mt-1 break-words font-display text-2xl font-semibold uppercase tracking-wide">
                     Live untuk penonton
                   </h2>
                   <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/55">
                     Bagikan tautan ini agar penonton bisa melihat bagan, jadwal, dan hasil secara langsung.
                   </p>
-                  <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2 pl-3">
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-white/70">{publicUrl}</span>
+                  <div className="mt-4 flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 p-2 pl-3">
+                    <span className="min-w-0 flex-1 break-all text-[11px] leading-relaxed text-white/70">
+                      {publicUrl}
+                    </span>
                     <button
                       type="button"
                       onClick={() => void copy(publicUrl, 'Tautan live')}
-                      className="rounded-lg bg-white/10 p-1.5 text-white/70 transition hover:bg-white/20 hover:text-white"
+                      className="shrink-0 rounded-lg bg-white/10 p-1.5 text-white/70 transition hover:bg-white/20 hover:text-white"
                       aria-label="Salin tautan live"
                     >
                       <Copy className="size-3.5" />
@@ -893,15 +902,15 @@ export function CompetitionPage() {
                 </div>
               </Card>
 
-              <Card className="p-5">
-                <div className="flex items-center justify-between">
-                  <div>
+              <Card className="p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="eyebrow">Klasemen</p>
-                    <h2 className="mt-1 font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                    <h2 className="mt-1 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                       Medali kontingen
                     </h2>
                   </div>
-                  <Trophy className="size-5 text-gold" />
+                  <Trophy className="size-5 shrink-0 text-gold" />
                 </div>
                 <div className="mt-3">
                   {publicQuery.isLoading ? (
@@ -917,10 +926,10 @@ export function CompetitionPage() {
                           <span className="grid size-6 place-items-center rounded-sm bg-slate-100 text-[10px] font-bold text-slate-500">
                             {index + 1}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-ink">
+                          <span className="min-w-0 flex-1 break-words text-[11.5px] font-semibold leading-snug text-ink">
                             {row.contingent}
                           </span>
-                          <span className="flex items-center gap-1.5 text-[10px] font-bold">
+                          <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-bold">
                             <span className="text-gold">{row.gold}</span>
                             <span className="text-slate-300">/</span>
                             <span className="text-slate-500">{row.silver}</span>
@@ -941,7 +950,7 @@ export function CompetitionPage() {
       {tab === 'nomor' ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[220px] flex-1">
+            <div className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:min-w-[220px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <Input
                 type="search"
@@ -1017,12 +1026,14 @@ export function CompetitionPage() {
                           <DrawStatusBadge status={event.drawStatus} />
                           <EventStatusBadge status={event.status} />
                         </div>
-                        <h3 className="mt-1.5 font-display text-[20px] font-semibold uppercase leading-tight tracking-wide text-ink">
+                        <h3 className="mt-1.5 break-words font-display text-[20px] font-semibold uppercase leading-tight tracking-wide text-ink">
                           {event.name}
                         </h3>
-                        <p className="mt-0.5 text-[10.5px] text-slate-500">{eventMeta(event)}</p>
+                        <p className="mt-0.5 break-words text-[10.5px] text-slate-500">
+                          {eventMeta(event)}
+                        </p>
                       </div>
-                      <span className="font-display text-2xl font-semibold text-slate-300">
+                      <span className="shrink-0 font-display text-2xl font-semibold text-slate-300">
                         {String(event.entryCount ?? 0).padStart(2, '0')}
                       </span>
                     </div>
@@ -1074,7 +1085,7 @@ export function CompetitionPage() {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[220px] flex-1">
+              <div className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:min-w-[220px]">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
                 <Input
                   value={search}
@@ -1086,7 +1097,7 @@ export function CompetitionPage() {
               <Select
                 value={contingentFilter}
                 onChange={(event) => setContingentFilter(event.target.value)}
-                className="w-auto min-w-[170px]"
+                className="w-full sm:w-auto sm:min-w-[170px]"
               >
                 <option value="">Semua kontingen</option>
                 {contingents.map((contingent) => (
@@ -1132,79 +1143,134 @@ export function CompetitionPage() {
                 }
               />
             ) : (
-              <div className="table-wrap">
-                <table className="table-base">
-                  <thead>
-                    <tr>
-                      <th>Atlet</th>
-                      <th>Kontingen</th>
-                      <th>Gender</th>
-                      <th>Nomor</th>
-                      <th className="text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredAthletes.map((athlete) => (
-                      <tr key={athlete.id}>
-                        <td>
-                          <div className="flex items-center gap-2.5">
-                            <Avatar name={athlete.name} size="sm" />
-                            <div className="min-w-0">
-                              <p className="truncate text-[12px] font-semibold text-ink">{athlete.name}</p>
-                              <p className="text-[10px] text-slate-400">
-                                {athlete.bibNo ? `No. dada ${athlete.bibNo}` : 'Tanpa nomor dada'}
-                                {athlete.weight ? ` • ${athlete.weight}` : ''}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="text-[11.5px] text-slate-600">{athlete.contingentName ?? '—'}</td>
-                        <td className="text-[11.5px] text-slate-600">{genderLabel(athlete.gender)}</td>
-                        <td>
-                          <Badge tone={(athlete.entryCount ?? 0) > 0 ? 'blue' : 'neutral'}>
-                            {athlete.entryCount ?? 0} nomor
-                          </Badge>
-                        </td>
-                        <td>
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingAthlete(athlete);
-                                setAthleteModalOpen(true);
-                              }}
-                              className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-ink"
-                              aria-label={`Ubah ${athlete.name}`}
-                            >
-                              <Pencil className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteAthlete(athlete)}
-                              className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka"
-                              aria-label={`Hapus ${athlete.name}`}
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        </td>
+              <>
+                <div className="table-wrap hidden md:block">
+                  <table className="table-base">
+                    <thead>
+                      <tr>
+                        <th>Atlet</th>
+                        <th>Kontingen</th>
+                        <th>Gender</th>
+                        <th>Nomor</th>
+                        <th className="text-right">Aksi</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {filteredAthletes.map((athlete) => (
+                        <tr key={athlete.id}>
+                          <td>
+                            <div className="flex items-center gap-2.5">
+                              <Avatar name={athlete.name} size="sm" />
+                              <div className="min-w-0">
+                                <p className="break-words text-[12px] font-semibold leading-snug text-ink">
+                                  {athlete.name}
+                                </p>
+                                <p className="break-words text-[10px] text-slate-400">
+                                  {athlete.bibNo ? `No. dada ${athlete.bibNo}` : 'Tanpa nomor dada'}
+                                  {athlete.weight ? ` • ${athlete.weight}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="break-words text-[11.5px] text-slate-600">
+                            {athlete.contingentName ?? '—'}
+                          </td>
+                          <td className="text-[11.5px] text-slate-600">{genderLabel(athlete.gender)}</td>
+                          <td>
+                            <Badge tone={(athlete.entryCount ?? 0) > 0 ? 'blue' : 'neutral'}>
+                              {athlete.entryCount ?? 0} nomor
+                            </Badge>
+                          </td>
+                          <td>
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAthlete(athlete);
+                                  setAthleteModalOpen(true);
+                                }}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-ink"
+                                aria-label={`Ubah ${athlete.name}`}
+                              >
+                                <Pencil className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteAthlete(athlete)}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka"
+                                aria-label={`Hapus ${athlete.name}`}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="space-y-2 md:hidden">
+                  {filteredAthletes.map((athlete) => (
+                    <div key={athlete.id} className="rounded-xl border border-line bg-white p-3">
+                      <div className="flex items-start gap-2.5">
+                        <Avatar name={athlete.name} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-[12.5px] font-semibold leading-snug text-ink">
+                            {athlete.name}
+                          </p>
+                          <p className="mt-0.5 break-words text-[11px] text-slate-500">
+                            {athlete.contingentName ?? 'Tanpa kontingen'} •{' '}
+                            {genderLabel(athlete.gender)}
+                          </p>
+                          <p className="mt-0.5 break-words text-[10px] text-slate-400">
+                            {athlete.bibNo ? `No. dada ${athlete.bibNo}` : 'Tanpa nomor dada'}
+                            {athlete.weight ? ` • ${athlete.weight}` : ''}
+                          </p>
+                          <div className="mt-2">
+                            <Badge tone={(athlete.entryCount ?? 0) > 0 ? 'blue' : 'neutral'}>
+                              {athlete.entryCount ?? 0} nomor
+                            </Badge>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAthlete(athlete);
+                              setAthleteModalOpen(true);
+                            }}
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-ink"
+                            aria-label={`Ubah ${athlete.name}`}
+                          >
+                            <Pencil className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteAthlete(athlete)}
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka"
+                            aria-label={`Hapus ${athlete.name}`}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </div>
 
           <Card className="h-fit p-4">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <p className="eyebrow">Kontingen</p>
-                <h2 className="mt-1 font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                <h2 className="mt-1 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                   Sebaran atlet
                 </h2>
               </div>
-              <Users className="size-5 text-slate-400" />
+              <Users className="size-5 shrink-0 text-slate-400" />
             </div>
             <div className="mt-3 space-y-2">
               {contingents.length === 0 ? (
@@ -1226,12 +1292,12 @@ export function CompetitionPage() {
                         : 'border-line bg-paper-soft/55 hover:border-slate-300',
                     )}
                   >
-                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold">
+                    <span className="min-w-0 flex-1 break-words text-left text-[11.5px] font-semibold leading-snug">
                       {contingent.name}
                     </span>
                     <span
                       className={clsx(
-                        'rounded-sm px-2 py-0.5 text-[10px] font-bold',
+                        'shrink-0 rounded-sm px-2 py-0.5 text-[10px] font-bold',
                         contingentFilter === contingent.id
                           ? 'bg-white/15 text-white'
                           : 'bg-slate-100 text-slate-500',
@@ -1303,11 +1369,11 @@ export function CompetitionPage() {
 
           {visibleUnplacedEvents.length > 0 ? (
             <Card className="p-4">
-              <div className="flex items-center gap-2">
-                <MapPin className="size-4 text-slate-400" />
-                <div>
+              <div className="flex items-start gap-2">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                <div className="min-w-0">
                   <p className="eyebrow">Belum ditempatkan</p>
-                  <h3 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
+                  <h3 className="break-words font-display text-lg font-semibold uppercase tracking-wide text-ink">
                     {visibleUnplacedEvents.length} nomor menunggu tatami
                   </h3>
                 </div>
@@ -1407,14 +1473,14 @@ export function CompetitionPage() {
                 );
                 return (
                   <Card key={tatami} className="flex flex-col p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
                         <p className="eyebrow">Tatami</p>
                         <h3 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                           Tatami {tatami}
                         </h3>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         {live ? <Badge tone="red">Live</Badge> : null}
                         <Badge tone="ink">{eventBlocks.length} nomor</Badge>
                       </div>
@@ -1483,8 +1549,8 @@ export function CompetitionPage() {
                       </p>
                     ) : null}
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
                         <span className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-slate-400">
                           Urutan giliran
                         </span>
@@ -1496,6 +1562,7 @@ export function CompetitionPage() {
                         size="sm"
                         variant="ghost"
                         icon={Wand2}
+                        className="shrink-0"
                         loading={autoOrderMutation.isPending && autoOrderMutation.variables === tatami}
                         disabled={live || eventBlocks.length === 0}
                         onClick={() => autoOrderMutation.mutate(tatami)}
@@ -1612,16 +1679,16 @@ export function CompetitionPage() {
       ) : null}
 
       {tab === 'perangkat' ? (
-        <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
                 <p className="eyebrow">Papan skor</p>
-                <h2 className="mt-1 font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                <h2 className="mt-1 break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                   Perangkat tatami
                 </h2>
               </div>
-              <Button icon={Plus} onClick={() => setDeviceModalOpen(true)}>
+              <Button icon={Plus} onClick={() => setDeviceModalOpen(true)} className="shrink-0">
                 Tambah perangkat
               </Button>
             </div>
@@ -1642,16 +1709,16 @@ export function CompetitionPage() {
                 {devices.map((device) => (
                   <Card key={device.id} className="p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                             {device.name}
                           </h3>
                           <Badge tone="neutral">Tatami {device.tatami}</Badge>
                         </div>
-                        <div className="mt-1.5 flex items-center gap-2">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <DeviceStatusBadge status={device.status} />
-                          <span className="text-[10px] text-slate-400">
+                          <span className="min-w-0 break-words text-[10px] text-slate-400">
                             {device.lastSeenAt ? `Terakhir aktif ${relativeTime(device.lastSeenAt)}` : 'Belum pernah terhubung'}
                           </span>
                         </div>
@@ -1659,7 +1726,7 @@ export function CompetitionPage() {
                       <button
                         type="button"
                         onClick={() => setDeleteDevice(device)}
-                        className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka"
+                        className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-aka"
                         aria-label={`Hapus ${device.name}`}
                       >
                         <Trash2 className="size-4" />
@@ -1667,19 +1734,19 @@ export function CompetitionPage() {
                     </div>
 
                     <div className="mt-4 rounded-xl border border-dashed border-line bg-paper-soft p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
                           <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
                             Kode pairing
                           </p>
-                          <p className="mt-0.5 font-mono text-lg font-bold tracking-[0.18em] text-ink">
+                          <p className="mt-0.5 break-all font-mono text-lg font-bold tracking-[0.18em] text-ink">
                             {device.pairingCode}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => void copy(device.pairingCode, 'Kode pairing')}
-                          className="rounded-lg border border-line bg-white p-2 text-slate-500 transition hover:text-ink"
+                          className="shrink-0 rounded-lg border border-line bg-white p-2 text-slate-500 transition hover:text-ink"
                           aria-label="Salin kode pairing"
                         >
                           <Copy className="size-3.5" />
@@ -1687,17 +1754,18 @@ export function CompetitionPage() {
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center gap-2">
+                    <div className="mt-3 flex flex-wrap items-start gap-2">
                       <Button
                         variant="secondary"
                         size="sm"
                         icon={RefreshCw}
+                        className="shrink-0"
                         loading={regenerateMutation.isPending && regenerateMutation.variables === device.id}
                         onClick={() => regenerateMutation.mutate(device.id)}
                       >
                         Kode baru
                       </Button>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="min-w-0 flex-1 break-words text-[10px] leading-relaxed text-slate-400">
                         {device.status === 'paired' ? 'Putuskan lalu pasangkan ulang.' : 'Masukkan kode di aplikasi desktop.'}
                       </span>
                     </div>
@@ -1750,13 +1818,13 @@ export function CompetitionPage() {
       ) : null}
 
       {tab === 'pengaturan' ? (
-        <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-          <Card className="p-5">
-            <div className="flex items-center gap-2">
-              <Settings2 className="size-5 text-slate-400" />
-              <div>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <Card className="p-4 sm:p-5">
+            <div className="flex items-start gap-2">
+              <Settings2 className="mt-0.5 size-5 shrink-0 text-slate-400" />
+              <div className="min-w-0">
                 <p className="eyebrow">Identitas</p>
-                <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
                   Pengaturan kompetisi
                 </h2>
               </div>
@@ -1838,22 +1906,24 @@ export function CompetitionPage() {
           </Card>
 
           <div className="space-y-5">
-            <Card className="p-5">
-              <div className="flex items-center gap-2">
-                <ArrowUpRight className="size-5 text-slate-400" />
-                <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+            <Card className="p-4 sm:p-5">
+              <div className="flex items-start gap-2">
+                <ArrowUpRight className="mt-0.5 size-5 shrink-0 text-slate-400" />
+                <h2 className="min-w-0 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                   Tautan publik
                 </h2>
               </div>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-500">
                 Halaman ini aman dibagikan ke pelatih, atlet, dan penonton.
               </p>
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-paper-soft p-2 pl-3">
-                <span className="min-w-0 flex-1 truncate text-[11px] text-slate-600">{publicUrl}</span>
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-paper-soft p-2 pl-3">
+                <span className="min-w-0 flex-1 break-all text-[11px] leading-relaxed text-slate-600">
+                  {publicUrl}
+                </span>
                 <button
                   type="button"
                   onClick={() => void copy(publicUrl, 'Tautan publik')}
-                  className="rounded-lg border border-line bg-white p-1.5 text-slate-500 transition hover:text-ink"
+                  className="shrink-0 rounded-lg border border-line bg-white p-1.5 text-slate-500 transition hover:text-ink"
                   aria-label="Salin tautan publik"
                 >
                   <Copy className="size-3.5" />
@@ -1864,11 +1934,11 @@ export function CompetitionPage() {
               </Link>
             </Card>
 
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sheet className="size-5 text-emerald-600" />
-                  <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                <div className="flex min-w-0 items-start gap-2">
+                  <Sheet className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+                  <h2 className="min-w-0 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                     Google Sheets
                   </h2>
                 </div>
@@ -1902,10 +1972,10 @@ export function CompetitionPage() {
 
             {user?.role === 'admin' ? (
               <>
-                <Card className="border-amber-200 p-5">
-                  <div className="flex items-center gap-2">
-                    <RotateCcw className="size-5 text-amber-600" />
-                    <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                <Card className="border-amber-200 p-4 sm:p-5">
+                  <div className="flex items-start gap-2">
+                    <RotateCcw className="mt-0.5 size-5 shrink-0 text-amber-600" />
+                    <h2 className="min-w-0 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                       Reset pertandingan
                     </h2>
                   </div>
@@ -1927,10 +1997,10 @@ export function CompetitionPage() {
                   </Button>
                 </Card>
 
-                <Card className="border-red-200 p-5">
-                  <div className="flex items-center gap-2">
-                    <Trash2 className="size-5 text-aka" />
-                    <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                <Card className="border-red-200 p-4 sm:p-5">
+                  <div className="flex items-start gap-2">
+                    <Trash2 className="mt-0.5 size-5 shrink-0 text-aka" />
+                    <h2 className="min-w-0 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
                       Hapus kompetisi
                     </h2>
                   </div>

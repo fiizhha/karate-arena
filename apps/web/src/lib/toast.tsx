@@ -49,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[min(92vw,380px)] flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-4 left-4 right-4 z-[100] flex flex-col gap-2 sm:left-auto sm:w-[380px]">
         {items.map((item) => {
           const tone = TONE_STYLES[item.tone];
           const Icon = tone.icon;
@@ -65,9 +65,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <div className="flex items-start gap-3">
                 <Icon className={clsx('mt-0.5 size-5 shrink-0', tone.iconClass)} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-ink">{item.message}</p>
+                  <p className="break-words text-sm font-semibold text-ink">{item.message}</p>
                   {item.description ? (
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.description}</p>
+                    <p className="mt-1 break-words text-xs leading-relaxed text-slate-600">
+                      {item.description}
+                    </p>
                   ) : null}
                 </div>
                 <button

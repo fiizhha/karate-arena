@@ -26,8 +26,8 @@ export function MatchStatusBadge({ status }: { status: MatchStatus | string }) {
     pending: { label: 'Menunggu', tone: 'neutral' },
     ready: { label: 'Siap', tone: 'blue' },
     completed: { label: 'Selesai', tone: 'green' },
-    walkover: { label: 'Bye', tone: 'amber' },
-    empty: { label: 'Kosong', tone: 'neutral' },
+    walkover: { label: 'Menunggu', tone: 'neutral' },
+    empty: { label: 'Menunggu', tone: 'neutral' },
   };
   const item = map[status] ?? { label: status, tone: 'neutral' as const };
   return <Badge tone={item.tone}>{item.label}</Badge>;

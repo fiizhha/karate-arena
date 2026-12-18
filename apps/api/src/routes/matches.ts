@@ -2,7 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { MatchStatus, Medalist } from '@karate/core';
-import { completeMatch, isTerminalStatus, roundLabel } from '@karate/core';
+import { completeMatch, displayMatchNumberMap, isTerminalStatus, roundLabel } from '@karate/core';
 import { getDb, type Db } from '../db';
 import { competitions, draws, events, matches } from '../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../lib/http';
@@ -56,7 +56,12 @@ function assertDeviceTatami(request: FastifyRequest, matchTatami: number | null)
   }
 }
 
-function mapMatch(info: MatchRowInfo, entryMap: Map<string, EntryInfo>, mainRounds: number) {
+function mapMatch(
+  info: MatchRowInfo,
+  entryMap: Map<string, EntryInfo>,
+  mainRounds: number,
+  matchNo: number = info.row.matchNo,
+) {
   const row = info.row;
   return {
     id: row.id,
@@ -64,7 +69,7 @@ function mapMatch(info: MatchRowInfo, entryMap: Map<string, EntryInfo>, mainRoun
     drawId: row.drawId,
     round: row.round,
     index: row.index,
-    matchNo: row.matchNo,
+    matchNo,
     isBronze: row.isBronze,
     label: row.isBronze ? 'Perebutan Juara 3' : roundLabel(row.round, mainRounds),
     a: row.entryAId ? toRef(entryMap.get(row.entryAId)) : null,
@@ -123,16 +128,28 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     const entryMap = await loadEntries(db, id);
     const rows = await loadMatchRows(db, drawId, entryMap);
     const mainRounds = Math.max(...rows.filter((info) => !info.row.isBronze).map((info) => info.row.round), 0) + 1;
-    return { event, matches: rows.map((info) => mapMatch(info, entryMap, mainRounds)) };
+    const displayNumbers = displayMatchNumberMap(rows.map((info) => info.row));
+    return {
+      event,
+      matches: rows.map((info) =>
+        mapMatch(info, entryMap, mainRounds, displayNumbers.get(info.row.matchNo) ?? info.row.matchNo),
+      ),
+    };
   });
 
   app.get('/matches/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
     const bundle = await matchBundle(db, id);
+    const displayNumbers = displayMatchNumberMap(bundle.rows.map((info) => info.row));
     return {
       event: bundle.event,
-      match: mapMatch(bundle.info, bundle.entryMap, bundle.mainRounds),
+      match: mapMatch(
+        bundle.info,
+        bundle.entryMap,
+        bundle.mainRounds,
+        displayNumbers.get(bundle.info.row.matchNo) ?? bundle.info.row.matchNo,
+      ),
     };
   });
 
