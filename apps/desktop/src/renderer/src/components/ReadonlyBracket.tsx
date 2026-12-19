@@ -21,22 +21,58 @@ function isWaitingMatch(match: OperatorMatch): boolean {
   return !match.isBronze && !isByeMatch(match) && !(match.a && match.b);
 }
 
-function WaitingCard({ match, style }: { match: OperatorMatch; style?: React.CSSProperties }) {
-  // Byes, empty slots, and slots waiting for a previous-round winner all read
-  // as "Menunggu". A first-round bye is just an empty box: the athlete who
-  // advances without playing is listed directly in the next round instead.
+function isByeAdvance(match: OperatorMatch): boolean {
+  return isByeMatch(match) && !(match.a && match.b);
+}
+
+/**
+ * True for a card after round 1 whose lone athlete advanced through a bye,
+ * so it can be labelled "Bye". A real-match winner waiting for the other
+ * branch keeps the "Menunggu" label.
+ */
+function isWaitingBye(match: OperatorMatch, matches: OperatorMatch[]): boolean {
+  if (match.round === 0) return false;
+  const athlete = match.winner ?? match.a ?? match.b;
+  if (!athlete) return false;
+  if (isByeMatch(match)) return true;
+  const feederIndexes = [match.index * 2, match.index * 2 + 1];
+  return matches.some(
+    (feeder) =>
+      !feeder.isBronze &&
+      feeder.round === match.round - 1 &&
+      feederIndexes.includes(feeder.index) &&
+      isByeAdvance(feeder) &&
+      [feeder.winner, feeder.a, feeder.b].some((entry) => entry?.entryId === athlete.entryId),
+  );
+}
+
+function WaitingCard({
+  match,
+  bye = false,
+  style,
+}: {
+  match: OperatorMatch;
+  bye?: boolean;
+  style?: React.CSSProperties;
+}) {
+  // A first-round bye is an empty box labelled "Bye": the athlete who advances
+  // without playing is listed directly in the next round instead. Bye cards in
+  // later rounds are labelled "Bye"; other unready slots read "Menunggu".
   const firstRoundBye = match.round === 0 && isByeMatch(match);
   const athlete = firstRoundBye ? null : match.winner ?? match.a ?? match.b;
+  const headerLabel = firstRoundBye ? null : bye ? 'Bye' : 'Menunggu';
   return (
     <div
       style={style}
       className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-line bg-paper-soft/80 text-left"
     >
-      <div className="flex h-5 shrink-0 items-center justify-between border-b border-dashed border-line px-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-          Menunggu
-        </span>
-      </div>
+      {headerLabel ? (
+        <div className="flex h-5 shrink-0 items-center justify-between border-b border-dashed border-line px-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+            {headerLabel}
+          </span>
+        </div>
+      ) : null}
       {athlete ? (
         <div
           className={clsx(
@@ -58,7 +94,9 @@ function WaitingCard({ match, style }: { match: OperatorMatch; style?: React.CSS
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 items-center justify-center px-3 text-center">
-          <p className="text-[11px] font-semibold text-slate-500">Belum ada peserta</p>
+          <p className="text-[11px] font-semibold text-slate-500">
+            {firstRoundBye ? 'Bye' : 'Belum ada peserta'}
+          </p>
         </div>
       )}
     </div>
@@ -130,13 +168,15 @@ function SideRow({
 
 function BracketMatchCard({
   match,
+  bye = false,
   style,
 }: {
   match: OperatorMatch;
+  bye?: boolean;
   style?: React.CSSProperties;
 }) {
   if (isByeMatch(match) || isWaitingMatch(match)) {
-    return <WaitingCard match={match} style={style} />;
+    return <WaitingCard match={match} bye={bye} style={style} />;
   }
   const live = match.status === 'live';
   const done = match.status === 'completed';
@@ -350,6 +390,7 @@ function BracketView({
               <BracketMatchCard
                 key={match.id}
                 match={match}
+                bye={isWaitingBye(match, main)}
                 style={{
                   position: 'absolute',
                   left: match.round * (cardW + gapX),

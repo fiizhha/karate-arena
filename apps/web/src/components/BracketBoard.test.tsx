@@ -121,8 +121,11 @@ describe('BracketBoard', () => {
     round2.b = byeWinner;
     round2.status = 'pending';
     const html = renderToStaticMarkup(<BracketBoard matches={matches} />);
-    expect(html).toContain('Menunggu');
-    expect(html).toContain('Belum ada peserta');
+    // Two first-round bye boxes plus the Babak 2 bye card are labelled "Bye".
+    expect(html.match(/>Bye</g)).toHaveLength(3);
+    // Only genuinely unready later-round slots keep "Menunggu" / the empty note.
+    expect(html.match(/>Menunggu</g)).toHaveLength(2);
+    expect(html.match(/Belum ada peserta/g)).toHaveLength(2);
     // The bye athlete is not listed in Babak 1 (empty box); they appear only
     // in the Babak 2 card, once as the title attribute and once as the name.
     expect(html.split('Atlet 0').length - 1).toBe(2);
@@ -130,8 +133,21 @@ describe('BracketBoard', () => {
     expect(html).not.toContain('Atlet 2');
     expect(html).toContain('border-ao/40');
     expect(html).not.toContain('border-aka/40');
-    expect(html).not.toMatch(
-      /Lolos otomatis|Tanpa peserta|Tidak ada peserta|>Bye<|>Kosong<|>Maju<|>BYE</,
-    );
+    expect(html).not.toMatch(/Lolos otomatis|Tanpa peserta|Tidak ada peserta|>Kosong<|>Maju</);
+  });
+
+  it('keeps Menunggu when a real-match winner is waiting for an opponent', () => {
+    const matches = bracket(8);
+    const realWinner = matches[0].a!;
+    matches[0].status = 'completed';
+    matches[0].winner = realWinner;
+    const round2 = matches.find((match) => match.round === 1 && match.index === 0)!;
+    round2.a = realWinner;
+    round2.b = null;
+    round2.status = 'pending';
+    const html = renderToStaticMarkup(<BracketBoard matches={matches} />);
+    expect(html).not.toContain('>Bye<');
+    expect(html.match(/>Menunggu</g)).toHaveLength(3);
+    expect(html.match(/Belum ada peserta/g)).toHaveLength(2);
   });
 });
