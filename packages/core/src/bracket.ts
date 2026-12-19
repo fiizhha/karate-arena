@@ -201,6 +201,27 @@ export function drawSlots(entries: DrawEntryInput[], options: DrawOptions = {}):
     }
   }
 
+  // Byes sit at the bottom of each first-round pair: the match with real
+  // athletes stays above, the bye/empty box sits below it. The top of round 1
+  // is therefore never empty, and a bye winner naturally comes from the bottom
+  // feeder into the blue (B) side of the next round. Swapping the two matches
+  // of one pair never changes who meets in later rounds, only which side they
+  // enter.
+  if (size >= 4) {
+    const entryCount = (start: number) =>
+      (slots[start]?.entry ? 1 : 0) + (slots[start + 1]?.entry ? 1 : 0);
+    for (let pair = 0; pair < size / 4; pair += 1) {
+      const top = pair * 4;
+      const bottom = top + 2;
+      if (entryCount(top) >= entryCount(bottom)) continue;
+      for (let offset = 0; offset < 2; offset += 1) {
+        const swap = slots[top + offset].entry;
+        slots[top + offset].entry = slots[bottom + offset].entry;
+        slots[bottom + offset].entry = swap;
+      }
+    }
+  }
+
   return {
     bracketSize: size,
     rounds,

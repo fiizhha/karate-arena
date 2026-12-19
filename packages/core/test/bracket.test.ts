@@ -54,12 +54,15 @@ describe('drawSlots', () => {
     expect(pairsWithOne).toBe(5);
   });
 
-  it('gives a bye to the top seed', () => {
+  it('gives a bye to the top seed on the bottom match of its pair', () => {
     const list = entries(11);
     list[0].seed = 1;
     const result = drawSlots(list, { random: () => 0.3, separateClubs: false, seededCount: 1 });
-    expect(result.slots[0].entry?.entryId).toBe('e1');
-    expect(result.slots[1].entry).toBeNull();
+    // The real match takes the top of the pair; seed 1 gets its bye below it.
+    expect(result.slots[0].entry).toBeTruthy();
+    expect(result.slots[1].entry).toBeTruthy();
+    expect(result.slots[2].entry?.entryId).toBe('e1');
+    expect(result.slots[3].entry).toBeNull();
   });
 
   it('protects every explicit seed when the seed count is omitted', () => {
@@ -67,8 +70,47 @@ describe('drawSlots', () => {
     list[0].seed = 1;
     list[1].seed = 2;
     const result = drawSlots(list, { random: () => 0.3, separateClubs: false });
-    expect(result.slots[0].entry?.entryId).toBe('e1');
-    expect(result.slots[8].entry?.entryId).toBe('e2');
+    expect(result.slots[2].entry?.entryId).toBe('e1');
+    expect(result.slots[10].entry?.entryId).toBe('e2');
+  });
+
+  it('never puts a bye above a real match in any first-round pair', () => {
+    const draw = drawSlots(entries(49, 'Dojo'), { separateClubs: false, random: () => 0.42 });
+    const count = (matchIndex: number) =>
+      (draw.slots[matchIndex * 2]?.entry ? 1 : 0) + (draw.slots[matchIndex * 2 + 1]?.entry ? 1 : 0);
+    // 49 athletes: every even match is a real match, byes sit on odd matches.
+    expect(count(0)).toBe(2);
+    for (let matchIndex = 0; matchIndex < 32; matchIndex += 2) {
+      expect(count(matchIndex)).toBeGreaterThanOrEqual(count(matchIndex + 1));
+      expect(count(matchIndex)).toBe(2);
+    }
+    const byeIndexes: number[] = [];
+    for (let matchIndex = 0; matchIndex < 32; matchIndex += 1) {
+      if (count(matchIndex) === 1) {
+        expect(matchIndex % 2).toBe(1);
+        byeIndexes.push(matchIndex);
+      }
+    }
+    expect(byeIndexes).toHaveLength(15);
+
+    // Every bye winner enters round 2 from below on the blue side and never
+    // meets another bye in round 2.
+    const matches = settleMatches(buildMatches(draw.slots));
+    const round1 = matches.filter((m) => m.round === 1 && !m.isBronze);
+    const byeWinners = new Set(
+      matches
+        .filter((m) => m.round === 0 && m.status === 'walkover')
+        .map((m) => m.winner!.entryId),
+    );
+    let byeOnBlue = 0;
+    for (const match of round1) {
+      expect(byeWinners.has(match.a?.entryId ?? '')).toBe(false);
+      if (match.b && byeWinners.has(match.b.entryId)) {
+        byeOnBlue += 1;
+        expect(match.a).toBeNull();
+      }
+    }
+    expect(byeOnBlue).toBe(15);
   });
 
   it('tries to separate clubs in the first round', () => {

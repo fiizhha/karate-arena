@@ -9,7 +9,7 @@ import { registerAuthGuards } from './auth';
 import { closeDb, ensureSchema, getDb } from './db';
 import { seedAll } from './db/seed';
 import { env } from './env';
-import { normalizeByeBlueSides } from './lib/bracket-normalize';
+import { normalizeByeBlueSides, normalizeByeBottomOrder } from './lib/bracket-normalize';
 import { ApiError } from './lib/http';
 import { setRealtime } from './realtime';
 import { athleteRoutes } from './routes/athletes';
@@ -128,9 +128,14 @@ export async function buildServer() {
   if (env.autoMigrate) await ensureSchema();
   if (env.autoSeed) await seedAll();
   try {
-    const normalized = await normalizeByeBlueSides(await getDb());
-    if (normalized.draws > 0) {
-      app.log.info(normalized, 'Posisi bye pada bagan lama sudah dinormalkan ke sabuk biru');
+    const db = await getDb();
+    const normalized = await normalizeByeBlueSides(db);
+    const reordered = await normalizeByeBottomOrder(db);
+    if (normalized.draws > 0 || reordered.draws > 0) {
+      app.log.info(
+        { normalized, reordered },
+        'Posisi bye pada bagan lama sudah dinormalkan ke sabuk biru dan babak bawah',
+      );
     }
   } catch (error) {
     // Never block API startup (or a serverless cold start) when the schema is

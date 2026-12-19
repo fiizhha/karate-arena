@@ -140,7 +140,7 @@ async function createDraw(
     version: 1,
     status: 'published',
     method: 'random',
-    settings: { separateClubs: true, byeBlue: true },
+    settings: { separateClubs: true, byeBlue: true, byeBottom: true },
     publishedAt: new Date(),
   });
   await ctx.db.insert(drawSlots).values(
