@@ -29,7 +29,7 @@ async function createEvent(
   id: string,
   competitionId: string,
   sortOrder: number,
-  matches: Array<{ matchNo: number; status: string }>,
+  matches: Array<{ matchNo: number; status: string; round?: number; index?: number }>,
 ): Promise<void> {
   await db.insert(schema.events).values({
     id,
@@ -46,8 +46,8 @@ async function createEvent(
       id: `${id}-m${match.matchNo}`,
       drawId: `draw-${id}`,
       eventId: id,
-      round: 1,
-      index: index + 1,
+      round: match.round ?? 1,
+      index: match.index ?? index + 1,
       matchNo: match.matchNo,
       status: match.status,
     });
@@ -164,7 +164,47 @@ describe('tatami scheduling', () => {
     });
   });
 
-  it('appends a new event and auto-orders by event sort order', async () => {    await createCompetition('comp');
+  it('shows the ready semifinal as M2 before the match waiting for M1', async () => {
+    await createCompetition('comp');
+    await createEvent('evt', 'comp', 1, [
+      { matchNo: 1, status: 'ready', round: 0, index: 0 },
+      { matchNo: 2, status: 'walkover', round: 0, index: 1 },
+      { matchNo: 3, status: 'walkover', round: 0, index: 2 },
+      { matchNo: 4, status: 'walkover', round: 0, index: 3 },
+      { matchNo: 5, status: 'pending', round: 1, index: 0 },
+      { matchNo: 6, status: 'ready', round: 1, index: 1 },
+      { matchNo: 7, status: 'pending', round: 2, index: 0 },
+    ]);
+
+    await placeEventOnTatami(db, 'evt', 1);
+
+    const schedule = await scheduleRows(db, 'comp');
+    // Stored match 6 (bye-vs-bye semifinal) runs as M2; stored match 5, fed by
+    // M1, runs third as M3 so the winner of M1 gets rest first.
+    expect(schedule.map((row) => row.matchId)).toEqual([
+      'evt-m1',
+      'evt-m6',
+      'evt-m5',
+      'evt-m7',
+    ]);
+    expect(schedule.map((row) => row.matchNo)).toEqual([1, 2, 3, 4]);
+
+    const rows = await readMatches('evt');
+    const m5 = rows.find((row) => row.id === 'evt-m5')!;
+    expect(m5.orderNo).toBe(3);
+    await db
+      .update(schema.matches)
+      .set({ status: 'completed' })
+      .where(eq(schema.matches.id, 'evt-m1'));
+    const [event] = await db.select().from(schema.events).where(eq(schema.events.id, 'evt'));
+    await expect(assertMatchQueueHead(db, m5, event)).rejects.toMatchObject({
+      code: 'match_out_of_order',
+      message: expect.stringContaining('Selesaikan M2 (Nomor evt)'),
+    });
+  });
+
+  it('appends a new event and auto-orders by event sort order', async () => {
+    await createCompetition('comp');
     await createEvent('first', 'comp', 2, [
       { matchNo: 1, status: 'pending' },
       { matchNo: 2, status: 'pending' },

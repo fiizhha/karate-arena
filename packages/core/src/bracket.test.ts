@@ -28,7 +28,7 @@ function bracketMatches(size: number) {
 }
 
 describe('display match numbers', () => {
-  it('skips byes and empty slots and renumbers real matches in bracket order', () => {
+  it('skips byes and empty slots and numbers real matches in rest-first order', () => {
     const matches = bracketMatches(8);
     for (const match of matches) {
       if (match.round !== 0) continue;
@@ -36,12 +36,32 @@ describe('display match numbers', () => {
     }
     const numbers = displayMatchNumberMap(matches);
     expect(numbers.get(2)).toBe(1);
-    expect(numbers.get(5)).toBe(2);
-    expect(numbers.get(6)).toBe(3);
+    // Round 1 index 1 is the bye-vs-bye match and runs before index 0, which
+    // waits for the winner of the only real first-round match.
+    expect(numbers.get(6)).toBe(2);
+    expect(numbers.get(5)).toBe(3);
     expect(numbers.get(7)).toBe(4);
     expect(numbers.has(1)).toBe(false);
     expect(numbers.has(3)).toBe(false);
     expect(numbers.has(4)).toBe(false);
+  });
+
+  it('numbers the ready semifinal M2 before the match fed by M1', () => {
+    // 5 entrants in an 8-slot reference bracket: RBBB in round 1. Only index 0
+    // is a real match; index 1 is the ready bye-vs-bye semifinal.
+    const matches = bracketMatches(8);
+    const statuses = ['ready', 'walkover', 'walkover', 'walkover', 'pending', 'ready', 'pending'];
+    matches.forEach((match, index) => {
+      match.status = statuses[index];
+    });
+    const numbers = displayMatchNumberMap(matches);
+    expect(numbers.get(1)).toBe(1); // round 0 index 0
+    expect(numbers.get(6)).toBe(2); // round 1 index 1, ready now
+    expect(numbers.get(5)).toBe(3); // round 1 index 0, waits for the M1 winner
+    expect(numbers.get(7)).toBe(4); // final
+    const renumbered = withDisplayMatchNumbers(matches);
+    expect(renumbered.find((match) => match.round === 1 && match.index === 1)?.matchNo).toBe(2);
+    expect(renumbered.find((match) => match.round === 1 && match.index === 0)?.matchNo).toBe(3);
   });
 
   it('keeps the bronze match after the final and ignores byes there too', () => {

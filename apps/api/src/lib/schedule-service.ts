@@ -1,8 +1,10 @@
 import { and, asc, eq, lt, ne, notInArray } from 'drizzle-orm';
-import { displayMatchNumberMap, type MatchStatus } from '@karate/core';
+import { displayMatchNumberMap, orderMatchesForQueue, type MatchStatus } from '@karate/core';
 import type { Db } from '../db';
 import { events, matches } from '../db/schema';
 import { ApiError, badRequest, conflict, notFound } from './http';
+
+export { orderMatchesForQueue };
 
 const SKIPPED_STATUSES: MatchStatus[] = ['walkover', 'empty'];
 const TERMINAL_STATUSES: MatchStatus[] = ['completed', 'walkover', 'empty'];
@@ -13,72 +15,6 @@ export function isTerminalMatchStatus(status: string): boolean {
 
 export function isSchedulableMatchStatus(status: string): boolean {
   return !SKIPPED_STATUSES.includes(status as MatchStatus);
-}
-
-interface QueueMatch {
-  id: string;
-  round: number;
-  index: number;
-  isBronze: boolean;
-  status: string;
-}
-
-/**
- * A match in round r+1 is fed by one match in round r: index / 2. Walkovers can
- * skip a round entirely, so check the whole feeder range instead of only the
- * direct parent.
- */
-function isFedBy(feeder: QueueMatch, match: QueueMatch): boolean {
-  if (match.round <= feeder.round) return false;
-  const span = 2 ** (match.round - feeder.round);
-  const start = match.index * span;
-  return feeder.index >= start && feeder.index < start + span;
-}
-
-/**
- * Order a single event's matches so an athlete who just won does not step back
- * onto the tatami immediately when another match at the same round can run
- * first. The final is left as the last match; there is no alternative there.
- * Match numbers and bracket positions are not changed, only the queue order.
- */
-export function orderMatchesForQueue<T extends QueueMatch>(rows: T[]): T[] {
-  const main = rows
-    .filter((row) => !row.isBronze)
-    .sort((a, b) => a.round - b.round || a.index - b.index);
-  const bronze = rows
-    .filter((row) => row.isBronze)
-    .sort((a, b) => a.round - b.round || a.index - b.index);
-  if (main.length === 0) return [...bronze];
-
-  const finalRound = Math.max(...main.map((row) => row.round));
-  const byRound = new Map<number, T[]>();
-  for (const row of main) {
-    const list = byRound.get(row.round);
-    if (list) list.push(row);
-    else byRound.set(row.round, [row]);
-  }
-
-  const ordered: T[] = [];
-  let previous: T | null = null;
-  for (let round = 0; round <= finalRound; round += 1) {
-    const list = (byRound.get(round) ?? []).sort((a, b) => a.index - b.index);
-    if (list.length === 0) continue;
-    const feeder = previous;
-    if (feeder && round > 0 && round < finalRound && list.length > 1) {
-      if (isFedBy(feeder, list[0])) {
-        const alternative = list.findIndex((match) => !isFedBy(feeder, match));
-        if (alternative > 0) {
-          const [next] = list.splice(alternative, 1);
-          list.unshift(next);
-        }
-      }
-    }
-    ordered.push(...list);
-    previous = list[list.length - 1] ?? previous;
-  }
-
-  ordered.push(...bronze);
-  return ordered;
 }
 
 async function competitionOrderStart(

@@ -301,6 +301,66 @@ export function isTerminalStatus(status: MatchStatus): boolean {
   return status === 'completed' || status === 'walkover' || status === 'empty';
 }
 
+export interface QueueOrderMatch {
+  round: number;
+  index: number;
+  isBronze?: boolean | null;
+}
+
+function feedsLaterRound(feeder: QueueOrderMatch, match: QueueOrderMatch): boolean {
+  if (match.round <= feeder.round) return false;
+  const span = 2 ** (match.round - feeder.round);
+  const start = match.index * span;
+  return feeder.index >= start && feeder.index < start + span;
+}
+
+/**
+ * Order an event's matches so an athlete who just won does not step back onto
+ * the tatami immediately when another match at the same round can run first.
+ * The final is left as the last match and the bronze match follows it. Match
+ * numbers and bracket positions are not changed in storage, only the order.
+ * Display match numbers follow this same order.
+ */
+export function orderMatchesForQueue<T extends QueueOrderMatch>(rows: T[]): T[] {
+  const main = rows
+    .filter((row) => !row.isBronze)
+    .sort((a, b) => a.round - b.round || a.index - b.index);
+  const bronze = rows
+    .filter((row) => row.isBronze)
+    .sort((a, b) => a.round - b.round || a.index - b.index);
+  if (main.length === 0) return [...bronze];
+
+  const finalRound = Math.max(...main.map((row) => row.round));
+  const byRound = new Map<number, T[]>();
+  for (const row of main) {
+    const list = byRound.get(row.round);
+    if (list) list.push(row);
+    else byRound.set(row.round, [row]);
+  }
+
+  const ordered: T[] = [];
+  let previous: T | null = null;
+  for (let round = 0; round <= finalRound; round += 1) {
+    const list = (byRound.get(round) ?? []).sort((a, b) => a.index - b.index);
+    if (list.length === 0) continue;
+    const feeder = previous;
+    if (feeder && round > 0 && round < finalRound && list.length > 1) {
+      if (feedsLaterRound(feeder, list[0])) {
+        const alternative = list.findIndex((match) => !feedsLaterRound(feeder, match));
+        if (alternative > 0) {
+          const [next] = list.splice(alternative, 1);
+          list.unshift(next);
+        }
+      }
+    }
+    ordered.push(...list);
+    previous = list[list.length - 1] ?? previous;
+  }
+
+  ordered.push(...bronze);
+  return ordered;
+}
+
 export interface DisplayMatchNumberInput {
   matchNo: number;
   round: number;
@@ -311,21 +371,19 @@ export interface DisplayMatchNumberInput {
 
 /**
  * Number matches for display so byes and empty slots are not counted as
- * matches. Real matches are numbered in bracket order (round, then index),
- * with the bronze match always last. The returned map is keyed by the stored
- * match number, which is never modified in the database.
+ * matches. Real matches are numbered in rest-aware queue order: a match that
+ * can run now in the same round is numbered before one fed by the match that
+ * just finished, so athletes get rest. The final stays last and the bronze
+ * match follows it. The returned map is keyed by the stored match number,
+ * which is never modified in the database.
  */
 export function displayMatchNumberMap(matches: DisplayMatchNumberInput[]): Map<number, number> {
-  const main = matches
-    .filter((match) => !match.isBronze)
-    .sort((a, b) => a.round - b.round || a.index - b.index);
-  const bronze = matches
-    .filter((match) => match.isBronze)
-    .sort((a, b) => a.round - b.round || a.index - b.index);
+  const real = matches.filter(
+    (match) => match.status !== 'walkover' && match.status !== 'empty',
+  );
   const numbers = new Map<number, number>();
   let next = 1;
-  for (const match of [...main, ...bronze]) {
-    if (match.status === 'walkover' || match.status === 'empty') continue;
+  for (const match of orderMatchesForQueue(real)) {
     numbers.set(match.matchNo, next);
     next += 1;
   }
