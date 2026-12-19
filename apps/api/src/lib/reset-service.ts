@@ -12,6 +12,7 @@ import {
 } from '../db/schema';
 import { conflict, notFound } from './http';
 import { loadEntries, loadMatchRows, persistMatchRows, toRef } from './bracket-service';
+import { isReferenceLayout } from './draw-layout';
 
 export interface CompetitionResetOptions {
   schedule?: boolean;
@@ -114,6 +115,7 @@ export async function resetCompetition(
         buildMatches(slots, {
           bronzeMatch: event.thirdPlaceMode === 'bronze_match',
         }),
+        { naturalProgression: isReferenceLayout(draw.settings) },
       );
       const rows = await loadMatchRows(db, draw.id, entryMap);
       await persistMatchRows(db, rows, freshSeeds, { touchCompletedAt: false });

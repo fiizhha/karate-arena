@@ -6,6 +6,7 @@ import { completeMatch, displayMatchNumberMap, isTerminalStatus, roundLabel } fr
 import { getDb, type Db } from '../db';
 import { competitions, draws, events, matches } from '../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../lib/http';
+import { isReferenceLayout } from '../lib/draw-layout';
 import {
   getEventOrThrow,
   loadEntries,
@@ -110,12 +111,18 @@ async function matchBundle(db: Db, matchId: string) {
   const [match] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
   if (!match) notFound('Pertandingan tidak ditemukan.');
   const event = await getEventOrThrow(db, match.eventId);
+  const [draw] = await db
+    .select({ settings: draws.settings })
+    .from(draws)
+    .where(eq(draws.id, match.drawId))
+    .limit(1);
   const entryMap = await loadEntries(db, match.eventId);
   const rows = await loadMatchRows(db, match.drawId, entryMap);
   const mainRounds = Math.max(...rows.filter((info) => !info.row.isBronze).map((info) => info.row.round), 0) + 1;
   const info = rows.find((row) => row.id === matchId);
   if (!info) notFound('Pertandingan tidak ditemukan.');
-  return { match, event, entryMap, rows, info, mainRounds };
+  const naturalProgression = isReferenceLayout(draw?.settings);
+  return { match, event, entryMap, rows, info, mainRounds, naturalProgression };
 }
 
 export async function matchRoutes(app: FastifyInstance): Promise<void> {
@@ -224,6 +231,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
         winnerEntryId,
         body.scoreA ?? null,
         body.scoreB ?? null,
+        { naturalProgression: bundle.naturalProgression },
       );
     } catch (error) {
       badRequest(error instanceof Error ? error.message : 'Gagal menyimpan hasil.');
@@ -367,7 +375,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     const target = seeds.find((seed) => seed.matchNo === bundle.info.row.matchNo);
     if (!target) notFound('Pertandingan tidak ditemukan.');
     resetDownstream(seeds, target);
-    const settled = settleAfterReset(seeds);
+    const settled = settleAfterReset(seeds, { naturalProgression: bundle.naturalProgression });
     await persistMatchRows(db, bundle.rows, settled);
     await db
       .update(matches)

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db';
 import { draws, drawSlots as drawSlotTable, matches } from '../db/schema';
+import { isReferenceLayout } from './draw-layout';
 
 export const BYE_BLUE_SETTING = 'byeBlue';
 export const BYE_BOTTOM_SETTING = 'byeBottom';
@@ -76,7 +77,7 @@ export async function normalizeByeBlueSides(
   let matchCount = 0;
 
   for (const draw of allDraws) {
-    if (draw.settings?.[BYE_BLUE_SETTING] === true) continue;
+    if (draw.settings?.[BYE_BLUE_SETTING] === true || isReferenceLayout(draw.settings)) continue;
     const rows = await db
       .select({
         id: matches.id,
@@ -175,7 +176,7 @@ export async function normalizeByeBottomOrder(
   let matchCount = 0;
 
   for (const draw of allDraws) {
-    if (draw.settings?.[BYE_BOTTOM_SETTING] === true) continue;
+    if (draw.settings?.[BYE_BOTTOM_SETTING] === true || isReferenceLayout(draw.settings)) continue;
     const rows = await db
       .select({
         id: matches.id,

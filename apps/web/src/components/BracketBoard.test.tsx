@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { buildMatches, drawSlots, settleMatches } from '@karate/core';
 import type { MatchRow } from '../lib/types';
 import { BracketBoard } from './Bracket';
 
@@ -149,5 +150,70 @@ describe('BracketBoard', () => {
     expect(html).not.toContain('>Bye<');
     expect(html.match(/>Menunggu</g)).toHaveLength(3);
     expect(html.match(/Belum ada peserta/g)).toHaveLength(2);
+  });
+
+  it('renders a reference-layout 11/16 bracket with hidden opening byes and natural sides', () => {
+    const draw = drawSlots(
+      Array.from({ length: 11 }, (_, index) => ({
+        entryId: `ref-${index + 1}`,
+        athleteId: `ref-athlete-${index + 1}`,
+        name: `Atlet ${String(index + 1).padStart(2, '0')}`,
+        contingent: `Kontingen ${String(index + 1).padStart(2, '0')}`,
+      })),
+      { separateClubs: false, random: () => 0.42 },
+    );
+    const matches: MatchRow[] = settleMatches(buildMatches(draw.slots)).map((match) => ({
+      id: `m${match.matchNo}`,
+      eventId: 'evt',
+      round: match.round,
+      index: match.index,
+      matchNo: match.matchNo,
+      isBronze: Boolean(match.isBronze),
+      label: `M${match.matchNo}`,
+      a: match.a,
+      b: match.b,
+      winner: match.winner,
+      loser: match.loser,
+      status: match.status,
+      scoreA: match.scoreA ?? null,
+      scoreB: match.scoreB ?? null,
+      result: null,
+      tatami: null,
+      orderNo: null,
+      startedAt: null,
+      completedAt: null,
+    }));
+
+    const html = renderToStaticMarkup(<BracketBoard matches={matches} />);
+    // Five hidden first-round bye boxes + three Babak 2 waiting-bye headers.
+    expect(html.match(/>Bye</g)).toHaveLength(8);
+
+    const round1 = matches
+      .filter((match) => match.round === 1 && !match.isBronze)
+      .sort((left, right) => left.index - right.index);
+    // Single byes meet unresolved real matches on the blue side.
+    for (const index of [0, 1, 2]) {
+      expect(round1[index].status).toBe('pending');
+      expect(round1[index].a).toBeNull();
+      expect(round1[index].b).toBeTruthy();
+    }
+    // The two upper-half byes meet as a normal numbered card, upper/red first.
+    const bothByes = round1[3];
+    expect(bothByes.status).toBe('ready');
+    expect(bothByes.a).toBeTruthy();
+    expect(bothByes.b).toBeTruthy();
+    const aTitle = `title="${bothByes.a!.name} — ${bothByes.a!.contingent}"`;
+    const bTitle = `title="${bothByes.b!.name} — ${bothByes.b!.contingent}"`;
+    expect(html.indexOf(aTitle)).toBeGreaterThan(-1);
+    expect(html.indexOf(bTitle)).toBeGreaterThan(html.indexOf(aTitle));
+    expect(html).toContain(`>M${bothByes.matchNo}<`);
+
+    // Opening bye athletes are hidden in Babak 1 and only listed in Babak 2.
+    for (const match of matches.filter((item) => item.round === 0 && item.status === 'walkover')) {
+      const athlete = match.winner ?? match.a ?? match.b;
+      expect(athlete).toBeTruthy();
+      expect(html.split(athlete!.name).length - 1).toBe(2);
+    }
+    expect(html).toContain('border-ao/40');
   });
 });

@@ -55,6 +55,31 @@ export interface DrawOptions {
   random?: () => number;
 }
 
+interface PairUnit {
+  weight: number;
+  slots: DrawSlot[];
+}
+
+/**
+ * Recursively puts the heavier child sub-bracket on top. Swapping whole
+ * sub-brackets only mirrors paths; it never changes who meets whom, who gets a
+ * bye, or the seeded positions inside each first-round pair.
+ */
+function balancePairUnits(units: PairUnit[]): { units: PairUnit[]; weight: number } {
+  if (units.length === 1) {
+    const unit = units[0];
+    return { units: [unit], weight: unit.weight };
+  }
+  const middle = units.length / 2;
+  let top = balancePairUnits(units.slice(0, middle));
+  let bottom = balancePairUnits(units.slice(middle));
+  if (bottom.weight > top.weight) [top, bottom] = [bottom, top];
+  return {
+    units: [...top.units, ...bottom.units],
+    weight: top.weight + bottom.weight,
+  };
+}
+
 function toRef(entry: DrawEntryInput): AthleteRef {
   return {
     entryId: entry.entryId,
@@ -201,31 +226,26 @@ export function drawSlots(entries: DrawEntryInput[], options: DrawOptions = {}):
     }
   }
 
-  // Byes sit at the bottom of each first-round pair: the match with real
-  // athletes stays above, the bye/empty box sits below it. The top of round 1
-  // is therefore never empty, and a bye winner naturally comes from the bottom
-  // feeder into the blue (B) side of the next round. Swapping the two matches
-  // of one pair never changes who meets in later rounds, only which side they
-  // enter.
-  if (size >= 4) {
-    const entryCount = (start: number) =>
-      (slots[start]?.entry ? 1 : 0) + (slots[start + 1]?.entry ? 1 : 0);
-    for (let pair = 0; pair < size / 4; pair += 1) {
-      const top = pair * 4;
-      const bottom = top + 2;
-      if (entryCount(top) >= entryCount(bottom)) continue;
-      for (let offset = 0; offset < 2; offset += 1) {
-        const swap = slots[top + offset].entry;
-        slots[top + offset].entry = slots[bottom + offset].entry;
-        slots[bottom + offset].entry = swap;
-      }
-    }
+  // Reference layout: in every sub-bracket the half with more athletes sits on
+  // top, recursively. This produces balanced, top-heavy byes (real matches
+  // above byes within each 4-slot block, and heavier halves above lighter
+  // ones) without changing any matchup, bye recipient, or seed order.
+  const pairs: PairUnit[] = [];
+  for (let index = 0; index < size / 2; index += 1) {
+    const pairSlots = [slots[index * 2], slots[index * 2 + 1]];
+    pairs.push({
+      weight: (pairSlots[0].entry ? 1 : 0) + (pairSlots[1].entry ? 1 : 0),
+      slots: pairSlots,
+    });
   }
+  const orderedSlots = balancePairUnits(pairs)
+    .units.flatMap((unit) => unit.slots)
+    .map((slot, position) => ({ ...slot, position }));
 
   return {
     bracketSize: size,
     rounds,
-    slots,
+    slots: orderedSlots,
     warnings,
     byes: size - entries.length,
   };
@@ -339,9 +359,45 @@ function isByeAdvance(match: BracketMatchSeed | undefined): boolean {
   return Boolean(match && match.status === 'walkover' && match.winner);
 }
 
-function propagationSide(matches: BracketMatchSeed[], match: BracketMatchSeed): 'a' | 'b' {
-  // Athletes who advance through a bye always take the blue side (AO / B)
-  // in their next match; the opponent coming from a real match takes red.
+/**
+ * Athlete counts per first-round match in the reference layout: every half
+ * receives ceil(n/2) of the athletes, recursively, down to each pair.
+ */
+function balancedPairCounts(participants: number, pairs: number): number[] {
+  if (pairs === 1) return [Math.min(2, participants)];
+  const top = Math.ceil(participants / 2);
+  return [
+    ...balancedPairCounts(top, pairs / 2),
+    ...balancedPairCounts(participants - top, pairs / 2),
+  ];
+}
+
+/**
+ * Draws built with the reference layout let byes take their natural feeder
+ * side (even pair = A/red, odd pair = B/blue). That already puts a bye on the
+ * blue side whenever it faces a real-match winner. Legacy draws keep the old
+ * forced-blue rule so rebuilding their results does not move their sides.
+ */
+function usesNaturalProgression(matches: BracketMatchSeed[]): boolean {
+  const round0 = matches
+    .filter((match) => !match.isBronze && match.round === 0)
+    .sort((a, b) => a.index - b.index);
+  if (round0.length === 0 || (round0.length & (round0.length - 1)) !== 0) return false;
+  const counts = round0.map((match) => (match.a ? 1 : 0) + (match.b ? 1 : 0));
+  const participants = counts.reduce((sum, count) => sum + count, 0);
+  const expected = balancedPairCounts(participants, round0.length);
+  return counts.every((count, index) => count === expected[index]);
+}
+
+function propagationSide(
+  matches: BracketMatchSeed[],
+  match: BracketMatchSeed,
+  natural: boolean,
+): 'a' | 'b' {
+  if (natural) return match.index % 2 === 0 ? 'a' : 'b';
+  // Legacy layout: athletes who advance through a bye always take the blue
+  // side (AO / B) in their next match; the opponent coming from a real match
+  // takes red.
   if (isByeAdvance(match)) return 'b';
   const siblingIndex = match.index % 2 === 0 ? match.index + 1 : match.index - 1;
   const sibling = matches.find(
@@ -351,7 +407,7 @@ function propagationSide(matches: BracketMatchSeed[], match: BracketMatchSeed): 
   return match.index % 2 === 0 ? 'a' : 'b';
 }
 
-function propagate(matches: BracketMatchSeed[], match: BracketMatchSeed): void {
+function propagate(matches: BracketMatchSeed[], match: BracketMatchSeed, natural: boolean): void {
   if (match.isBronze) return;
   const next = nextMatchOf(match);
   const target = matches.find(
@@ -361,7 +417,7 @@ function propagate(matches: BracketMatchSeed[], match: BracketMatchSeed): void {
   if (target.status === 'completed' || target.status === 'live') return;
   const winner = match.winner ?? null;
   if (!winner) return;
-  let side = propagationSide(matches, match);
+  let side = propagationSide(matches, match, natural);
   const opposite = (value: 'a' | 'b'): 'a' | 'b' => (value === 'a' ? 'b' : 'a');
   const occupied = target[side];
   if (occupied && occupied.entryId !== winner.entryId) {
@@ -375,12 +431,32 @@ function propagate(matches: BracketMatchSeed[], match: BracketMatchSeed): void {
   target[side] = winner;
 }
 
+export interface SettleOptions {
+  /**
+   * `true` lets byes advance on their natural feeder side (reference layout),
+   * `false` keeps the legacy forced-blue rule. Omitted -> infer from the
+   * first-round pair counts.
+   */
+  naturalProgression?: boolean;
+}
+
+function resolveNaturalProgression(
+  matches: BracketMatchSeed[],
+  options: SettleOptions,
+): boolean {
+  return options.naturalProgression ?? usesNaturalProgression(matches);
+}
+
 /**
  * Fills round 0 byes and advances walkovers. Ready matches (two athletes) are
  * left for the operator. Completed matches keep their winner.
  */
-export function settleMatches(matches: BracketMatchSeed[]): BracketMatchSeed[] {
+export function settleMatches(
+  matches: BracketMatchSeed[],
+  options: SettleOptions = {},
+): BracketMatchSeed[] {
   const out = matches.map((m) => ({ ...m }));
+  const natural = resolveNaturalProgression(out, options);
   const mainRounds = Math.max(...out.filter((m) => !m.isBronze).map((m) => m.round)) + 1;
 
   for (let round = 0; round < mainRounds; round += 1) {
@@ -392,7 +468,7 @@ export function settleMatches(matches: BracketMatchSeed[]): BracketMatchSeed[] {
       if (match.status === 'live') continue;
 
       if (match.status === 'completed') {
-        propagate(out, match);
+        propagate(out, match, natural);
         continue;
       }
 
@@ -422,10 +498,12 @@ export function settleMatches(matches: BracketMatchSeed[]): BracketMatchSeed[] {
           match.status = 'ready';
         } else if (aResolved && bResolved) {
           if (match.a || match.b) {
-            // A walkover/bye athlete always sits on the blue side (AO / B)
-            // once they are past the first round.
             match.winner = match.a ?? match.b;
-            if (match.a && !match.b) {
+            // Legacy draws keep a later-round walkover athlete on the blue
+            // side. Reference-layout draws keep the natural feeder slot; when
+            // that bye later meets a real-match winner it naturally enters
+            // from the lower/odd feeder as the blue side.
+            if (!natural && match.a && !match.b) {
               match.b = match.a;
               match.a = null;
             }
@@ -441,7 +519,7 @@ export function settleMatches(matches: BracketMatchSeed[]): BracketMatchSeed[] {
         }
       }
 
-      if (match.winner) propagate(out, match);
+      if (match.winner) propagate(out, match, natural);
     }
   }
 
@@ -454,8 +532,10 @@ export function completeMatch(
   winnerEntryId: string,
   scoreA?: number | null,
   scoreB?: number | null,
+  options: SettleOptions = {},
 ): BracketMatchSeed[] {
   const out = matches.map((m) => ({ ...m }));
+  const natural = resolveNaturalProgression(out, options);
   const match = out.find((m) => m.matchNo === matchNo);
   if (!match) throw new Error('Match tidak ditemukan.');
   const winner = match.a?.entryId === winnerEntryId ? match.a : match.b?.entryId === winnerEntryId ? match.b : null;
@@ -466,8 +546,8 @@ export function completeMatch(
   match.scoreA = scoreA ?? null;
   match.scoreB = scoreB ?? null;
   match.status = 'completed';
-  propagate(out, match);
-  return settleMatches(out);
+  propagate(out, match, natural);
+  return settleMatches(out, options);
 }
 
 export function medalistsFor(

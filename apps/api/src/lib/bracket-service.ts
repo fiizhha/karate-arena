@@ -4,6 +4,7 @@ import type {
   BracketMatchSeed,
   MatchStatus,
   Medalist,
+  SettleOptions,
   ThirdPlaceMode,
 } from '@karate/core';
 import { isTerminalStatus, medalistsFor, settleMatches } from '@karate/core';
@@ -222,8 +223,11 @@ export function resetDownstream(seeds: BracketMatchSeed[], target: BracketMatchS
   }
 }
 
-export function settleAfterReset(seeds: BracketMatchSeed[]): BracketMatchSeed[] {
-  return settleMatches(seeds);
+export function settleAfterReset(
+  seeds: BracketMatchSeed[],
+  options: SettleOptions = {},
+): BracketMatchSeed[] {
+  return settleMatches(seeds, options);
 }
 
 export async function findEventResults(db: Db, eventId: string) {

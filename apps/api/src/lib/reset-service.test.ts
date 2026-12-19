@@ -2,8 +2,10 @@ import { PGlite } from '@electric-sql/pglite';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildMatches, drawSlots, settleMatches } from '@karate/core';
 import { ensureSchema, type Db } from '../db';
 import * as schema from '../db/schema';
+import { REFERENCE_LAYOUT_SETTING } from './draw-layout';
 import { resetCompetition } from './reset-service';
 
 let client: PGlite;
@@ -161,5 +163,121 @@ describe('competition reset', () => {
     });
     const [match] = await db.select().from(schema.matches).where(eq(schema.matches.id, 'match-1'));
     expect(match.tatami).toBe(1);
+  });
+
+  it('uses natural sides only for draws marked as the reference layout', async () => {
+    await db.insert(schema.competitions).values({
+      id: 'comp-layout',
+      slug: 'comp-layout',
+      name: 'Kompetisi Layout',
+      status: 'running',
+    });
+    const variants = [
+      { key: 'ref', reference: true },
+      { key: 'legacy', reference: false },
+    ];
+    for (const [variantIndex, variant] of variants.entries()) {
+      const eventId = `evt-${variant.key}`;
+      const drawId = `draw-${variant.key}`;
+      await db.insert(schema.events).values({
+        id: eventId,
+        competitionId: 'comp-layout',
+        name: `Nomor ${variant.key}`,
+        discipline: 'kumite',
+        status: 'running',
+        bracketSize: 8,
+        tatami: 1,
+        sortOrder: variantIndex,
+      });
+      const entryInputs = [1, 2, 3].map((number) => {
+        const athleteId = `ath-${variant.key}-${number}`;
+        const entryId = `entry-${variant.key}-${number}`;
+        return { athleteId, entryId, number };
+      });
+      for (const entry of entryInputs) {
+        await db.insert(schema.athletes).values({
+          id: entry.athleteId,
+          competitionId: 'comp-layout',
+          name: `Atlet ${variant.key} ${entry.number}`,
+        });
+        await db.insert(schema.entries).values({
+          id: entry.entryId,
+          eventId,
+          athleteId: entry.athleteId,
+        });
+      }
+      // 3/8 reference slots (BBBE): the lone lower-half bye sits in round 1
+      // match 1, which is on red under natural progression and blue under the
+      // legacy forced-blue rule.
+      const draw = drawSlots(
+        entryInputs.map((entry) => ({
+          entryId: entry.entryId,
+          athleteId: entry.athleteId,
+          name: `Atlet ${variant.key} ${entry.number}`,
+          contingent: 'Kontingen',
+        })),
+        { size: 8, separateClubs: false, random: () => 0.9 },
+      );
+      await db.insert(schema.draws).values({
+        id: drawId,
+        eventId,
+        version: 1,
+        status: 'published',
+        settings: variant.reference ? { [REFERENCE_LAYOUT_SETTING]: true } : {},
+      });
+      await db.insert(schema.drawSlots).values(
+        draw.slots.map((slot) => ({
+          id: `slot-${variant.key}-${slot.position}`,
+          drawId,
+          position: slot.position,
+          entryId: slot.entry?.entryId ?? null,
+        })),
+      );
+      const seeds = settleMatches(buildMatches(draw.slots), { naturalProgression: true });
+      await db.insert(schema.matches).values(
+        seeds.map((seed) => ({
+          id: `match-${variant.key}-${seed.round}-${seed.index}`,
+          drawId,
+          eventId,
+          round: seed.round,
+          index: seed.index,
+          matchNo: seed.matchNo,
+          isBronze: Boolean(seed.isBronze),
+          entryAId: seed.a?.entryId ?? null,
+          entryBId: seed.b?.entryId ?? null,
+          winnerEntryId: seed.winner?.entryId ?? null,
+          loserEntryId: seed.loser?.entryId ?? null,
+          scoreA: seed.scoreA ?? null,
+          scoreB: seed.scoreB ?? null,
+          status: seed.status,
+          tatami: 1,
+        })),
+      );
+    }
+
+    const outcome = await resetCompetition(db, 'comp-layout', { results: true });
+    expect(outcome.resultsReset).toBe(2);
+
+    const refWalkover = (
+      await db
+        .select()
+        .from(schema.matches)
+        .where(eq(schema.matches.id, 'match-ref-1-1'))
+    )[0];
+    expect(refWalkover.status).toBe('walkover');
+    expect(refWalkover.entryAId).toBeTruthy();
+    expect(refWalkover.entryBId).toBeNull();
+    expect(refWalkover.winnerEntryId).toBe(refWalkover.entryAId);
+
+    const legacyWalkover = (
+      await db
+        .select()
+        .from(schema.matches)
+        .where(eq(schema.matches.id, 'match-legacy-1-1'))
+    )[0];
+    expect(legacyWalkover.status).toBe('walkover');
+    expect(legacyWalkover.entryAId).toBeNull();
+    expect(legacyWalkover.entryBId).toBeTruthy();
+    expect(legacyWalkover.winnerEntryId).toBe(legacyWalkover.entryBId);
   });
 });

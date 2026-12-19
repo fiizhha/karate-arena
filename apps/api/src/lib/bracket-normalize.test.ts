@@ -14,6 +14,7 @@ import {
   type ByeSideRow,
   type Round0OrderRow,
 } from './bracket-normalize';
+import { REFERENCE_LAYOUT_SETTING } from './draw-layout';
 
 function row(partial: Partial<ByeSideRow> & Pick<ByeSideRow, 'id' | 'round' | 'index'>): ByeSideRow {
   return {
@@ -216,12 +217,14 @@ describe('normalizeByeBlueSides', () => {
       entryAId: 'e1',
     });
 
-    // Already-marked draw must be skipped completely.
+    // New reference-layout draws carry the layout marker; startup
+    // normalization must skip them even when a natural later-round walkover
+    // sits on the red side (e.g. the lone lower-half bye in a 3/8 bracket).
     await db.insert(schema.draws).values({
       id: 'd2',
       eventId: 'ev1',
       status: 'published',
-      settings: { separateClubs: true, [BYE_BLUE_SETTING]: true },
+      settings: { separateClubs: true, [REFERENCE_LAYOUT_SETTING]: true },
     });
     await insertMatch({
       id: 'd2-r0m0',
@@ -242,6 +245,16 @@ describe('normalizeByeBlueSides', () => {
       status: 'pending',
       entryAId: 'e1',
     });
+    await insertMatch({
+      id: 'd2-r1m1',
+      drawId: 'd2',
+      round: 1,
+      index: 1,
+      matchNo: 3,
+      status: 'walkover',
+      entryAId: 'e2',
+      winnerEntryId: 'e2',
+    });
 
     const first = await normalizeByeBlueSides(db);
     expect(first).toEqual({ draws: 1, matches: 2 });
@@ -255,6 +268,9 @@ describe('normalizeByeBlueSides', () => {
     expect(r2.entryBId).toBe('e1');
     const d2r1 = (await db.select().from(schema.matches).where(eq(schema.matches.id, 'd2-r1m0')))[0];
     expect(d2r1.entryAId).toBe('e1');
+    const d2Walk = (await db.select().from(schema.matches).where(eq(schema.matches.id, 'd2-r1m1')))[0];
+    expect(d2Walk.entryAId).toBe('e2');
+    expect(d2Walk.entryBId).toBeNull();
     const d1 = (await db.select().from(schema.draws).where(eq(schema.draws.id, 'd1')))[0];
     expect(d1.settings[BYE_BLUE_SETTING]).toBe(true);
 

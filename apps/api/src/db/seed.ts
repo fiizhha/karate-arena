@@ -17,6 +17,7 @@ import {
   users,
 } from './schema';
 import { hashToken, newId, pairingCode } from '../lib/ids';
+import { REFERENCE_LAYOUT_SETTING } from '../lib/draw-layout';
 
 const SLUG = 'piala-kemenag-bkc-2026';
 
@@ -140,7 +141,12 @@ async function createDraw(
     version: 1,
     status: 'published',
     method: 'random',
-    settings: { separateClubs: true, byeBlue: true, byeBottom: true },
+    settings: {
+      separateClubs: true,
+      byeBlue: true,
+      byeBottom: true,
+      [REFERENCE_LAYOUT_SETTING]: true,
+    },
     publishedAt: new Date(),
   });
   await ctx.db.insert(drawSlots).values(
@@ -154,13 +160,14 @@ async function createDraw(
 
   let seeds: BracketMatchSeed[] = settleMatches(
     buildMatches(result.slots, { bronzeMatch: event.thirdPlaceMode === 'bronze_match' }),
+    { naturalProgression: true },
   );
 
   let completedMatchNo: number | null = null;
   if (options.completeOne) {
     const ready = seeds.find((m) => !m.isBronze && m.status === 'ready');
     if (ready?.a && ready.b) {
-      seeds = completeMatch(seeds, ready.matchNo, ready.a.entryId, 3, 0);
+      seeds = completeMatch(seeds, ready.matchNo, ready.a.entryId, 3, 0, { naturalProgression: true });
       completedMatchNo = ready.matchNo;
     }
   }

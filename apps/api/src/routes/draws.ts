@@ -8,6 +8,7 @@ import { draws, drawSlots as drawSlotTable, events, matches, results } from '../
 import { badRequest, conflict, notFound } from '../lib/http';
 import { newId } from '../lib/ids';
 import { loadEntries, toRef } from '../lib/bracket-service';
+import { REFERENCE_LAYOUT_SETTING } from '../lib/draw-layout';
 import { placeEventOnTatami } from '../lib/schedule-service';
 import { emitEvent } from '../realtime';
 
@@ -165,6 +166,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
           bracketSize: result.bracketSize,
           byeBlue: true,
           byeBottom: true,
+          [REFERENCE_LAYOUT_SETTING]: true,
         },
         publishedAt: published ? new Date() : null,
       })
@@ -181,6 +183,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
 
     const seeds = settleMatches(
       buildMatches(result.slots, { bronzeMatch: event.thirdPlaceMode === 'bronze_match' }),
+      { naturalProgression: true },
     );
     await db.insert(matches).values(
       seeds.map((seed) => ({
