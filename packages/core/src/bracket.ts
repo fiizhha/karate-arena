@@ -314,6 +314,22 @@ function nextMatchOf(match: BracketMatchSeed): { round: number; index: number; s
   };
 }
 
+function isByeAdvance(match: BracketMatchSeed | undefined): boolean {
+  return Boolean(match && match.status === 'walkover' && match.winner);
+}
+
+function propagationSide(matches: BracketMatchSeed[], match: BracketMatchSeed): 'a' | 'b' {
+  // Athletes who advance through a bye always take the blue side (AO / B)
+  // in their next match; the opponent coming from a real match takes red.
+  if (isByeAdvance(match)) return 'b';
+  const siblingIndex = match.index % 2 === 0 ? match.index + 1 : match.index - 1;
+  const sibling = matches.find(
+    (m) => !m.isBronze && m.round === match.round && m.index === siblingIndex,
+  );
+  if (isByeAdvance(sibling)) return 'a';
+  return match.index % 2 === 0 ? 'a' : 'b';
+}
+
 function propagate(matches: BracketMatchSeed[], match: BracketMatchSeed): void {
   if (match.isBronze) return;
   const next = nextMatchOf(match);
@@ -322,7 +338,20 @@ function propagate(matches: BracketMatchSeed[], match: BracketMatchSeed): void {
   );
   if (!target) return;
   if (target.status === 'completed' || target.status === 'live') return;
-  target[next.side] = match.winner ?? null;
+  const winner = match.winner ?? null;
+  if (!winner) return;
+  let side = propagationSide(matches, match);
+  const opposite = (value: 'a' | 'b'): 'a' | 'b' => (value === 'a' ? 'b' : 'a');
+  const occupied = target[side];
+  if (occupied && occupied.entryId !== winner.entryId) {
+    const other = opposite(side);
+    if (!target[other] || target[other]?.entryId === winner.entryId) side = other;
+  }
+  // Legacy draws may already hold the same athlete on the other side; never
+  // leave the same athlete on both sides of one match.
+  const previousSide = opposite(side);
+  if (target[previousSide]?.entryId === winner.entryId) target[previousSide] = null;
+  target[side] = winner;
 }
 
 /**
@@ -372,7 +401,13 @@ export function settleMatches(matches: BracketMatchSeed[]): BracketMatchSeed[] {
           match.status = 'ready';
         } else if (aResolved && bResolved) {
           if (match.a || match.b) {
+            // A walkover/bye athlete always sits on the blue side (AO / B)
+            // once they are past the first round.
             match.winner = match.a ?? match.b;
+            if (match.a && !match.b) {
+              match.b = match.a;
+              match.a = null;
+            }
             match.loser = null;
             match.status = 'walkover';
           } else {

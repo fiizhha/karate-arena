@@ -132,4 +132,81 @@ describe('match progression', () => {
     const semiWithTwo = matches.find((m) => m.round === 0 && m.status === 'ready');
     expect(semiWithTwo).toBeTruthy();
   });
+
+  it('places a bye winner directly on the blue side of the next round', () => {
+    const draw = drawSlots(entries(3, 'Dojo'), { separateClubs: false, random: () => 0.9 });
+    let matches = settleMatches(buildMatches(draw.slots));
+    const byeMatch = matches.find((m) => m.round === 0 && m.status === 'walkover')!;
+    const realMatch = matches.find((m) => m.round === 0 && m.status === 'ready')!;
+    expect(byeMatch.winner).toBeTruthy();
+    let final = matches.find((m) => m.round === 1 && m.index === 0)!;
+    expect(final.a).toBeNull();
+    expect(final.b?.entryId).toBe(byeMatch.winner!.entryId);
+    expect(final.status).toBe('pending');
+
+    matches = completeMatch(matches, realMatch.matchNo, realMatch.a!.entryId, 3, 0);
+    final = matches.find((m) => m.round === 1 && m.index === 0)!;
+    expect(final.a?.entryId).toBe(realMatch.a!.entryId);
+    expect(final.b?.entryId).toBe(byeMatch.winner!.entryId);
+    expect(final.status).toBe('ready');
+  });
+
+  it('puts all 15 first-round bye winners on the blue side in a 64-slot bracket', () => {
+    const draw = drawSlots(entries(49, 'Dojo'), { separateClubs: false, random: () => 0.42 });
+    let matches = settleMatches(buildMatches(draw.slots));
+    const round0 = matches.filter((m) => m.round === 0 && !m.isBronze);
+    const byes = round0.filter((m) => m.status === 'walkover');
+    expect(byes).toHaveLength(15);
+    for (const bye of byes) {
+      const target = matches.find(
+        (m) => m.round === 1 && m.index === Math.floor(bye.index / 2) && !m.isBronze,
+      )!;
+      expect(target.b?.entryId).toBe(bye.winner!.entryId);
+      expect(target.a).toBeNull();
+    }
+
+    for (const ready of round0.filter((m) => m.status === 'ready')) {
+      matches = completeMatch(matches, ready.matchNo, ready.a!.entryId, 3, 0);
+    }
+    const round1 = matches.filter((m) => m.round === 1 && !m.isBronze);
+    expect(round1).toHaveLength(16);
+    expect(round1.every((m) => m.status === 'ready')).toBe(true);
+    const byeWinners = new Set(byes.map((m) => m.winner!.entryId));
+    let withByeWinner = 0;
+    for (const match of round1) {
+      expect(match.a && byeWinners.has(match.a.entryId)).toBeFalsy();
+      if (match.b && byeWinners.has(match.b.entryId)) withByeWinner += 1;
+    }
+    // 15 byes each meet a real-match winner in round 2; the remaining match
+    // has two real-match winners.
+    expect(withByeWinner).toBe(15);
+  });
+
+  it('moves an old red-side bye winner to blue without duplicating the athlete', () => {
+    const draw = drawSlots(entries(3, 'Dojo'), { separateClubs: false, random: () => 0.9 });
+    const matches = settleMatches(buildMatches(draw.slots));
+    const byeMatch = matches.find((m) => m.round === 0 && m.status === 'walkover')!;
+    const final = matches.find((m) => m.round === 1 && m.index === 0)!;
+    final.a = byeMatch.winner!;
+    final.b = null;
+    final.winner = null;
+    final.status = 'pending';
+    const settled = settleMatches(matches);
+    const nextFinal = settled.find((m) => m.round === 1 && m.index === 0)!;
+    expect(nextFinal.a).toBeNull();
+    expect(nextFinal.b?.entryId).toBe(byeMatch.winner!.entryId);
+  });
+
+  it('keeps a later-round walkover athlete on the blue side', () => {
+    // 3 athletes in an 8-slot bracket: round 1 has one empty feeder, so the
+    // lone athlete advances by walkover and must sit on the blue side.
+    const draw = drawSlots(entries(3, 'Dojo'), { separateClubs: false, size: 8, random: () => 0.9 });
+    const matches = settleMatches(buildMatches(draw.slots));
+    const round1 = matches.filter((m) => m.round === 1 && !m.isBronze);
+    const walkover = round1.find((m) => m.status === 'walkover');
+    expect(walkover).toBeTruthy();
+    expect(walkover!.a).toBeNull();
+    expect(walkover!.b).toBeTruthy();
+    expect(walkover!.winner?.entryId).toBe(walkover!.b!.entryId);
+  });
 });

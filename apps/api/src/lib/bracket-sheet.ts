@@ -448,15 +448,39 @@ export function buildBracketSheetPlan(
     borders.push(outerBorder(cellRef(topRow + 1, nameCol)));
   };
 
+  const isByeAdvance = (match: BracketSheetMatch | undefined): boolean =>
+    Boolean(match && match.status === 'walkover' && (match.winner || match.a || match.b));
+  // Bye winners go to the blue side (AO / B) of their next match. Winner boxes
+  // follow the same rule so a bye that advances is blue, and the opponent from
+  // a real match stays red.
+  const winnerBoxColor = (round: number, index: number): string => {
+    const match = byRound.get(`${round}:${index}`);
+    const siblingIndex = index % 2 === 0 ? index + 1 : index - 1;
+    const sibling = byRound.get(`${round}:${siblingIndex}`);
+    if (isByeAdvance(match)) {
+      // Two byes meeting each other: the top (even) one takes blue, the
+      // bottom (odd) one takes red.
+      if (index % 2 === 1 && isByeAdvance(sibling)) return COLORS.red;
+      return COLORS.blue;
+    }
+    if (isByeAdvance(sibling)) return COLORS.red;
+    return index % 2 === 0 ? COLORS.red : COLORS.blue;
+  };
+
   // Round 1 athletes (pair 0). Each match is two 2-row blocks separated by a
-  // 4-row gap; the gap is exactly where the next-round winner sits.
+  // 4-row gap; the gap is exactly where the next-round winner sits. A
+  // first-round bye/empty slot stays an empty box; the athlete who advances
+  // without playing is listed directly in the next-round winner box instead.
   for (let index = 0; index < matchCount; index += 1) {
     const topRow = 4 + index * 8;
     const match = byRound.get(`0:${index}`);
-    let a = slots[index * 2] ?? null;
-    let b = slots[index * 2 + 1] ?? null;
+    const firstRoundBye = Boolean(
+      match && (match.status === 'walkover' || match.status === 'empty'),
+    );
+    let a = firstRoundBye ? null : slots[index * 2] ?? null;
+    let b = firstRoundBye ? null : slots[index * 2 + 1] ?? null;
     // If the draw has no saved slot rows, match sides are still useful.
-    if (!a && !b && match && (match.a || match.b)) {
+    if (!a && !b && !firstRoundBye && match && (match.a || match.b)) {
       a = match.a ?? null;
       b = match.b ?? null;
     }
@@ -473,7 +497,7 @@ export function buildBracketSheetPlan(
     for (let index = 0; index < count; index += 1) {
       const topRow = winnerBlockTopRow(pair, index);
       const match = byRound.get(`${round}:${index}`);
-      const color = pair === rounds ? COLORS.black : index % 2 === 1 ? COLORS.blue : COLORS.red;
+      const color = pair === rounds ? COLORS.black : winnerBoxColor(round, index);
       writeBlock(topRow, colorCol, nameCol, color, winner(match));
     }
   }

@@ -9,6 +9,7 @@ import { registerAuthGuards } from './auth';
 import { closeDb, ensureSchema, getDb } from './db';
 import { seedAll } from './db/seed';
 import { env } from './env';
+import { normalizeByeBlueSides } from './lib/bracket-normalize';
 import { ApiError } from './lib/http';
 import { setRealtime } from './realtime';
 import { athleteRoutes } from './routes/athletes';
@@ -126,6 +127,16 @@ export async function buildServer() {
 
   if (env.autoMigrate) await ensureSchema();
   if (env.autoSeed) await seedAll();
+  try {
+    const normalized = await normalizeByeBlueSides(await getDb());
+    if (normalized.draws > 0) {
+      app.log.info(normalized, 'Posisi bye pada bagan lama sudah dinormalkan ke sabuk biru');
+    }
+  } catch (error) {
+    // Never block API startup (or a serverless cold start) when the schema is
+    // not ready yet or the database is unreachable; the fix runs next start.
+    app.log.warn(error, 'Gagal menormalkan posisi bye pada bagan lama');
+  }
 
   app.addHook('onClose', async () => {
     io?.close();

@@ -163,6 +163,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
           separateClubs: body.separateClubs ?? true,
           seededCount: entryList.filter((entry) => entry.seed != null).length,
           bracketSize: result.bracketSize,
+          byeBlue: true,
         },
         publishedAt: published ? new Date() : null,
       })

@@ -195,9 +195,13 @@ describe('buildBracketSheetPlan', () => {
       }),
     );
 
-    // The first-round bye still advances into its winner box...
+    // The first-round bye box stays empty; the athlete is listed directly in
+    // the next round on the blue side instead.
+    expect(plan.values[3][1]).toBe('');
+    expect(plan.values[7][1]).toBe('');
     expect(plan.values[5][5]).toBe('ATLET 1');
-    // ...but the final must stay open until the other semifinal is decided.
+    expect(plan.backgrounds[5][4]).toBe('#4A86E8');
+    // The final must stay open until the other semifinal is decided.
     expect(plan.values[9][9]).toBe('');
     expect(plan.backgrounds[9][8]).toBe('#000000');
   });

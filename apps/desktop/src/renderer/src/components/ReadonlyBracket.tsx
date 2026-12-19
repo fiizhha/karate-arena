@@ -23,8 +23,10 @@ function isWaitingMatch(match: OperatorMatch): boolean {
 
 function WaitingCard({ match, style }: { match: OperatorMatch; style?: React.CSSProperties }) {
   // Byes, empty slots, and slots waiting for a previous-round winner all read
-  // as "Menunggu". A bye still shows the athlete who advances without playing.
-  const athlete = match.winner ?? match.a ?? match.b;
+  // as "Menunggu". A first-round bye is just an empty box: the athlete who
+  // advances without playing is listed directly in the next round instead.
+  const firstRoundBye = match.round === 0 && isByeMatch(match);
+  const athlete = firstRoundBye ? null : match.winner ?? match.a ?? match.b;
   return (
     <div
       style={style}

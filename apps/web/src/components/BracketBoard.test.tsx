@@ -76,7 +76,10 @@ describe('BracketBoard', () => {
     const html = renderToStaticMarkup(<BracketBoard matches={matches} />);
     expect(html).toContain('25 peserta • 32 slot');
     expect(html).toContain('24 peserta • 32 slot');
-    expect(html).toContain('Atlet 32');
+    // Atlet 32 is a first-round bye, so the bye box stays empty; the first
+    // real Pool B match still renders both athletes.
+    expect(html).not.toContain('Atlet 32');
+    expect(html).toContain('Atlet 48');
     expect(html).toContain('Atlet 62');
   });
 
@@ -104,18 +107,29 @@ describe('BracketBoard', () => {
     expect(html).toContain('Juara');
   });
 
-  it('shows byes and empty slots as Menunggu without bye labels', () => {
+  it('hides first-round byes and lists them directly in round 2 on the blue side', () => {
     const matches = bracket(8);
+    const byeWinner = matches[0].a!;
     matches[0].b = null;
     matches[0].status = 'walkover';
+    matches[0].winner = byeWinner;
     matches[1].a = null;
     matches[1].b = null;
     matches[1].status = 'empty';
+    const round2 = matches.find((match) => match.round === 1 && match.index === 0)!;
+    round2.a = null;
+    round2.b = byeWinner;
+    round2.status = 'pending';
     const html = renderToStaticMarkup(<BracketBoard matches={matches} />);
     expect(html).toContain('Menunggu');
-    // The athlete in the bye slot is still shown; the empty slot has no name.
-    expect(html).toContain('Atlet 0');
+    expect(html).toContain('Belum ada peserta');
+    // The bye athlete is not listed in Babak 1 (empty box); they appear only
+    // in the Babak 2 card, once as the title attribute and once as the name.
+    expect(html.split('Atlet 0').length - 1).toBe(2);
+    expect(html).not.toContain('Atlet 1');
     expect(html).not.toContain('Atlet 2');
+    expect(html).toContain('border-ao/40');
+    expect(html).not.toContain('border-aka/40');
     expect(html).not.toMatch(
       /Lolos otomatis|Tanpa peserta|Tidak ada peserta|>Bye<|>Kosong<|>Maju<|>BYE</,
     );
