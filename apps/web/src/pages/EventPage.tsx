@@ -526,7 +526,7 @@ export function EventPage() {
 
       {tab === 'bagan' ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,310px)]">
-          <Card className="min-w-0 p-4 sm:p-5">
+          <Card className="bracket-shell min-w-0 p-4 sm:p-5">
             {!draw ? (
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
                 <div className="min-w-0">
@@ -723,14 +723,14 @@ export function EventPage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-paper-soft/55 p-3 sm:p-4">
+                <div className="rounded-2xl border border-bracket-line bg-bracket-panel p-3 sm:p-4">
                   <BracketBoard
                     matches={matches}
                     onMatchClick={(match) => setSelectedMatch(match)}
                   />
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
+                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-bracket-line bg-bracket-card px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
                       Progres bagan

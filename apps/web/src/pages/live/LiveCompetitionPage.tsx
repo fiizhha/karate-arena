@@ -832,7 +832,7 @@ export function LiveCompetitionPage() {
                 </div>
 
                 {selectedEvent ? (
-                  <Card className="p-4 sm:p-5">
+                  <Card className="bracket-shell p-4 sm:p-5">
                     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1 basis-56">
                         <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink sm:text-2xl">
@@ -859,7 +859,7 @@ export function LiveCompetitionPage() {
                         description={formatApiError(bracketQuery.error)}
                       />
                     ) : (
-                      <div className="rounded-2xl border border-line bg-paper-soft/55 p-3 sm:p-4">
+                      <div className="rounded-2xl border border-bracket-line bg-bracket-panel p-3 sm:p-4">
                         <BracketBoard matches={bracketQuery.data?.matches ?? []} dense />
                       </div>
                     )}
@@ -873,7 +873,7 @@ export function LiveCompetitionPage() {
                           {bracketQuery.data?.results.map((row) => (
                             <div
                               key={`${row.rank}-${row.entryId}`}
-                              className="rounded-xl border border-amber-200/70 bg-white px-3 py-2"
+                              className="rounded-xl border border-amber-200/70 bg-bracket-card px-3 py-2"
                             >
                               <MedalBadge medal={row.medal} />
                               <p className="mt-1.5 break-words text-[11.5px] font-bold leading-snug text-ink">
