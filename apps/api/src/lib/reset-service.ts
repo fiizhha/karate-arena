@@ -1,6 +1,12 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { AthleteRef } from '@karate/core';
-import { buildMatches, settleMatches } from '@karate/core';
+import {
+  buildFestivalMatches,
+  buildMatches,
+  isFestivalDraw,
+  settleFestivalMatches,
+  settleMatches,
+} from '@karate/core';
 import type { Db } from '../db';
 import {
   competitions,
@@ -111,12 +117,14 @@ export async function resetCompetition(
         position: slot.position,
         entry: (slot.entryId ? toRef(entryMap.get(slot.entryId)) : null) as AthleteRef | null,
       }));
-      const freshSeeds = settleMatches(
-        buildMatches(slots, {
-          bronzeMatch: event.thirdPlaceMode === 'bronze_match',
-        }),
-        { naturalProgression: isReferenceLayout(draw.settings) },
-      );
+      const freshSeeds = isFestivalDraw(draw.settings)
+        ? settleFestivalMatches(buildFestivalMatches(slots))
+        : settleMatches(
+            buildMatches(slots, {
+              bronzeMatch: event.thirdPlaceMode === 'bronze_match',
+            }),
+            { naturalProgression: isReferenceLayout(draw.settings) },
+          );
       const rows = await loadMatchRows(db, draw.id, entryMap);
       await persistMatchRows(db, rows, freshSeeds, { touchCompletedAt: false });
       await db

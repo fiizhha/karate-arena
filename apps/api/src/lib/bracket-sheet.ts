@@ -74,7 +74,10 @@ export interface BracketSheetEventInput {
   name: string;
   bracketSize: number | null;
   thirdPlaceMode: ThirdPlaceMode | string;
+  format?: 'festival' | 'regular';
   entries: AthleteRef[];
+  /** Festival participant table order (registration order). Falls back to entries. */
+  participants?: AthleteRef[];
   slots: Array<AthleteRef | null>;
   matches: BracketSheetMatch[];
   results: BracketSheetResult[];
@@ -100,6 +103,10 @@ const COLORS = {
   ink: '#000000',
   muted: '#6B7280',
   headerBlue: '#CFE2F3',
+  festivalTitle: '#00FF00',
+  festivalYellow: '#FFFF00',
+  festivalAka: '#EA9999',
+  festivalAo: '#00FFFF',
 };
 
 const COLOR_WIDTH = 36;
@@ -346,6 +353,150 @@ function buildEmptyPlan(
   };
 }
 
+function festivalPairRows(event: BracketSheetEventInput): Array<{
+  aka: AthleteRef | null;
+  ao: AthleteRef | null;
+}> {
+  const main = event.matches.filter((match) => !match.isBronze);
+  if (main.length > 0) {
+    return [...main]
+      .sort(
+        (a, b) =>
+          a.matchNo - b.matchNo || a.round - b.round || a.index - b.index,
+      )
+      .map((match) => ({ aka: match.a ?? null, ao: match.b ?? null }));
+  }
+  const slots = event.slots ?? [];
+  const pairs: Array<{ aka: AthleteRef | null; ao: AthleteRef | null }> = [];
+  for (let index = 0; index < slots.length; index += 2) {
+    const aka = slots[index] ?? null;
+    const ao = slots[index + 1] ?? null;
+    if (aka || ao) pairs.push({ aka, ao });
+  }
+  return pairs;
+}
+
+function buildFestivalSheetPlan(
+  competition: BracketSheetCompetitionInput,
+  event: BracketSheetEventInput,
+): BracketSheetPlan {
+  const participants =
+    event.participants && event.participants.length > 0
+      ? event.participants
+      : event.entries ?? [];
+  const pairs = festivalPairRows(event);
+  const dataRows = Math.max(participants.length, pairs.length);
+  const rows = 5 + dataRows;
+  const columns = 7;
+  const values = blankMatrix<string>(rows, columns, '');
+  const backgrounds = blankMatrix<string>(rows, columns, COLORS.white);
+  const fontFamilies = blankMatrix<string>(rows, columns, 'Arial');
+  const fontSizes = blankMatrix<number>(rows, columns, 11);
+  const fontWeights = blankMatrix<'normal' | 'bold'>(rows, columns, 'normal');
+  const fontColors = blankMatrix<string>(rows, columns, COLORS.ink);
+  const horizontalAlignments = blankMatrix<'left' | 'center' | 'right'>(rows, columns, 'left');
+  const verticalAlignments = blankMatrix<'top' | 'middle' | 'bottom'>(rows, columns, 'middle');
+  const wraps = blankMatrix<'WRAP' | 'OVERFLOW' | 'CLIP'>(rows, columns, 'OVERFLOW');
+  const merges: string[] = ['A1:C1', 'A2:C2'];
+  const borders: BracketSheetBorder[] = [];
+
+  // Header block: competition name, event name, spacer row, green event band.
+  values[0][0] = competition.name.toUpperCase();
+  values[1][0] = event.name.toUpperCase();
+  for (const rowIndex of [0, 1]) {
+    fontWeights[rowIndex][0] = 'bold';
+    fontSizes[rowIndex][0] = 11;
+    horizontalAlignments[rowIndex][0] = 'center';
+  }
+  values[3][0] = event.name.toUpperCase();
+  fontWeights[3][0] = 'bold';
+  fontSizes[3][0] = 11;
+  horizontalAlignments[3][0] = 'left';
+  for (let column = 0; column < columns; column += 1) {
+    backgrounds[3][column] = COLORS.festivalTitle;
+  }
+
+  // Table headers: participant table A:C and pair table E:G, separated by D.
+  const headers: Array<[number, string]> = [
+    [0, 'NO'],
+    [1, 'NAMA ATLET'],
+    [2, 'KONTINGEN'],
+    [4, 'NO URUT'],
+    [5, 'AKA'],
+    [6, 'AO'],
+  ];
+  for (const [column, text] of headers) {
+    values[4][column] = text;
+    backgrounds[4][column] = COLORS.festivalYellow;
+    fontWeights[4][column] = 'bold';
+    fontSizes[4][column] = 11;
+    horizontalAlignments[4][column] = 'center';
+    borders.push(outerBorder(cellRef(5, column + 1)));
+  }
+
+  for (let index = 0; index < dataRows; index += 1) {
+    const row = 6 + index;
+    if (index < participants.length) {
+      const participant = participants[index];
+      values[row - 1][0] = String(index + 1);
+      values[row - 1][1] = displayName(participant);
+      values[row - 1][2] = displayContingent(participant);
+      horizontalAlignments[row - 1][0] = 'center';
+      for (const column of [0, 1, 2]) {
+        borders.push(outerBorder(cellRef(row, column + 1)));
+      }
+    }
+    if (index < pairs.length) {
+      const pair = pairs[index];
+      values[row - 1][4] = String(index + 1);
+      values[row - 1][5] = displayName(pair.aka);
+      values[row - 1][6] = displayName(pair.ao);
+      backgrounds[row - 1][4] = COLORS.festivalYellow;
+      backgrounds[row - 1][5] = COLORS.festivalAka;
+      backgrounds[row - 1][6] = COLORS.festivalAo;
+      horizontalAlignments[row - 1][4] = 'center';
+      horizontalAlignments[row - 1][5] = 'left';
+      horizontalAlignments[row - 1][6] = 'left';
+      for (const column of [4, 5, 6]) {
+        borders.push(outerBorder(cellRef(row, column + 1)));
+      }
+    }
+  }
+
+  const columnWidths = [5.63, 35, 41.25, 5.63, 9, 29.88, 28.63];
+  const rowHeights = [
+    TITLE_HEIGHT,
+    EVENT_HEIGHT,
+    SPACER_HEIGHT,
+    22,
+    22,
+    ...Array.from({ length: dataRows }, () => BRACKET_ROW_HEIGHT),
+  ];
+
+  return {
+    sheetName: sanitizeSheetName(event.name, 'FESTIVAL'),
+    eventId: event.id,
+    eventName: event.name,
+    rows,
+    columns,
+    columnWidths,
+    rowHeights,
+    values,
+    backgrounds,
+    fontFamilies,
+    fontSizes,
+    fontWeights,
+    fontColors,
+    horizontalAlignments,
+    verticalAlignments,
+    wraps,
+    merges,
+    borders,
+    images: [],
+    tabColor: null,
+  };
+}
+
 export function buildBracketSheetPlan(
   competition: BracketSheetCompetitionInput,
   event: BracketSheetEventInput,
@@ -354,6 +505,9 @@ export function buildBracketSheetPlan(
   const inputSlots = event.slots ?? [];
   if (entries.length === 0 && inputSlots.every((slot) => !slot) && event.matches.length === 0) {
     return buildEmptyPlan(competition, event);
+  }
+  if (event.format === 'festival') {
+    return buildFestivalSheetPlan(competition, event);
   }
 
   const requestedSize = Math.max(

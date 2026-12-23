@@ -1,8 +1,22 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { AthleteRef, MatchStatus } from '@karate/core';
-import { buildMatches, displayMatchNumberMap, drawSlots, roundLabel, settleMatches, withDisplayMatchNumbers } from '@karate/core';
+import type { AthleteRef, DrawResult, MatchStatus } from '@karate/core';
+import {
+  buildFestivalMatches,
+  buildMatches,
+  displayMatchNumberMap,
+  drawFestivalSlots,
+  drawSlots,
+  FESTIVAL_MATCH_LABEL,
+  isFestivalDraw,
+  isFestivalEvent,
+  roundLabel,
+  settleFestivalMatches,
+  settleMatches,
+  withDisplayMatchNumbers,
+  type FestivalDrawResult,
+} from '@karate/core';
 import { getDb } from '../db';
 import { draws, drawSlots as drawSlotTable, events, matches, results } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/http';
@@ -36,10 +50,14 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1);
     if (!event) notFound('Nomor pertandingan tidak ditemukan.');
     const draw = await latestDraw(db, id);
+    const entryMapAll = await loadEntries(db, id);
+    const participants = [...entryMapAll.values()]
+      .map((entry) => toRef(entry))
+      .filter((entry): entry is AthleteRef => Boolean(entry));
     if (!draw) {
-      return { event, draw: null, slots: [], matches: [], results: [] };
+      return { event, draw: null, format: 'regular', participants, slots: [], matches: [], results: [] };
     }
-    const entryMap = await loadEntries(db, id);
+    const entryMap = entryMapAll;
     const slotRows = await db
       .select()
       .from(drawSlotTable)
@@ -59,6 +77,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
       ...matchRows.filter((row) => !row.isBronze).map((row) => row.round),
       0,
     ) + 1;
+    const festival = isFestivalDraw(draw.settings);
     const displayNumbers = displayMatchNumberMap(matchRows);
     const mapped = matchRows.map((row) => ({
       id: row.id,
@@ -66,7 +85,11 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
       index: row.index,
       matchNo: displayNumbers.get(row.matchNo) ?? row.matchNo,
       isBronze: row.isBronze,
-      label: row.isBronze ? 'Perebutan Juara 3' : roundLabel(row.round, mainRounds),
+      label: festival
+        ? FESTIVAL_MATCH_LABEL
+        : row.isBronze
+          ? 'Perebutan Juara 3'
+          : roundLabel(row.round, mainRounds),
       a: row.entryAId ? toRef(entryMap.get(row.entryAId)) : null,
       b: row.entryBId ? toRef(entryMap.get(row.entryBId)) : null,
       winner: row.winnerEntryId ? toRef(entryMap.get(row.winnerEntryId)) : null,
@@ -81,7 +104,15 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     }));
 
     const resultRows = await db.select().from(results).where(eq(results.eventId, id));
-    return { event, draw, slots, matches: mapped, results: resultRows };
+    return {
+      event,
+      draw,
+      format: festival ? 'festival' : 'regular',
+      participants,
+      slots,
+      matches: mapped,
+      results: resultRows,
+    };
   });
 
   app.post('/events/:id/draw', { preHandler: app.requireAdmin }, async (request, reply) => {
@@ -111,29 +142,32 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     if (entryList.length < 2) {
       badRequest('Minimal 2 peserta untuk membuat bagan.');
     }
-    if (body.size && body.size < entryList.length) {
-      badRequest('Ukuran bagan lebih kecil dari jumlah peserta.');
-    }
-    if (body.size && (body.size & (body.size - 1)) !== 0) {
-      badRequest('Ukuran bagan harus pangkat dua.');
+    const festival = isFestivalEvent(event) || isFestivalDraw(existing?.settings);
+    if (!festival) {
+      if (body.size && body.size < entryList.length) {
+        badRequest('Ukuran bagan lebih kecil dari jumlah peserta.');
+      }
+      if (body.size && (body.size & (body.size - 1)) !== 0) {
+        badRequest('Ukuran bagan harus pangkat dua.');
+      }
     }
 
-    let result;
+    const entryInputs = entryList.map((entry) => ({
+      entryId: entry.entryId,
+      athleteId: entry.athleteId,
+      name: entry.name,
+      contingent: entry.contingent,
+      contingentId: entry.contingentId,
+      seed: entry.seed,
+    }));
+    let result: DrawResult | FestivalDrawResult;
     try {
-      result = drawSlots(
-        entryList.map((entry) => ({
-          entryId: entry.entryId,
-          athleteId: entry.athleteId,
-          name: entry.name,
-          contingent: entry.contingent,
-          contingentId: entry.contingentId,
-          seed: entry.seed,
-        })),
-        {
-          size: body.size ?? event.bracketSize ?? undefined,
-          separateClubs: body.separateClubs ?? true,
-        },
-      );
+      result = festival
+        ? drawFestivalSlots(entryInputs, { separateClubs: body.separateClubs ?? true })
+        : drawSlots(entryInputs, {
+            size: body.size ?? event.bracketSize ?? undefined,
+            separateClubs: body.separateClubs ?? true,
+          });
     } catch (error) {
       badRequest(error instanceof Error ? error.message : 'Gagal mengundi bagan.');
     }
@@ -161,8 +195,9 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
         status: published ? 'published' : 'draft',
         method: 'random',
         settings: {
+          ...(festival ? { format: 'festival' } : {}),
           separateClubs: body.separateClubs ?? true,
-          seededCount: entryList.filter((entry) => entry.seed != null).length,
+          seededCount: festival ? 0 : entryList.filter((entry) => entry.seed != null).length,
           bracketSize: result.bracketSize,
           byeBlue: true,
           byeBottom: true,
@@ -181,10 +216,12 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
       })),
     );
 
-    const seeds = settleMatches(
-      buildMatches(result.slots, { bronzeMatch: event.thirdPlaceMode === 'bronze_match' }),
-      { naturalProgression: true },
-    );
+    const seeds = festival
+      ? settleFestivalMatches(buildFestivalMatches(result.slots))
+      : settleMatches(
+          buildMatches(result.slots, { bronzeMatch: event.thirdPlaceMode === 'bronze_match' }),
+          { naturalProgression: true },
+        );
     await db.insert(matches).values(
       seeds.map((seed) => ({
         id: newId(),
@@ -207,7 +244,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
 
     await db
       .update(events)
-      .set({ status: published ? 'drawn' : 'drawn', bracketSize: result.bracketSize })
+      .set({ status: 'drawn', bracketSize: festival ? null : result.bracketSize })
       .where(eq(events.id, id));
 
     // Nomor yang sudah punya tatami langsung dimasukkan ke antrean tatami
@@ -220,6 +257,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     reply.code(201);
     return {
       draw,
+      format: festival ? 'festival' : 'regular',
       slots: result.slots,
       matches: withDisplayMatchNumbers(seeds),
       warnings: result.warnings,

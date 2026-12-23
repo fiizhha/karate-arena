@@ -216,7 +216,8 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
       .innerJoin(athletes, eq(entries.athleteId, athletes.id))
       .innerJoin(events, eq(entries.eventId, events.id))
       .leftJoin(contingents, eq(athletes.contingentId, contingents.id))
-      .where(eq(events.competitionId, competition.id));
+      .where(eq(events.competitionId, competition.id))
+      .orderBy(asc(entries.createdAt), asc(entries.id));
 
     const drawRows = await db
       .select()

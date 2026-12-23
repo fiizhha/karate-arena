@@ -1,8 +1,13 @@
 import clsx from 'clsx';
-import { MoveHorizontal, Trophy } from 'lucide-react';
+import { Medal, MoveHorizontal, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { roundLabel } from '@karate/core';
-import type { DevicePack, OperatorMatch } from '../lib/pack';
+import {
+  isFestivalPackDraw,
+  type DevicePack,
+  type OperatorMatch,
+  type PackEntry,
+} from '../lib/pack';
 import {
   isByeMatch,
   participantCount,
@@ -582,6 +587,249 @@ function BracketBoard({ matches }: { matches: OperatorMatch[] }) {
   );
 }
 
+function FestivalMedalChip({ medal }: { medal: 'gold' | 'silver' }) {
+  return (
+    <span
+      className={clsx(
+        'inline-flex w-fit items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] ring-1',
+        medal === 'gold'
+          ? 'bg-gold-soft text-amber-700 ring-amber-300/70'
+          : 'bg-paper-deep text-slate-600 ring-line',
+      )}
+    >
+      <Medal className="size-2.5" />
+      {medal === 'gold' ? 'Emas' : 'Perak'}
+    </span>
+  );
+}
+
+function FestivalSideCell({
+  side,
+  entry,
+  score,
+  isWinner,
+  isLoser,
+  live,
+}: {
+  side: 'aka' | 'ao';
+  entry: OperatorMatch['a'];
+  score: number | null;
+  isWinner: boolean;
+  isLoser: boolean;
+  live: boolean;
+}) {
+  const isAka = side === 'aka';
+  return (
+    <td
+      className={clsx(
+        'border border-line border-l-[3px] px-2 py-2 align-top',
+        isAka ? 'border-l-aka bg-aka-soft/50' : 'border-l-ao bg-ao-soft/50',
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {entry ? (
+            <>
+              <p
+                className={clsx(
+                  'break-words text-[11.5px] leading-snug [overflow-wrap:anywhere]',
+                  isWinner ? 'font-bold text-ink' : 'font-semibold text-slate-700',
+                )}
+              >
+                {entry.name}
+              </p>
+              <p className="mt-0.5 break-words text-[10px] uppercase leading-snug tracking-wide text-slate-500 [overflow-wrap:anywhere]">
+                {entry.contingent || 'Tanpa kontingen'}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-[11.5px] font-medium italic leading-snug text-slate-500">
+                Menunggu
+              </p>
+              <p className="mt-0.5 text-[10px] uppercase leading-snug tracking-wide text-slate-500">
+                belum ditentukan
+              </p>
+            </>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {live || isWinner || isLoser || score != null ? (
+            <span
+              className={clsx(
+                'grid h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-bold tabular-nums',
+                live && 'bg-rose-600 text-white',
+                !live && isWinner && 'bg-emerald-600 text-white',
+                !live && isLoser && 'bg-white text-slate-600 ring-1 ring-line',
+                !live && !isWinner && !isLoser && 'bg-white text-slate-600 ring-1 ring-line',
+              )}
+            >
+              {score ?? '–'}
+            </span>
+          ) : null}
+          {isWinner ? <FestivalMedalChip medal="gold" /> : null}
+          {isLoser ? <FestivalMedalChip medal="silver" /> : null}
+        </div>
+      </div>
+    </td>
+  );
+}
+
+function ReadonlyFestivalBoard({
+  entries,
+  matches,
+}: {
+  entries: PackEntry[];
+  matches: OperatorMatch[];
+}) {
+  const pairs = matches
+    .filter((match) => !match.isBronze)
+    .sort((left, right) => left.matchNo - right.matchNo || left.round - right.round);
+  const cellBase = 'border border-line px-2 py-1.5 align-middle';
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-white/70">
+          <div className="flex items-center justify-between gap-2 border-b border-line bg-paper-soft/70 px-3 py-2">
+            <SectionLabel>Peserta</SectionLabel>
+            <span className="text-[10px] font-semibold text-slate-500">
+              {entries.length} atlet
+            </span>
+          </div>
+          <table className="w-full table-fixed border-collapse">
+            <colgroup>
+              <col className="w-10" />
+              <col />
+              <col className="w-[34%]" />
+            </colgroup>
+            <thead>
+              <tr className="bg-gold-soft text-[10px] font-bold uppercase tracking-[0.08em] text-ink">
+                <th className={clsx(cellBase, 'text-center')}>No</th>
+                <th className={clsx(cellBase, 'text-left')}>Nama Atlet</th>
+                <th className={clsx(cellBase, 'text-left')}>Kontingen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry, index) => (
+                <tr key={entry.entryId} className="text-[11.5px]">
+                  <td className={clsx(cellBase, 'text-center font-semibold tabular-nums text-slate-500')}>
+                    {index + 1}
+                  </td>
+                  <td
+                    className={clsx(
+                      cellBase,
+                      'break-words font-semibold leading-snug text-ink [overflow-wrap:anywhere]',
+                    )}
+                  >
+                    {entry.name}
+                  </td>
+                  <td
+                    className={clsx(
+                      cellBase,
+                      'break-words text-[10.5px] uppercase leading-snug tracking-wide text-slate-500 [overflow-wrap:anywhere]',
+                    )}
+                  >
+                    {entry.contingent || '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-white/70">
+          <div className="flex items-center justify-between gap-2 border-b border-line bg-paper-soft/70 px-3 py-2">
+            <SectionLabel>Pasangan pertandingan</SectionLabel>
+            <span className="text-[10px] font-semibold text-slate-500">
+              {pairs.length} pertandingan
+            </span>
+          </div>
+          <table className="w-full table-fixed border-collapse">
+            <colgroup>
+              <col className="w-14" />
+              <col />
+              <col />
+            </colgroup>
+            <thead>
+              <tr className="bg-gold-soft text-[10px] font-bold uppercase tracking-[0.08em] text-ink">
+                <th className={clsx(cellBase, 'text-center')}>No Urut</th>
+                <th className={clsx(cellBase, 'border-l-[3px] border-l-aka text-left')}>Aka</th>
+                <th className={clsx(cellBase, 'border-l-[3px] border-l-ao text-left')}>Ao</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pairs.map((match) => {
+                const live = match.status === 'live';
+                const done = match.status === 'completed';
+                const ready = Boolean(match.a && match.b);
+                const akaWins = Boolean(
+                  done && match.winner && match.a && match.winner.entryId === match.a.entryId,
+                );
+                const aoWins = Boolean(
+                  done && match.winner && match.b && match.winner.entryId === match.b.entryId,
+                );
+                const statusLabel = live
+                  ? 'Live'
+                  : done
+                    ? 'Selesai'
+                    : ready
+                      ? 'Siap'
+                      : 'Menunggu';
+                return (
+                  <tr key={match.id}>
+                    <td className={clsx(cellBase, 'bg-gold-soft/50 text-center')}>
+                      <span className="block font-display text-lg font-bold leading-none text-ink">
+                        {match.matchNo}
+                      </span>
+                      <span
+                        className={clsx(
+                          'mt-1 block text-[9px] font-bold uppercase tracking-[0.08em]',
+                          live
+                            ? 'text-rose-600'
+                            : done
+                              ? 'text-emerald-700'
+                              : ready
+                                ? 'text-ao'
+                                : 'text-slate-500',
+                        )}
+                      >
+                        {statusLabel}
+                      </span>
+                    </td>
+                    <FestivalSideCell
+                      side="aka"
+                      entry={match.a}
+                      score={match.scoreA}
+                      isWinner={akaWins}
+                      isLoser={done && !akaWins && Boolean(match.b)}
+                      live={live}
+                    />
+                    <FestivalSideCell
+                      side="ao"
+                      entry={match.b}
+                      score={match.scoreB}
+                      isWinner={aoWins}
+                      isLoser={done && !aoWins && Boolean(match.a)}
+                      live={live}
+                    />
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      </div>
+      <p className="rounded-xl border border-line bg-paper-soft/70 px-3 py-2 text-[10.5px] leading-relaxed text-slate-500">
+        Satu babak pasangan: setiap atlet bertanding sekali. Bila peserta ganjil, baris terakhir
+        berisi atlet bye dan sisi kosong menunggu pemenang pertandingan pertama (M1). Catatan medali
+        tiap pertandingan: pemenang = emas, yang kalah = perak. Medali akhir seluruh peserta
+        dihitung setelah semua pertandingan selesai.
+      </p>
+    </div>
+  );
+}
+
 export function ReadonlyBracket({
   matches,
   pack,
@@ -612,6 +860,9 @@ export function ReadonlyBracket({
     : events[0]?.id ?? '';
   const activeEvent = events.find((event) => event.id === activeEventId) ?? null;
   const eventMatches = matchesByEvent.get(activeEventId) ?? [];
+  const festival = isFestivalPackDraw(pack?.drawsByEvent[activeEventId]);
+  const festivalEntries = pack?.entriesByEvent[activeEventId] ?? [];
+  const festivalPairCount = eventMatches.filter((match) => !match.isBronze).length;
   const playable = eventMatches.filter(
     (match) => match.status !== 'walkover' && match.status !== 'empty',
   );
@@ -667,6 +918,11 @@ export function ReadonlyBracket({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <DisciplinePill discipline={activeEvent.discipline as 'kata' | 'kumite'} />
+                {festival ? (
+                  <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-gold ring-1 ring-amber-300/70">
+                    Festival
+                  </span>
+                ) : null}
                 <h1 className="font-display text-xl font-bold uppercase leading-none text-ink">
                   {activeEvent.name}
                 </h1>
@@ -674,11 +930,16 @@ export function ReadonlyBracket({
               <p className="mt-1 text-[10.5px] text-slate-500">
                 {activeEvent.ageGroup ?? 'Semua usia'}
                 {activeEvent.weightClass ? ` • ${activeEvent.weightClass}` : ''} •{' '}
-                {activeEvent.bracketSize ?? '—'} slot
+                {festival
+                  ? `${festivalPairCount} pertandingan • satu babak pasangan`
+                  : `${activeEvent.bracketSize ?? '—'} slot`}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <ReadonlyStat label="Peserta" value={participantCount(eventMatches)} />
+              <ReadonlyStat
+                label="Peserta"
+                value={festival ? festivalEntries.length : participantCount(eventMatches)}
+              />
               <ReadonlyStat label="Berjalan" value={liveCount} tone="text-red-600" />
               <ReadonlyStat
                 label="Selesai"
@@ -689,13 +950,19 @@ export function ReadonlyBracket({
           </div>
 
           <div className="op-card mt-3 p-3">
-            <BracketBoard matches={eventMatches} />
+            {festival ? (
+              <ReadonlyFestivalBoard entries={festivalEntries} matches={eventMatches} />
+            ) : (
+              <BracketBoard matches={eventMatches} />
+            )}
           </div>
 
-          <p className="mt-2 hidden items-center gap-1.5 text-[10px] text-slate-400 md:flex">
-            <MoveHorizontal className="size-3.5 shrink-0" />
-            Geser bagan ke samping untuk melihat babak berikutnya bila belum muat di layar.
-          </p>
+          {!festival ? (
+            <p className="mt-2 hidden items-center gap-1.5 text-[10px] text-slate-400 md:flex">
+              <MoveHorizontal className="size-3.5 shrink-0" />
+              Geser bagan ke samping untuk melihat babak berikutnya bila belum muat di layar.
+            </p>
+          ) : null}
         </>
       )}
     </div>

@@ -49,6 +49,7 @@ export interface EventSummary {
   status: EventStatus;
   sortOrder: number;
   entryCount?: number;
+  format?: 'festival' | 'regular';
   drawStatus?: 'draft' | 'published' | null;
   drawId?: string | null;
   matchCount?: number;

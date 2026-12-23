@@ -1,4 +1,6 @@
 import {
+  FESTIVAL_MATCH_LABEL,
+  isFestivalDraw,
   roundLabel,
   type AthleteRef,
   type Discipline,
@@ -64,6 +66,7 @@ export interface PackDraw {
     version: number;
     status: string;
     method: string;
+    settings?: Record<string, unknown> | null;
     createdAt: string;
     publishedAt: string | null;
   };
@@ -133,6 +136,10 @@ const STATUS_ORDER: Record<MatchStatus, number> = {
   empty: 4,
 };
 
+export function isFestivalPackDraw(bundle: PackDraw | null | undefined): boolean {
+  return isFestivalDraw(bundle?.draw.settings);
+}
+
 function toRef(entry: PackEntry | undefined): AthleteRef | null {
   if (!entry) return null;
   return {
@@ -155,6 +162,7 @@ export function buildMatches(pack: DevicePack | null): OperatorMatch[] {
     if (!event || bundle.draw.status !== 'published') continue;
     const entries = pack.entriesByEvent[eventId] ?? [];
     const refs = new Map(entries.map((entry) => [entry.entryId, toRef(entry)]));
+    const festival = isFestivalPackDraw(bundle);
     const mainRounds =
       Math.max(
         0,
@@ -175,7 +183,11 @@ export function buildMatches(pack: DevicePack | null): OperatorMatch[] {
         index: match.index,
         matchNo: match.matchNo,
         isBronze: match.isBronze,
-        label: match.isBronze ? 'Perebutan Juara 3' : roundLabel(match.round, mainRounds),
+        label: match.isBronze
+          ? 'Perebutan Juara 3'
+          : festival
+            ? FESTIVAL_MATCH_LABEL
+            : roundLabel(match.round, mainRounds),
         a: match.entryAId ? refs.get(match.entryAId) ?? null : null,
         b: match.entryBId ? refs.get(match.entryBId) ?? null : null,
         winner: match.winnerEntryId ? refs.get(match.winnerEntryId) ?? null : null,

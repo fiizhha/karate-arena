@@ -2,7 +2,17 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { MatchStatus, Medalist } from '@karate/core';
-import { completeMatch, displayMatchNumberMap, isTerminalStatus, roundLabel } from '@karate/core';
+import {
+  completeFestivalMatch,
+  completeMatch,
+  displayMatchNumberMap,
+  FESTIVAL_MATCH_LABEL,
+  isFestivalDraw,
+  isTerminalStatus,
+  resetFestivalDownstream,
+  roundLabel,
+  settleFestivalMatches,
+} from '@karate/core';
 import { getDb, type Db } from '../db';
 import { competitions, draws, events, matches } from '../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../lib/http';
@@ -62,6 +72,7 @@ function mapMatch(
   entryMap: Map<string, EntryInfo>,
   mainRounds: number,
   matchNo: number = info.row.matchNo,
+  festival = false,
 ) {
   const row = info.row;
   return {
@@ -72,7 +83,11 @@ function mapMatch(
     index: row.index,
     matchNo,
     isBronze: row.isBronze,
-    label: row.isBronze ? 'Perebutan Juara 3' : roundLabel(row.round, mainRounds),
+    label: festival
+      ? FESTIVAL_MATCH_LABEL
+      : row.isBronze
+        ? 'Perebutan Juara 3'
+        : roundLabel(row.round, mainRounds),
     a: row.entryAId ? toRef(entryMap.get(row.entryAId)) : null,
     b: row.entryBId ? toRef(entryMap.get(row.entryBId)) : null,
     winner: row.winnerEntryId ? toRef(entryMap.get(row.winnerEntryId)) : null,
@@ -97,14 +112,17 @@ async function competitionSlug(db: Db, competitionId: string): Promise<string | 
   return row?.slug ?? null;
 }
 
-async function latestDrawId(db: Db, eventId: string): Promise<string | null> {
+async function latestDraw(
+  db: Db,
+  eventId: string,
+): Promise<{ id: string; settings: Record<string, unknown> } | null> {
   const [draw] = await db
-    .select({ id: draws.id })
+    .select({ id: draws.id, settings: draws.settings })
     .from(draws)
     .where(eq(draws.eventId, eventId))
     .orderBy(desc(draws.version))
     .limit(1);
-  return draw?.id ?? null;
+  return draw ?? null;
 }
 
 async function matchBundle(db: Db, matchId: string) {
@@ -122,7 +140,8 @@ async function matchBundle(db: Db, matchId: string) {
   const info = rows.find((row) => row.id === matchId);
   if (!info) notFound('Pertandingan tidak ditemukan.');
   const naturalProgression = isReferenceLayout(draw?.settings);
-  return { match, event, entryMap, rows, info, mainRounds, naturalProgression };
+  const festival = isFestivalDraw(draw?.settings);
+  return { match, event, entryMap, rows, info, mainRounds, naturalProgression, festival };
 }
 
 export async function matchRoutes(app: FastifyInstance): Promise<void> {
@@ -130,16 +149,24 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const db = await getDb();
     const event = await getEventOrThrow(db, id);
-    const drawId = await latestDrawId(db, id);
-    if (!drawId) return { event, matches: [] };
+    const draw = await latestDraw(db, id);
+    if (!draw) return { event, matches: [], format: 'regular' };
+    const festival = isFestivalDraw(draw.settings);
     const entryMap = await loadEntries(db, id);
-    const rows = await loadMatchRows(db, drawId, entryMap);
+    const rows = await loadMatchRows(db, draw.id, entryMap);
     const mainRounds = Math.max(...rows.filter((info) => !info.row.isBronze).map((info) => info.row.round), 0) + 1;
     const displayNumbers = displayMatchNumberMap(rows.map((info) => info.row));
     return {
       event,
+      format: festival ? 'festival' : 'regular',
       matches: rows.map((info) =>
-        mapMatch(info, entryMap, mainRounds, displayNumbers.get(info.row.matchNo) ?? info.row.matchNo),
+        mapMatch(
+          info,
+          entryMap,
+          mainRounds,
+          displayNumbers.get(info.row.matchNo) ?? info.row.matchNo,
+          festival,
+        ),
       ),
     };
   });
@@ -156,6 +183,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
         bundle.entryMap,
         bundle.mainRounds,
         displayNumbers.get(bundle.info.row.matchNo) ?? bundle.info.row.matchNo,
+        bundle.festival,
       ),
     };
   });
@@ -225,14 +253,22 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     const seeds = bundle.rows.map((info) => info.seed);
     let nextSeeds;
     try {
-      nextSeeds = completeMatch(
-        seeds,
-        row.matchNo,
-        winnerEntryId,
-        body.scoreA ?? null,
-        body.scoreB ?? null,
-        { naturalProgression: bundle.naturalProgression },
-      );
+      nextSeeds = bundle.festival
+        ? completeFestivalMatch(
+            seeds,
+            row.matchNo,
+            winnerEntryId,
+            body.scoreA ?? null,
+            body.scoreB ?? null,
+          )
+        : completeMatch(
+            seeds,
+            row.matchNo,
+            winnerEntryId,
+            body.scoreA ?? null,
+            body.scoreB ?? null,
+            { naturalProgression: bundle.naturalProgression },
+          );
     } catch (error) {
       badRequest(error instanceof Error ? error.message : 'Gagal menyimpan hasil.');
     }
@@ -374,8 +410,14 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     const seeds = bundle.rows.map((info) => info.seed);
     const target = seeds.find((seed) => seed.matchNo === bundle.info.row.matchNo);
     if (!target) notFound('Pertandingan tidak ditemukan.');
-    resetDownstream(seeds, target);
-    const settled = settleAfterReset(seeds, { naturalProgression: bundle.naturalProgression });
+    let settled;
+    if (bundle.festival) {
+      resetFestivalDownstream(seeds, target);
+      settled = settleFestivalMatches(seeds);
+    } else {
+      resetDownstream(seeds, target);
+      settled = settleAfterReset(seeds, { naturalProgression: bundle.naturalProgression });
+    }
     await persistMatchRows(db, bundle.rows, settled);
     await db
       .update(matches)

@@ -22,6 +22,7 @@ import { api, formatApiError } from '../../lib/api';
 import { useRoom } from '../../lib/socket';
 import { eventMeta } from '../../lib/labels';
 import type {
+  AthleteRef,
   Competition,
   Draw,
   DrawSlot,
@@ -34,6 +35,12 @@ import type {
 } from '../../lib/types';
 import { Brand } from '../../components/Brand';
 import { BracketBoard } from '../../components/Bracket';
+import { FestivalBoard } from '../../components/FestivalBoard';
+import {
+  FESTIVAL_STANDINGS_NOTE,
+  FestivalMedalList,
+  FestivalMedalTable,
+} from '../../components/FestivalMedalTable';
 import { EventStatusBadge, MatchStatusBadge, MedalBadge } from '../../components/StatusBadge';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { Badge, Card, EmptyState, Spinner } from '../../components/ui';
@@ -44,6 +51,7 @@ interface PublicCompetitionResponse {
   stats: { athletes: number; contingents: number; matches: number; completed: number };
   tatamis: number[];
   medalTable: MedalRow[];
+  festivalMedalTable?: MedalRow[];
   results: PublicResultRow[];
 }
 
@@ -68,6 +76,7 @@ interface PublicResultsResponse {
     discipline: 'kata' | 'kumite';
     status: string;
     sortOrder: number;
+    format?: 'festival' | 'regular';
     results: Array<{
       eventId: string;
       rank: number;
@@ -77,12 +86,15 @@ interface PublicResultsResponse {
     }>;
   }>;
   medalTable: MedalRow[];
+  festivalMedalTable?: MedalRow[];
 }
 
 interface PublicBracketResponse {
   competition: Competition;
   event: EventSummary;
   draw: Draw;
+  format?: 'festival' | 'regular';
+  entries?: AthleteRef[];
   slots: DrawSlot[];
   matches: MatchRow[];
   results: Array<{
@@ -246,6 +258,16 @@ export function LiveCompetitionPage() {
   const recentMatches = liveQuery.data?.recent ?? [];
   const stats = mainQuery.data?.stats;
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
+  const festivalMedalRows = mainQuery.data?.festivalMedalTable ?? [];
+  const hasFestivalEvents =
+    festivalMedalRows.length > 0 || events.some((event) => event.format === 'festival');
+  const bracketIsFestival = bracketQuery.data
+    ? bracketQuery.data.format === 'festival'
+    : selectedEvent?.format === 'festival';
+  const bracketParticipants = bracketQuery.data?.entries ?? [];
+  const bracketPairCount = bracketQuery.data
+    ? bracketQuery.data.matches.filter((match) => !match.isBronze).length
+    : Math.ceil((selectedEvent?.entryCount ?? 0) / 2);
 
   const liveTatamiOptions = Array.from(
     new Set([
@@ -738,6 +760,32 @@ export function LiveCompetitionPage() {
                 </div>
               </Card>
 
+              {hasFestivalEvents ? (
+                <Card className="overflow-hidden p-0">
+                  <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
+                    <div className="min-w-0">
+                      <p className="eyebrow">Klasemen terpisah</p>
+                      <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                        Klasemen festival
+                      </h3>
+                    </div>
+                    <MedalIcon className="size-5 shrink-0 text-amber-600" />
+                  </div>
+                  <div className="p-3">
+                    {festivalMedalRows.length === 0 ? (
+                      <p className="px-2 py-5 text-center text-[11.5px] leading-relaxed text-slate-500">
+                        Medali festival akan tampil setelah nomor festival selesai.
+                      </p>
+                    ) : (
+                      <FestivalMedalList rows={festivalMedalRows} />
+                    )}
+                    <p className="px-2.5 pb-1 pt-2 text-[10.5px] leading-relaxed text-slate-500">
+                      {FESTIVAL_STANDINGS_NOTE}
+                    </p>
+                  </div>
+                </Card>
+              ) : null}
+
               <Card className="p-5">
                 <p className="eyebrow">Medali</p>
                 <h3 className="mt-0.5 font-display text-xl font-semibold uppercase tracking-wide text-ink">
@@ -844,7 +892,14 @@ export function LiveCompetitionPage() {
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <EventStatusBadge status={selectedEvent.status} />
-                        <Badge tone="neutral">{selectedEvent.bracketSize ?? 0} slot</Badge>
+                        {bracketIsFestival ? (
+                          <>
+                            <Badge tone="amber">Festival</Badge>
+                            <Badge tone="neutral">{bracketPairCount} pertandingan</Badge>
+                          </>
+                        ) : (
+                          <Badge tone="neutral">{selectedEvent.bracketSize ?? 0} slot</Badge>
+                        )}
                       </div>
                     </div>
 
@@ -858,6 +913,14 @@ export function LiveCompetitionPage() {
                         title="Bagan belum tersedia"
                         description={formatApiError(bracketQuery.error)}
                       />
+                    ) : bracketIsFestival ? (
+                      <div className="rounded-2xl border border-bracket-line bg-bracket-panel p-3 sm:p-4">
+                        <FestivalBoard
+                          matches={bracketQuery.data?.matches ?? []}
+                          participants={bracketParticipants}
+                          dense
+                        />
+                      </div>
                     ) : (
                       <div className="rounded-2xl border border-bracket-line bg-bracket-panel p-3 sm:p-4">
                         <BracketBoard matches={bracketQuery.data?.matches ?? []} dense />
@@ -867,13 +930,24 @@ export function LiveCompetitionPage() {
                     {(bracketQuery.data?.results.length ?? 0) > 0 ? (
                       <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
                         <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-amber-800">
-                          Peraih medali
+                          {bracketIsFestival ? 'Medali peserta festival' : 'Peraih medali'}
                         </p>
-                        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                        {bracketIsFestival ? (
+                          <p className="mt-1 text-[11.5px] leading-relaxed text-amber-900/80">
+                            Semua peserta mendapat medali: emas untuk atlet yang pernah menang,
+                            perak untuk atlet yang kalah.
+                          </p>
+                        ) : null}
+                        <div
+                          className={clsx(
+                            'mt-2 grid gap-2',
+                            bracketIsFestival ? 'sm:grid-cols-2' : 'sm:grid-cols-3',
+                          )}
+                        >
                           {bracketQuery.data?.results.map((row) => (
                             <div
                               key={`${row.rank}-${row.entryId}`}
-                              className="rounded-xl border border-amber-200/70 bg-bracket-card px-3 py-2"
+                              className="min-w-0 rounded-xl border border-amber-200/70 bg-bracket-card px-3 py-2"
                             >
                               <MedalBadge medal={row.medal} />
                               <p className="mt-1.5 break-words text-[11.5px] font-bold leading-snug text-ink">
@@ -1082,7 +1156,8 @@ export function LiveCompetitionPage() {
               />
             ) : (
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-                <Card className="h-fit overflow-hidden p-0">
+                <div className="min-w-0 space-y-4">
+                <Card className="overflow-hidden p-0">
                   <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
                     <div className="min-w-0">
                       <p className="eyebrow">Klasemen</p>
@@ -1155,6 +1230,32 @@ export function LiveCompetitionPage() {
                   )}
                 </Card>
 
+                {(resultsQuery.data?.festivalMedalTable?.length ?? 0) > 0 ||
+                resultsQuery.data?.events.some((event) => event.format === 'festival') ? (
+                  <Card className="overflow-hidden p-0">
+                    <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
+                      <div className="min-w-0">
+                        <p className="eyebrow">Klasemen terpisah</p>
+                        <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                          Klasemen festival
+                        </h3>
+                      </div>
+                      <MedalIcon className="size-5 shrink-0 text-amber-600" />
+                    </div>
+                    {(resultsQuery.data?.festivalMedalTable?.length ?? 0) === 0 ? (
+                      <p className="px-5 py-8 text-center text-[11.5px] leading-relaxed text-slate-500">
+                        Medali festival akan tampil setelah nomor festival selesai.
+                      </p>
+                    ) : (
+                      <FestivalMedalTable rows={resultsQuery.data?.festivalMedalTable ?? []} />
+                    )}
+                    <p className="border-t border-line/60 px-4 py-2.5 text-[10.5px] leading-relaxed text-slate-500 sm:px-5">
+                      {FESTIVAL_STANDINGS_NOTE}
+                    </p>
+                  </Card>
+                ) : null}
+                </div>
+
                 <div className="space-y-4">
                   {(resultsQuery.data?.events.length ?? 0) === 0 ? (
                     <EmptyState
@@ -1163,52 +1264,78 @@ export function LiveCompetitionPage() {
                       description="Hasil per nomor akan muncul di sini setelah bagan diterbitkan dan pertandingan selesai."
                     />
                   ) : (
-                    resultsQuery.data?.events.map((event) => (
-                      <Card key={event.id} className="p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1 basis-56">
-                            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                              {event.discipline === 'kata' ? 'Kata' : 'Kumite'}
+                    resultsQuery.data?.events.map((event) => {
+                      const isFestivalEvent = event.format === 'festival';
+                      return (
+                        <Card key={event.id} className="p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 basis-56">
+                              <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                                {event.discipline === 'kata' ? 'Kata' : 'Kumite'}
+                              </p>
+                              <h3 className="break-words font-display text-lg font-semibold uppercase leading-tight tracking-wide text-ink sm:text-xl">
+                                {event.name}
+                              </h3>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {isFestivalEvent ? <Badge tone="amber">Festival</Badge> : null}
+                              <Badge tone={event.results.length > 0 ? 'green' : 'neutral'}>
+                                {event.results.length > 0
+                                  ? 'Selesai'
+                                  : isFestivalEvent
+                                    ? 'Belum selesai'
+                                    : 'Belum ada hasil'}
+                              </Badge>
+                            </div>
+                          </div>
+                          {isFestivalEvent ? (
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                              Semua peserta mendapat medali setelah seluruh pertandingan selesai:
+                              emas untuk atlet yang pernah menang, perak untuk atlet yang kalah.
                             </p>
-                            <h3 className="break-words font-display text-lg font-semibold uppercase leading-tight tracking-wide text-ink sm:text-xl">
-                              {event.name}
-                            </h3>
-                          </div>
-                          <Badge tone={event.results.length > 0 ? 'green' : 'neutral'}>
-                            {event.results.length > 0 ? 'Selesai' : 'Belum ada hasil'}
-                          </Badge>
-                        </div>
-                        {event.results.length > 0 ? (
-                          <div className="mt-3 space-y-1.5">
-                            {event.results.map((row) => (
-                              <div
-                                key={`${event.id}-${row.rank}`}
-                                className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-soft/55 px-3 py-2"
-                              >
-                                <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-white text-[12px] font-bold text-slate-600 ring-1 ring-line">
-                                  {row.rank}
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p className="break-words text-[11.5px] font-semibold leading-snug text-ink">
-                                    {row.athleteName}
-                                  </p>
-                                  <p className="break-words text-[12px] uppercase leading-snug tracking-wide text-slate-500">
-                                    {row.contingent ?? '—'}
-                                  </p>
+                          ) : null}
+                          {event.results.length > 0 ? (
+                            <div className="mt-3 space-y-1.5">
+                              {event.results.map((row) => (
+                                <div
+                                  key={`${event.id}-${row.rank}-${row.athleteName}`}
+                                  className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-soft/55 px-3 py-2"
+                                >
+                                  {isFestivalEvent ? (
+                                    <span className="shrink-0">
+                                      <MedalBadge medal={row.medal} />
+                                    </span>
+                                  ) : (
+                                    <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-white text-[12px] font-bold text-slate-600 ring-1 ring-line">
+                                      {row.rank}
+                                    </span>
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <p className="break-words text-[11.5px] font-semibold leading-snug text-ink">
+                                      {row.athleteName}
+                                    </p>
+                                    <p className="break-words text-[12px] uppercase leading-snug tracking-wide text-slate-500">
+                                      {row.contingent ?? '—'}
+                                    </p>
+                                  </div>
+                                  {isFestivalEvent ? null : (
+                                    <span className="shrink-0">
+                                      <MedalBadge medal={row.medal} />
+                                    </span>
+                                  )}
                                 </div>
-                                <span className="shrink-0">
-                                  <MedalBadge medal={row.medal} />
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-2 text-[12px] text-slate-500">
-                            Pertandingan masih berjalan atau belum dimulai.
-                          </p>
-                        )}
-                      </Card>
-                    ))
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-2 text-[12px] text-slate-500">
+                              {isFestivalEvent
+                                ? 'Medali peserta muncul setelah seluruh pertandingan festival selesai.'
+                                : 'Pertandingan masih berjalan atau belum dimulai.'}
+                            </p>
+                          )}
+                        </Card>
+                      );
+                    })
                   )}
                 </div>
               </div>

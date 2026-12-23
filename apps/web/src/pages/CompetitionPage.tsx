@@ -19,6 +19,7 @@ import {
   KeyRound,
   LayoutGrid,
   MapPin,
+  Medal as MedalIcon,
   MonitorSmartphone,
   Pencil,
   Plus,
@@ -38,7 +39,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { formatDate } from '@karate/core';
+import { formatDate, isFestivalEvent } from '@karate/core';
 import { api, formatApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
@@ -58,6 +59,7 @@ import { AthleteModal } from '../components/AthleteModal';
 import { BracketSheetDialog } from '../components/BracketSheetDialog';
 import { CreateEventModal } from '../components/CreateEventModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { FESTIVAL_STANDINGS_NOTE, FestivalMedalList } from '../components/FestivalMedalTable';
 import { DrawStatusBadge, DeviceStatusBadge, EventStatusBadge, MedalBadge } from '../components/StatusBadge';
 import {
   Avatar,
@@ -133,14 +135,12 @@ function buildEventBlocks(matches: ScheduleMatch[]): ScheduleEventBlock[] {
 
 type EventCategoryFilter = 'all' | 'kata' | 'kumite' | 'festival-kata' | 'festival-kumite';
 
-function isFestivalEvent(event: EventSummary) {
-  return `${event.name} ${event.ageGroup ?? ''} ${event.weightClass ?? ''}`
-    .toLowerCase()
-    .includes('festival');
+function isFestivalSummary(event: EventSummary) {
+  return event.format === 'festival' || isFestivalEvent(event);
 }
 
 function eventCategory(event: EventSummary): Exclude<EventCategoryFilter, 'all'> {
-  if (isFestivalEvent(event)) {
+  if (isFestivalSummary(event)) {
     return event.discipline === 'kata' ? 'festival-kata' : 'festival-kumite';
   }
   return event.discipline;
@@ -247,9 +247,11 @@ export function CompetitionPage() {
   const publicQuery = useQuery({
     queryKey: ['public-competition', competition?.slug],
     queryFn: () =>
-      api<{ medalTable: MedalRow[]; events: EventSummary[] }>(
-        `/public/competitions/${competition?.slug}`,
-      ),
+      api<{
+        medalTable: MedalRow[];
+        festivalMedalTable?: MedalRow[];
+        events: EventSummary[];
+      }>(`/public/competitions/${competition?.slug}`),
     enabled: Boolean(competition?.slug) && tab === 'ringkasan',
   });
   const bracketSheetQuery = useQuery({
@@ -942,6 +944,33 @@ export function CompetitionPage() {
                   )}
                 </div>
               </Card>
+
+              {((publicQuery.data?.festivalMedalTable?.length ?? 0) > 0 ||
+                (publicQuery.data?.events ?? []).some((event) => event.format === 'festival')) ? (
+                <Card className="p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="eyebrow">Klasemen terpisah</p>
+                      <h2 className="mt-1 break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                        Klasemen festival
+                      </h2>
+                    </div>
+                    <MedalIcon className="size-5 shrink-0 text-amber-600" />
+                  </div>
+                  <div className="mt-3">
+                    {(publicQuery.data?.festivalMedalTable?.length ?? 0) === 0 ? (
+                      <p className="py-4 text-[11.5px] leading-relaxed text-slate-500">
+                        Medali festival akan tampil otomatis setelah nomor festival selesai.
+                      </p>
+                    ) : (
+                      <FestivalMedalList rows={publicQuery.data?.festivalMedalTable ?? []} limit={10} />
+                    )}
+                    <p className="mt-3 border-t border-line/60 pt-2.5 text-[10.5px] leading-relaxed text-slate-500">
+                      {FESTIVAL_STANDINGS_NOTE}
+                    </p>
+                  </div>
+                </Card>
+              ) : null}
             </div>
           </div>
         </div>
@@ -1020,7 +1049,7 @@ export function CompetitionPage() {
                           <Badge tone={event.discipline === 'kata' ? 'violet' : 'red'}>
                             {event.discipline === 'kata' ? 'Kata' : 'Kumite'}
                           </Badge>
-                          {isFestivalEvent(event) ? (
+                          {isFestivalSummary(event) ? (
                             <Badge tone="amber">Festival</Badge>
                           ) : null}
                           <DrawStatusBadge status={event.drawStatus} />

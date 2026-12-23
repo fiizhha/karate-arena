@@ -31,13 +31,14 @@ import {
   Wand2,
 } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { formatDate } from '@karate/core';
+import { formatDate, isFestivalEvent } from '@karate/core';
 import { ApiError, api, formatApiError } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useRoom } from '../lib/socket';
 import { eventMeta, genderLabel } from '../lib/labels';
 import type {
   Athlete,
+  AthleteRef,
   Draw,
   DrawSlot,
   EntryRow,
@@ -51,6 +52,7 @@ import type {
 } from '../lib/types';
 import { BracketBoard } from '../components/Bracket';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { FestivalBoard } from '../components/FestivalBoard';
 import { DrawStatusBadge, EventStatusBadge, MatchStatusBadge, MedalBadge } from '../components/StatusBadge';
 import {
   Avatar,
@@ -87,9 +89,12 @@ interface EventResponse {
 interface DrawResponse {
   event: EventSummary;
   draw: Draw | null;
+  format?: 'festival' | 'regular';
+  participants?: AthleteRef[];
   slots: DrawSlot[];
   matches: MatchRow[];
   results: EventResult[];
+  warnings?: string[];
 }
 
 const TABS = [
@@ -112,6 +117,7 @@ export function EventPage() {
   const [removeEntry, setRemoveEntry] = useState<EntryRow | null>(null);
   const [redrawOpen, setRedrawOpen] = useState(false);
   const [resetDrawOpen, setResetDrawOpen] = useState(false);
+  const [drawWarnings, setDrawWarnings] = useState<string[]>([]);
   const [deleteEventOpen, setDeleteEventOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [lastSheetExport, setLastSheetExport] = useState<SheetExportResult | null>(null);
@@ -157,9 +163,15 @@ export function EventPage() {
     enabled: Boolean(eventId),
   });
   const draw = drawQuery.data?.draw ?? null;
+  const drawFormat = drawQuery.data?.format;
+  const festivalParticipants = drawQuery.data?.participants ?? [];
   const matches = drawQuery.data?.matches ?? [];
   const slots = drawQuery.data?.slots ?? [];
   const results = drawQuery.data?.results ?? [];
+  // Festival events follow the festival flow as soon as the event name/age
+  // group/weight class mentions "festival". An older draw without the flag is
+  // still rendered as a regular bracket until it is drawn again.
+  const festivalFlow = Boolean(event && isFestivalEvent(event)) || drawFormat === 'festival';
 
   const athletesQuery = useQuery({
     queryKey: ['athletes', event?.competitionId],
@@ -216,18 +228,21 @@ export function EventPage() {
       api<DrawResponse>(`/events/${eventId}/draw`, {
         method: 'POST',
         body: JSON.stringify({
-          size: drawForm.size ? Number(drawForm.size) : null,
+          ...(festivalFlow ? {} : { size: drawForm.size ? Number(drawForm.size) : null }),
           separateClubs: drawForm.separateClubs,
           publish: drawForm.publish,
           force,
         }),
       }),
-    onSuccess: () => {
+    onSuccess: (data) => {
       invalidateAll();
       setRedrawOpen(false);
-      toast('Bagan berhasil diundi.', {
+      setDrawWarnings(data.warnings ?? []);
+      toast(festivalFlow ? 'Undian festival berhasil dibuat.' : 'Bagan berhasil diundi.', {
         tone: 'success',
-        description: drawForm.publish ? 'Bagan sudah terbit dan tampil di halaman live.' : 'Bagan tersimpan sebagai draf.',
+        description: drawForm.publish
+          ? 'Bagan sudah terbit dan tampil di halaman live.'
+          : 'Bagan tersimpan sebagai draf.',
       });
     },
     onError: (error) => toast(formatApiError(error), { tone: 'error' }),
@@ -247,6 +262,7 @@ export function EventPage() {
     onSuccess: () => {
       invalidateAll();
       setResetDrawOpen(false);
+      setDrawWarnings([]);
       toast('Bagan direset.', { tone: 'success' });
     },
     onError: (error) => toast(formatApiError(error), { tone: 'error' }),
@@ -402,6 +418,10 @@ export function EventPage() {
 
   const isKata = event.discipline === 'kata';
   const entriesLocked = draw?.status === 'published';
+  const festivalBoard = drawFormat === 'festival';
+  const showFestival = draw ? festivalBoard : festivalFlow;
+  const festivalMatches = matches.filter((match) => !match.isBronze);
+  const festivalMatchCount = Math.ceil(entries.length / 2);
 
   return (
     <div className="space-y-6">
@@ -537,16 +557,14 @@ export function EventPage() {
                     <div className="min-w-0">
                       <p className="eyebrow">Undian</p>
                       <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
-                        Buat bagan
+                        {festivalFlow ? 'Buat undian festival' : 'Buat bagan'}
                       </h2>
                     </div>
                   </div>
                   <p className="mt-3 max-w-xl text-[12px] leading-relaxed text-slate-500">
-                    {seededEntries.length > 0
-                      ? `${seededEntries.length} peserta ditandai unggulan. Unggulan ditempatkan pada posisi standar dan menerima bye lebih dulu; peserta lain diacak.`
-                      : 'Belum ada peserta yang ditandai unggulan. Semua peserta diacak; bye diberikan ke posisi teratas undian.'}{' '}
-                    Atlet dari kontingen yang sama diusahakan tidak bertemu di babak pertama.
-                    Unggulan diatur dari tab Peserta.
+                    {festivalFlow
+                      ? 'Format festival: satu babak pasangan, setiap atlet bertanding sekali. Pasangan dan sisi AKA/AO diundi acak tanpa unggulan, dan atlet dari kontingen yang sama diusahakan tidak bertemu bila memungkinkan. Bila peserta ganjil, baris terakhir berisi atlet bye dan sisi kosongnya menunggu pemenang pertandingan pertama (M1).'
+                      : `${seededEntries.length > 0 ? `${seededEntries.length} peserta ditandai unggulan. Unggulan ditempatkan pada posisi standar dan menerima bye lebih dulu; peserta lain diacak.` : 'Belum ada peserta yang ditandai unggulan. Semua peserta diacak; bye diberikan ke posisi teratas undian.'} Atlet dari kontingen yang sama diusahakan tidak bertemu di babak pertama. Unggulan diatur dari tab Peserta.`}
                   </p>
 
                   {entries.length < 2 ? (
@@ -556,35 +574,49 @@ export function EventPage() {
                     </div>
                   ) : (
                     <div className="mt-5 grid gap-4">
-                      <Field
-                        label="Ukuran bagan"
-                        htmlFor="draw-size"
-                        hint={
-                          entries.length > 32
-                            ? `${entries.length} peserta terdaftar. Bagan dibagi menjadi 2 pool.`
-                            : `${entries.length} peserta terdaftar. Kosongkan untuk otomatis.`
-                        }
-                      >
-                        <Select
-                          id="draw-size"
-                          value={drawForm.size}
-                          onChange={(event) =>
-                            setDrawForm({ ...drawForm, size: event.target.value })
+                      {!festivalFlow ? (
+                        <Field
+                          label="Ukuran bagan"
+                          htmlFor="draw-size"
+                          hint={
+                            entries.length > 32
+                              ? `${entries.length} peserta terdaftar. Bagan dibagi menjadi 2 pool.`
+                              : `${entries.length} peserta terdaftar. Kosongkan untuk otomatis.`
                           }
                         >
-                          <option value="">Otomatis</option>
-                          {[4, 8, 16, 32, 64, 128]
-                            .filter((size) => size >= entries.length)
-                            .map((size) => (
-                              <option key={size} value={size}>
-                                {size} slot
-                                {entries.length > 32 && size > 32
-                                  ? ` (2 pool × ${size / 2})`
-                                  : ''}
-                              </option>
-                            ))}
-                        </Select>
-                      </Field>
+                          <Select
+                            id="draw-size"
+                            value={drawForm.size}
+                            onChange={(event) =>
+                              setDrawForm({ ...drawForm, size: event.target.value })
+                            }
+                          >
+                            <option value="">Otomatis</option>
+                            {[4, 8, 16, 32, 64, 128]
+                              .filter((size) => size >= entries.length)
+                              .map((size) => (
+                                <option key={size} value={size}>
+                                  {size} slot
+                                  {entries.length > 32 && size > 32
+                                    ? ` (2 pool × ${size / 2})`
+                                    : ''}
+                                </option>
+                              ))}
+                          </Select>
+                        </Field>
+                      ) : (
+                        <div className="rounded-xl border border-line bg-paper-soft p-3.5 text-[11.5px] leading-relaxed text-slate-600">
+                          <p className="font-semibold text-ink">
+                            {entries.length} peserta • {festivalMatchCount} pertandingan
+                            {entries.length % 2 === 1 ? ' • 1 bye' : ''}
+                          </p>
+                          <p className="mt-1">
+                            Semua peserta mendapat medali setelah seluruh pertandingan selesai:
+                            emas untuk atlet yang menang, perak untuk atlet yang kalah. Catatan
+                            emas/perak tiap pertandingan tampil di papan festival.
+                          </p>
+                        </div>
+                      )}
                       <label className="flex items-start gap-3 rounded-xl border border-line bg-paper-soft p-3.5">
                         <input
                           type="checkbox"
@@ -642,15 +674,21 @@ export function EventPage() {
                   <div className="mt-3 space-y-3">
                     {[
                       { label: 'Peserta', value: entries.length, icon: Users },
+                      festivalFlow
+                        ? {
+                            label: 'Pertandingan',
+                            value: `${festivalMatchCount} pasangan${entries.length % 2 === 1 ? ' + 1 bye' : ''}`,
+                            icon: Swords,
+                          }
+                        : {
+                            label: 'Format juara 3',
+                            value: event.thirdPlaceMode === 'two_bronze' ? '2 perunggu' : '1 perunggu',
+                            icon: MedalIcon,
+                          },
                       {
                         label: 'Kontingen',
                         value: new Set(entries.map((entry) => entry.contingentId).filter(Boolean)).size,
                         icon: Trophy,
-                      },
-                      {
-                        label: 'Format juara 3',
-                        value: event.thirdPlaceMode === 'two_bronze' ? '2 perunggu' : '1 perunggu',
-                        icon: MedalIcon,
                       },
                       {
                         label: 'Mode kata',
@@ -687,7 +725,15 @@ export function EventPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <DrawStatusBadge status={draw.status} />
                     <Badge tone="neutral">Versi {draw.version}</Badge>
-                    <Badge tone="neutral">{bracketSize || matches.length} slot</Badge>
+                    {showFestival ? (
+                      <>
+                        <Badge tone="amber">Festival</Badge>
+                        <Badge tone="neutral">{festivalMatches.length} pertandingan</Badge>
+                        <Badge tone="neutral">{entries.length} peserta</Badge>
+                      </>
+                    ) : (
+                      <Badge tone="neutral">{bracketSize || matches.length} slot</Badge>
+                    )}
                     {byeCount > 0 ? <Badge tone="amber">{byeCount} bye</Badge> : null}
                     <span className="text-[11px] text-slate-500">
                       {progress.done}/{progress.total} pertandingan selesai
@@ -723,11 +769,32 @@ export function EventPage() {
                   </div>
                 </div>
 
+                {drawWarnings.length > 0 ? (
+                  <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11.5px] leading-relaxed text-amber-800">
+                    <p className="font-semibold">Peringatan undian</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                      {drawWarnings.map((warning) => (
+                        <li key={warning} className="break-words">
+                          {warning}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
                 <div className="rounded-2xl border border-bracket-line bg-bracket-panel p-3 sm:p-4">
-                  <BracketBoard
-                    matches={matches}
-                    onMatchClick={(match) => setSelectedMatch(match)}
-                  />
+                  {showFestival ? (
+                    <FestivalBoard
+                      matches={matches}
+                      participants={festivalParticipants}
+                      onMatchClick={(match) => setSelectedMatch(match)}
+                    />
+                  ) : (
+                    <BracketBoard
+                      matches={matches}
+                      onMatchClick={(match) => setSelectedMatch(match)}
+                    />
+                  )}
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-bracket-line bg-bracket-card px-4 py-3">
@@ -776,10 +843,14 @@ export function EventPage() {
                       : `${Math.round(event.matchDurationSec / 60)} menit`
                   }
                 />
-                <InfoRow
-                  label="Juara 3"
-                  value={event.thirdPlaceMode === 'two_bronze' ? 'Dua perunggu' : 'Perebutan juara 3'}
-                />
+                {showFestival ? (
+                  <InfoRow label="Format" value="Festival — satu babak pasangan" />
+                ) : (
+                  <InfoRow
+                    label="Juara 3"
+                    value={event.thirdPlaceMode === 'two_bronze' ? 'Dua perunggu' : 'Perebutan juara 3'}
+                  />
+                )}
               </div>
             </Card>
 
@@ -788,7 +859,7 @@ export function EventPage() {
                 <div className="min-w-0">
                   <p className="eyebrow">Hasil akhir</p>
                   <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
-                    Peraih medali
+                    {showFestival ? 'Medali peserta' : 'Peraih medali'}
                   </h3>
                 </div>
                 <Trophy className="size-5 shrink-0 text-gold" />
@@ -796,7 +867,9 @@ export function EventPage() {
               <div className="mt-3">
                 {medalists.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-line bg-paper-soft px-3 py-4 text-[11px] leading-relaxed text-slate-500">
-                    Medali muncul otomatis setelah pertandingan final dan perebutan juara 3 selesai.
+                    {showFestival
+                      ? 'Medali peserta muncul otomatis setelah semua pertandingan festival selesai. Emas untuk atlet yang pernah menang, perak untuk atlet yang kalah.'
+                      : 'Medali muncul otomatis setelah pertandingan final dan perebutan juara 3 selesai.'}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -805,9 +878,11 @@ export function EventPage() {
                         key={medalist.entryId}
                         className="flex items-center gap-2.5 rounded-xl border border-line bg-paper-soft/55 px-3 py-2"
                       >
-                        <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-slate-100 text-[10px] font-bold text-slate-600">
-                          {medalist.rank}
-                        </span>
+                        {showFestival ? null : (
+                          <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-slate-100 text-[10px] font-bold text-slate-600">
+                            {medalist.rank}
+                          </span>
+                        )}
                         <div className="min-w-0 flex-1">
                           <p className="break-words text-[11.5px] font-semibold leading-snug text-ink">
                             {medalist.entry?.name ?? medalist.athleteName ?? 'Atlet'}
@@ -850,9 +925,13 @@ export function EventPage() {
                 Peserta nomor
               </h2>
               <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-slate-500">
-                {entriesLocked
-                  ? 'Unggulan terkunci karena bagan sudah terbit. Reset bagan untuk mengubahnya.'
-                  : 'Atur unggulan lewat kolom Unggulan. Nomor #1 mendapat posisi teratas dan bye lebih dulu; semua peserta tetap diundi.'}
+                {festivalFlow
+                  ? entriesLocked
+                    ? 'Daftar peserta terkunci karena bagan sudah terbit. Reset bagan untuk mengubahnya.'
+                    : 'Format festival tanpa unggulan: pasangan, sisi AKA/AO, dan bye diundi acak.'
+                  : entriesLocked
+                    ? 'Unggulan terkunci karena bagan sudah terbit. Reset bagan untuk mengubahnya.'
+                    : 'Atur unggulan lewat kolom Unggulan. Nomor #1 mendapat posisi teratas dan bye lebih dulu; semua peserta tetap diundi.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -899,7 +978,7 @@ export function EventPage() {
                       <th className="w-12">#</th>
                       <th>Atlet</th>
                       <th>Kontingen</th>
-                      <th>Unggulan</th>
+                      {!festivalFlow ? <th>Unggulan</th> : null}
                       <th>Status</th>
                       <th className="text-right">Aksi</th>
                     </tr>
@@ -919,6 +998,7 @@ export function EventPage() {
                         <td className="break-words text-[11.5px] text-slate-600">
                           {entry.contingent ?? '—'}
                         </td>
+                        {!festivalFlow ? (
                         <td>
                           {entriesLocked ? (
                             entry.seed ? (
@@ -961,6 +1041,7 @@ export function EventPage() {
                             </select>
                           )}
                         </td>
+                        ) : null}
                         <td>
                           <Badge tone={entry.status === 'active' ? 'green' : 'neutral'}>
                             {entry.status === 'active' ? 'Aktif' : entry.status}
@@ -1005,7 +1086,7 @@ export function EventPage() {
                           <Badge tone={entry.status === 'active' ? 'green' : 'neutral'}>
                             {entry.status === 'active' ? 'Aktif' : entry.status}
                           </Badge>
-                          {entriesLocked ? (
+                          {festivalFlow ? null : entriesLocked ? (
                             entry.seed ? (
                               <Badge tone="gold">Unggulan #{entry.seed}</Badge>
                             ) : null
@@ -1252,41 +1333,45 @@ export function EventPage() {
                 </Field>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
-                <Field
-                  label="Ukuran bagan"
-                  htmlFor="event-settings-size"
-                  hint="Perubahan tidak mengubah bagan yang sudah ada."
-                >
-                  <Select
-                    id="event-settings-size"
-                    value={settings.bracketSize}
-                    onChange={(event) =>
-                      setSettings({ ...settings, bracketSize: event.target.value })
-                    }
-                  >
-                    <option value="">Otomatis</option>
-                    {[4, 8, 16, 32, 64, 128].map((size) => (
-                      <option key={size} value={size}>
-                        {size} slot
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Juara 3" htmlFor="event-settings-bronze">
-                  <Select
-                    id="event-settings-bronze"
-                    value={settings.thirdPlaceMode}
-                    onChange={(event) =>
-                      setSettings({
-                        ...settings,
-                        thirdPlaceMode: event.target.value as ThirdPlaceMode,
-                      })
-                    }
-                  >
-                    <option value="two_bronze">Dua perunggu</option>
-                    <option value="bronze_match">Perebutan juara 3</option>
-                  </Select>
-                </Field>
+                {!festivalFlow ? (
+                  <>
+                    <Field
+                      label="Ukuran bagan"
+                      htmlFor="event-settings-size"
+                      hint="Perubahan tidak mengubah bagan yang sudah ada."
+                    >
+                      <Select
+                        id="event-settings-size"
+                        value={settings.bracketSize}
+                        onChange={(event) =>
+                          setSettings({ ...settings, bracketSize: event.target.value })
+                        }
+                      >
+                        <option value="">Otomatis</option>
+                        {[4, 8, 16, 32, 64, 128].map((size) => (
+                          <option key={size} value={size}>
+                            {size} slot
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="Juara 3" htmlFor="event-settings-bronze">
+                      <Select
+                        id="event-settings-bronze"
+                        value={settings.thirdPlaceMode}
+                        onChange={(event) =>
+                          setSettings({
+                            ...settings,
+                            thirdPlaceMode: event.target.value as ThirdPlaceMode,
+                          })
+                        }
+                      >
+                        <option value="two_bronze">Dua perunggu</option>
+                        <option value="bronze_match">Perebutan juara 3</option>
+                      </Select>
+                    </Field>
+                  </>
+                ) : null}
                 <Field label="Mode kata" htmlFor="event-settings-kata">
                   <Select
                     id="event-settings-kata"
@@ -1348,6 +1433,9 @@ export function EventPage() {
                 </h2>
               </div>
               <div className="mt-3 space-y-2.5 text-[11.5px]">
+                {festivalFlow ? (
+                  <InfoRow label="Format" value="Festival — satu babak pasangan" />
+                ) : null}
                 <InfoRow label="Disiplin" value={isKata ? 'Kata' : 'Kumite'} />
                 <InfoRow
                   label="Penilaian"
@@ -1392,6 +1480,7 @@ export function EventPage() {
       <MatchModal
         match={selectedMatch}
         event={event}
+        festival={showFestival}
         onClose={() => setSelectedMatch(null)}
         onChanged={() => {
           invalidateAll();
@@ -1428,12 +1517,13 @@ export function EventPage() {
         onClose={() => setRedrawOpen(false)}
         onConfirm={() => drawMutation.mutate(true)}
         loading={drawMutation.isPending}
-        title="Undi ulang bagan?"
+        title={festivalFlow ? 'Undi ulang pasangan festival?' : 'Undi ulang bagan?'}
         description="Semua hasil pertandingan pada bagan ini akan dihapus."
         confirmLabel="Undi ulang"
       >
-        Bagan baru akan dibuat dengan pengaturan undian saat ini. Hasil, jadwal, dan medali lama
-        pada nomor ini akan hilang.
+        {festivalFlow
+          ? 'Pasangan, sisi AKA/AO, dan bye akan diundi ulang secara acak. Hasil, jadwal, dan medali lama pada nomor ini akan hilang.'
+          : 'Bagan baru akan dibuat dengan pengaturan undian saat ini. Hasil, jadwal, dan medali lama pada nomor ini akan hilang.'}
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -1539,11 +1629,13 @@ function SideCard({
 function MatchModal({
   match,
   event,
+  festival = false,
   onClose,
   onChanged,
 }: {
   match: MatchRow | null;
   event: EventDetail;
+  festival?: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -1690,8 +1782,9 @@ function MatchModal({
 
         {!canPlay && !terminal ? (
           <div className="rounded-xl border border-line bg-paper-soft p-3 text-[11.5px] leading-relaxed text-slate-500">
-            Pertandingan ini menunggu peserta dari babak sebelumnya. Hasil bisa dicatat setelah
-            kedua sisi terisi.
+            {festival
+              ? 'Sisi kosong pertandingan ini menunggu pemenang pertandingan pertama (M1). Hasil bisa dicatat setelah kedua sisi terisi.'
+              : 'Pertandingan ini menunggu peserta dari babak sebelumnya. Hasil bisa dicatat setelah kedua sisi terisi.'}
           </div>
         ) : null}
 
@@ -1708,6 +1801,12 @@ function MatchModal({
                 <p className="text-[11px] text-emerald-800">
                   Skor {match.scoreA ?? 0} — {match.scoreB ?? 0}
                 </p>
+                {festival ? (
+                  <p className="mt-1 text-[11px] leading-relaxed text-emerald-800">
+                    Catatan pertandingan: pemenang = emas, yang kalah = perak. Medali akhir seluruh
+                    peserta dihitung setelah semua pertandingan selesai.
+                  </p>
+                ) : null}
               </div>
               {!resetArmed ? (
                 <Button

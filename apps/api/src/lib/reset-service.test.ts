@@ -165,6 +165,135 @@ describe('competition reset', () => {
     expect(match.tatami).toBe(1);
   });
 
+  it('resets a festival draw back to one round plus the waiting bye row', async () => {
+    await db.insert(schema.competitions).values({
+      id: 'comp-fest',
+      slug: 'comp-fest',
+      name: 'Kompetisi Festival',
+      status: 'completed',
+    });
+    await db.insert(schema.athletes).values([
+      { id: 'fa-1', competitionId: 'comp-fest', name: 'Atlet Satu' },
+      { id: 'fa-2', competitionId: 'comp-fest', name: 'Atlet Dua' },
+      { id: 'fa-3', competitionId: 'comp-fest', name: 'Atlet Tiga' },
+    ]);
+    await db.insert(schema.events).values({
+      id: 'evt-fest',
+      competitionId: 'comp-fest',
+      name: 'Festival SMP Kumite -45',
+      discipline: 'kumite',
+      status: 'completed',
+      bracketSize: null,
+      tatami: 2,
+    });
+    await db.insert(schema.entries).values([
+      { id: 'fe-1', eventId: 'evt-fest', athleteId: 'fa-1' },
+      { id: 'fe-2', eventId: 'evt-fest', athleteId: 'fa-2' },
+      { id: 'fe-3', eventId: 'evt-fest', athleteId: 'fa-3' },
+    ]);
+    await db.insert(schema.draws).values({
+      id: 'draw-fest',
+      eventId: 'evt-fest',
+      version: 1,
+      status: 'published',
+      settings: { format: 'festival', bracketSize: 4, separateClubs: true },
+    });
+    await db.insert(schema.drawSlots).values([
+      { id: 'fs-1', drawId: 'draw-fest', position: 0, entryId: 'fe-1' },
+      { id: 'fs-2', drawId: 'draw-fest', position: 1, entryId: 'fe-2' },
+      { id: 'fs-3', drawId: 'draw-fest', position: 2, entryId: 'fe-3' },
+      { id: 'fs-4', drawId: 'draw-fest', position: 3, entryId: null },
+    ]);
+    await db.insert(schema.matches).values([
+      {
+        id: 'fm-1',
+        drawId: 'draw-fest',
+        eventId: 'evt-fest',
+        round: 0,
+        index: 0,
+        matchNo: 1,
+        entryAId: 'fe-1',
+        entryBId: 'fe-2',
+        winnerEntryId: 'fe-1',
+        loserEntryId: 'fe-2',
+        scoreA: 3,
+        scoreB: 1,
+        status: 'completed',
+        result: { kind: 'kumite', scoreA: 3, scoreB: 1 },
+        tatami: 2,
+        orderNo: 3,
+        startedAt: new Date(),
+        completedAt: new Date(),
+      },
+      {
+        id: 'fm-2',
+        drawId: 'draw-fest',
+        eventId: 'evt-fest',
+        round: 1,
+        index: 0,
+        matchNo: 2,
+        entryAId: 'fe-3',
+        entryBId: 'fe-1',
+        winnerEntryId: 'fe-1',
+        loserEntryId: 'fe-3',
+        scoreA: 0,
+        scoreB: 2,
+        status: 'completed',
+        result: { kind: 'kumite', scoreA: 0, scoreB: 2 },
+        tatami: 2,
+        orderNo: 4,
+        startedAt: new Date(),
+        completedAt: new Date(),
+      },
+    ]);
+    await db.insert(schema.results).values([
+      { id: 'fr-1', eventId: 'evt-fest', entryId: 'fe-1', rank: 1, medal: 'gold' },
+      { id: 'fr-2', eventId: 'evt-fest', entryId: 'fe-2', rank: 2, medal: 'silver' },
+      { id: 'fr-3', eventId: 'evt-fest', entryId: 'fe-3', rank: 2, medal: 'silver' },
+    ]);
+
+    const outcome = await resetCompetition(db, 'comp-fest', { results: true });
+    expect(outcome.resultsReset).toBe(1);
+
+    const [event] = await db
+      .select()
+      .from(schema.events)
+      .where(eq(schema.events.id, 'evt-fest'));
+    const matchRows = await db.select().from(schema.matches);
+    const m1 = matchRows.find((row) => row.id === 'fm-1')!;
+    const bye = matchRows.find((row) => row.id === 'fm-2')!;
+    const resultRows = await db.select().from(schema.results);
+    expect(event.status).toBe('drawn');
+    expect(resultRows).toHaveLength(0);
+    expect(matchRows).toHaveLength(2);
+
+    // M1 returns to a ready pair, keeping its tatami placement and queue order.
+    expect(m1.status).toBe('ready');
+    expect(m1.entryAId).toBe('fe-1');
+    expect(m1.entryBId).toBe('fe-2');
+    expect(m1.winnerEntryId).toBeNull();
+    expect(m1.loserEntryId).toBeNull();
+    expect(m1.scoreA).toBeNull();
+    expect(m1.scoreB).toBeNull();
+    expect(m1.result).toBeNull();
+    expect(m1.startedAt).toBeNull();
+    expect(m1.completedAt).toBeNull();
+    expect(m1.tatami).toBe(2);
+    expect(m1.orderNo).toBe(3);
+
+    // The bye row waits again with the bye athlete alone: M1's winner is removed.
+    expect(bye.round).toBe(1);
+    expect(bye.index).toBe(0);
+    expect(bye.matchNo).toBe(2);
+    expect(bye.entryAId).toBe('fe-3');
+    expect(bye.entryBId).toBeNull();
+    expect(bye.status).toBe('pending');
+    expect(bye.winnerEntryId).toBeNull();
+    expect(bye.loserEntryId).toBeNull();
+    expect(bye.scoreA).toBeNull();
+    expect(bye.scoreB).toBeNull();
+  });
+
   it('uses natural sides only for draws marked as the reference layout', async () => {
     await db.insert(schema.competitions).values({
       id: 'comp-layout',

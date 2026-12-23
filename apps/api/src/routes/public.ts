@@ -1,7 +1,12 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AthleteRef, MatchStatus } from '@karate/core';
-import { displayMatchNumberMap, roundLabel } from '@karate/core';
+import {
+  displayMatchNumberMap,
+  FESTIVAL_MATCH_LABEL,
+  isFestivalDraw,
+  roundLabel,
+} from '@karate/core';
 import { getDb, type Db } from '../db';
 import {
   athletes,
@@ -53,7 +58,35 @@ async function entryRefMap(db: Db, competitionId: string): Promise<Map<string, A
   return map;
 }
 
-async function medalTable(db: Db, competitionId: string) {
+function latestDrawFormatSql() {
+  return sql<string | null>`(SELECT d.settings->>'format' FROM draws d WHERE d.event_id = ${events.id} ORDER BY d.version DESC LIMIT 1)`;
+}
+
+async function eventEntryRefs(db: Db, eventId: string): Promise<AthleteRef[]> {
+  const rows = await db
+    .select({
+      entryId: entries.id,
+      athleteId: athletes.id,
+      name: athletes.name,
+      contingent: contingents.name,
+      contingentId: contingents.id,
+    })
+    .from(entries)
+    .innerJoin(athletes, eq(entries.athleteId, athletes.id))
+    .leftJoin(contingents, eq(athletes.contingentId, contingents.id))
+    .where(eq(entries.eventId, eventId))
+    .orderBy(asc(entries.createdAt), asc(entries.id));
+  return rows.map((row) => ({
+    entryId: row.entryId,
+    athleteId: row.athleteId,
+    name: row.name,
+    contingent: row.contingent ?? 'Tanpa Kontingen',
+    contingentId: row.contingentId,
+  }));
+}
+
+async function medalTable(db: Db, competitionId: string, festival: boolean) {
+  const format = latestDrawFormatSql();
   const rows = await db
     .select({
       medal: results.medal,
@@ -65,7 +98,12 @@ async function medalTable(db: Db, competitionId: string) {
     .innerJoin(athletes, eq(entries.athleteId, athletes.id))
     .innerJoin(events, eq(results.eventId, events.id))
     .leftJoin(contingents, eq(athletes.contingentId, contingents.id))
-    .where(eq(events.competitionId, competitionId));
+    .where(
+      and(
+        eq(events.competitionId, competitionId),
+        festival ? sql`${format} = 'festival'` : sql`coalesce(${format}, '') <> 'festival'`,
+      ),
+    );
   const table = new Map<
     string,
     { contingent: string; contingentId: string | null; gold: number; silver: number; bronze: number; total: number }
@@ -92,6 +130,7 @@ function mapPublicMatch(
   event: typeof events.$inferSelect,
   mainRounds: number,
   matchNo: number = row.matchNo,
+  festival = false,
 ) {
   return {
     id: row.id,
@@ -102,7 +141,11 @@ function mapPublicMatch(
     index: row.index,
     matchNo,
     isBronze: row.isBronze,
-    label: row.isBronze ? 'Perebutan Juara 3' : roundLabel(row.round, mainRounds),
+    label: festival
+      ? FESTIVAL_MATCH_LABEL
+      : row.isBronze
+        ? 'Perebutan Juara 3'
+        : roundLabel(row.round, mainRounds),
     status: row.status as MatchStatus,
     a: row.entryAId ? refs.get(row.entryAId) ?? null : null,
     b: row.entryBId ? refs.get(row.entryBId) ?? null : null,
@@ -127,7 +170,7 @@ async function publicMatchesForCompetition(db: Db, competitionId: string) {
     .where(eq(events.competitionId, competitionId));
   const eventById = new Map(eventRows.map((event) => [event.id, event]));
   const rows = await db
-    .select({ match: matches })
+    .select({ match: matches, drawSettings: draws.settings })
     .from(matches)
     .innerJoin(events, eq(matches.eventId, events.id))
     .innerJoin(draws, eq(matches.drawId, draws.id))
@@ -135,9 +178,11 @@ async function publicMatchesForCompetition(db: Db, competitionId: string) {
     .orderBy(matches.tatami, matches.orderNo, matches.matchNo);
   const roundsByEvent = new Map<string, number>();
   const matchesByDraw = new Map<string, Array<typeof matches.$inferSelect>>();
-  for (const { match } of rows) {
+  const festivalByDraw = new Map<string, boolean>();
+  for (const { match, drawSettings } of rows) {
     const event = eventById.get(match.eventId);
     if (!event) continue;
+    festivalByDraw.set(match.drawId, isFestivalDraw(drawSettings));
     const list = matchesByDraw.get(match.drawId);
     if (list) list.push(match);
     else matchesByDraw.set(match.drawId, [match]);
@@ -153,7 +198,14 @@ async function publicMatchesForCompetition(db: Db, competitionId: string) {
       const event = eventById.get(match.eventId);
       if (!event) return null;
       const displayNo = numbersByDraw.get(match.drawId)?.get(match.matchNo) ?? match.matchNo;
-      return mapPublicMatch(match, refs, event, (roundsByEvent.get(match.eventId) ?? 0) + 1, displayNo);
+      return mapPublicMatch(
+        match,
+        refs,
+        event,
+        (roundsByEvent.get(match.eventId) ?? 0) + 1,
+        displayNo,
+        festivalByDraw.get(match.drawId) === true,
+      );
     })
     .filter((match): match is NonNullable<typeof match> => Boolean(match));
 }
@@ -214,11 +266,17 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         bracketSize: events.bracketSize,
         entryCount: sql<number>`(SELECT COUNT(*)::int FROM entries WHERE entries.event_id = events.id)`,
         drawStatus: sql<string | null>`(SELECT status FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
+        drawFormat: sql<string | null>`(SELECT settings->>'format' FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
       })
       .from(events)
       .where(and(eq(events.competitionId, competition.id), inArray(events.status, ['drawn', 'running', 'completed'])))
       .orderBy(asc(events.sortOrder), asc(events.createdAt));
-    const publishedEvents = eventRows.filter((event) => event.drawStatus === 'published');
+    const publishedEvents = eventRows
+      .filter((event) => event.drawStatus === 'published')
+      .map(({ drawFormat, ...event }) => ({
+        ...event,
+        format: drawFormat === 'festival' ? 'festival' : 'regular',
+      }));
     const [stats] = await db
       .select({
         athletes: sql<number>`(SELECT COUNT(*)::int FROM athletes WHERE athletes.competition_id = ${competition.id})`,
@@ -253,7 +311,8 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       events: publishedEvents,
       stats: stats ?? { athletes: 0, contingents: 0, matches: 0, completed: 0 },
       tatamis,
-      medalTable: await medalTable(db, competition.id),
+      medalTable: await medalTable(db, competition.id, false),
+      festivalMedalTable: await medalTable(db, competition.id, true),
       results: resultRows,
     };
   });
@@ -311,6 +370,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         discipline: events.discipline,
         status: events.status,
         sortOrder: events.sortOrder,
+        drawFormat: sql<string | null>`(SELECT settings->>'format' FROM draws WHERE draws.event_id = events.id ORDER BY version DESC LIMIT 1)`,
       })
       .from(events)
       .where(and(eq(events.competitionId, competition.id), inArray(events.status, ['drawn', 'running', 'completed'])))
@@ -332,11 +392,13 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       .orderBy(results.rank);
     return {
       competition,
-      events: eventRows.map((event) => ({
+      events: eventRows.map(({ drawFormat, ...event }) => ({
         ...event,
+        format: drawFormat === 'festival' ? 'festival' : 'regular',
         results: resultRows.filter((row) => row.eventId === event.id),
       })),
-      medalTable: await medalTable(db, competition.id),
+      medalTable: await medalTable(db, competition.id, false),
+      festivalMedalTable: await medalTable(db, competition.id, true),
     };
   });
 
@@ -388,10 +450,14 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       .leftJoin(contingents, eq(athletes.contingentId, contingents.id))
       .where(eq(results.eventId, id))
       .orderBy(results.rank);
+    const festival = isFestivalDraw(draw.settings);
+    const eventEntries = await eventEntryRefs(db, id);
     return {
       competition: row.competition,
       event: row.event,
       draw,
+      format: festival ? 'festival' : 'regular',
+      entries: eventEntries,
       slots,
       matches: matchRows.map((match) =>
         mapPublicMatch(
@@ -400,6 +466,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           row.event,
           mainRounds,
           displayNumbers.get(match.matchNo) ?? match.matchNo,
+          festival,
         ),
       ),
       results: resultRows,
@@ -410,10 +477,16 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const db = await getDb();
     const [row] = await db
-      .select({ match: matches, event: events, competition: competitions })
+      .select({
+        match: matches,
+        event: events,
+        competition: competitions,
+        drawSettings: draws.settings,
+      })
       .from(matches)
       .innerJoin(events, eq(matches.eventId, events.id))
       .innerJoin(competitions, eq(events.competitionId, competitions.id))
+      .leftJoin(draws, eq(matches.drawId, draws.id))
       .where(eq(matches.id, id))
       .limit(1);
     if (!row) notFound('Pertandingan tidak ditemukan.');
@@ -439,6 +512,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         row.event,
         mainRounds,
         displayNumbers.get(row.match.matchNo) ?? row.match.matchNo,
+        isFestivalDraw(row.drawSettings),
       ),
     };
   });

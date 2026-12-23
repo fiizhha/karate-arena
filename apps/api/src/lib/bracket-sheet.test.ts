@@ -329,6 +329,132 @@ describe('buildBracketSheetPlan', () => {
   });
 });
 
+describe('buildBracketSheetPlan festival format', () => {
+  const participants = [athlete(3), athlete(1), athlete(2)];
+
+  it('renders two tables side by side with the sheet colors and no bracket tree', () => {
+    const [aka1, ao1, bye] = [athlete(3), athlete(1), athlete(2)];
+    const plan = buildBracketSheetPlan(
+      { name: 'Kejuaraan Piala Kemenag' },
+      eventInput({
+        name: 'Festival SMP/MTS Kumite -45 Kg Putra',
+        format: 'festival',
+        participants: [aka1, ao1, bye],
+        entries: [ao1, bye, aka1],
+        matches: [
+          {
+            round: 1,
+            index: 0,
+            matchNo: 2,
+            isBronze: false,
+            status: 'pending',
+            a: bye,
+            b: null,
+            winner: null,
+            loser: null,
+          },
+          {
+            round: 0,
+            index: 0,
+            matchNo: 1,
+            isBronze: false,
+            status: 'ready',
+            a: aka1,
+            b: ao1,
+            winner: null,
+            loser: null,
+          },
+        ],
+      }),
+    );
+
+    expect(plan.rows).toBe(8);
+    expect(plan.columns).toBe(7);
+    expect(plan.merges).toEqual(['A1:C1', 'A2:C2']);
+    expect(plan.columnWidths).toEqual([5.63, 35, 41.25, 5.63, 9, 29.88, 28.63]);
+    expect(plan.values[0][0]).toBe('KEJUARAAN PIALA KEMENAG');
+    expect(plan.values[1][0]).toBe('FESTIVAL SMP/MTS KUMITE -45 KG PUTRA');
+    expect(plan.backgrounds[3][0]).toBe('#00FF00');
+    expect(plan.backgrounds[3][6]).toBe('#00FF00');
+
+    // Table headers with yellow fill; column D stays blank.
+    expect(plan.values[4].slice(0, 3)).toEqual(['NO', 'NAMA ATLET', 'KONTINGEN']);
+    expect(plan.values[4].slice(4, 7)).toEqual(['NO URUT', 'AKA', 'AO']);
+    expect(plan.values[4][3]).toBe('');
+    expect(plan.backgrounds[4][0]).toBe('#FFFF00');
+    expect(plan.backgrounds[4][6]).toBe('#FFFF00');
+    expect(plan.backgrounds[4][3]).toBe('#FFFFFF');
+
+    // Participant table keeps the registration order passed in.
+    expect(plan.values[5].slice(0, 3)).toEqual(['1', 'ATLET 3', 'KONTINGEN 3']);
+    expect(plan.values[6].slice(0, 3)).toEqual(['2', 'ATLET 1', 'KONTINGEN 1']);
+    expect(plan.values[7].slice(0, 3)).toEqual(['3', 'ATLET 2', 'KONTINGEN 2']);
+
+    // Pair rows are sorted by match number: M1 first, the bye row last.
+    expect(plan.values[5].slice(4, 7)).toEqual(['1', 'ATLET 3', 'ATLET 1']);
+    expect(plan.values[6].slice(4, 7)).toEqual(['2', 'ATLET 2', '']);
+    expect(plan.backgrounds[5][4]).toBe('#FFFF00');
+    expect(plan.backgrounds[5][5]).toBe('#EA9999');
+    expect(plan.backgrounds[5][6]).toBe('#00FFFF');
+    expect(plan.backgrounds[6][5]).toBe('#EA9999');
+    expect(plan.backgrounds[6][6]).toBe('#00FFFF');
+
+    // No bracket tree, medals, or third-place block.
+    const joined = plan.values.flat().join(' ');
+    expect(joined).not.toContain('PESERTA JUARA');
+    expect(joined).not.toContain('JUARA 3');
+    expect(joined).not.toContain('MEDALI');
+    expect(joined).not.toContain('PERUNGGU');
+    expect(plan.borders.length).toBeGreaterThan(0);
+  });
+
+  it('keeps even festivals pair-only without a bye row', () => {
+    const eight = Array.from({ length: 8 }, (_, index) => athlete(index + 1));
+    const matches = Array.from({ length: 4 }, (_, index) => ({
+      round: 0,
+      index,
+      matchNo: index + 1,
+      isBronze: false,
+      status: 'ready',
+      a: eight[index * 2],
+      b: eight[index * 2 + 1],
+      winner: null,
+      loser: null,
+    }));
+    const plan = buildBracketSheetPlan(
+      { name: 'Kejuaraan Kota' },
+      eventInput({
+        name: 'Festival Kumite -45',
+        format: 'festival',
+        participants: eight,
+        entries: eight,
+        matches,
+      }),
+    );
+    expect(plan.rows).toBe(13);
+    expect(plan.values[5][5]).toBe('ATLET 1');
+    expect(plan.values[8][5]).toBe('ATLET 7');
+    expect(plan.values[8][6]).toBe('ATLET 8');
+    expect(plan.values.every((row) => !String(row[5] ?? '').includes('BYE'))).toBe(true);
+  });
+
+  it('falls back to drawn slots when festival matches are not loaded yet', () => {
+    const [first, second, third] = [athlete(1), athlete(2), athlete(3)];
+    const plan = buildBracketSheetPlan(
+      { name: 'Kejuaraan Kota' },
+      eventInput({
+        format: 'festival',
+        participants: [first, second, third],
+        entries: [first, second, third],
+        slots: [first, second, third, null],
+      }),
+    );
+    expect(plan.rows).toBe(8);
+    expect(plan.values[5].slice(4, 7)).toEqual(['1', 'ATLET 1', 'ATLET 2']);
+    expect(plan.values[6].slice(4, 7)).toEqual(['2', 'ATLET 3', '']);
+  });
+});
+
 describe('sheet helpers', () => {
   it('sanitizes invalid tab characters and keeps a fallback', () => {
     expect(sanitizeSheetName('Kumite [Putra]: -60kg / A*?')).toBe('Kumite Putra -60kg A');

@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { asc, desc, eq } from 'drizzle-orm';
 import type {
   AthleteRef,
   BracketMatchSeed,
@@ -7,7 +7,13 @@ import type {
   SettleOptions,
   ThirdPlaceMode,
 } from '@karate/core';
-import { isTerminalStatus, medalistsFor, settleMatches } from '@karate/core';
+import {
+  festivalMedalistsFor,
+  isFestivalDraw,
+  isTerminalStatus,
+  medalistsFor,
+  settleMatches,
+} from '@karate/core';
 import type { Db } from '../db';
 import {
   athletes,
@@ -43,7 +49,8 @@ export async function loadEntries(db: Db, eventId: string): Promise<Map<string, 
     .from(entries)
     .innerJoin(athletes, eq(entries.athleteId, athletes.id))
     .leftJoin(contingents, eq(athletes.contingentId, contingents.id))
-    .where(eq(entries.eventId, eventId));
+    .where(eq(entries.eventId, eventId))
+    .orderBy(asc(entries.createdAt), asc(entries.id));
 
   const map = new Map<string, EntryInfo>();
   for (const row of rows) {
@@ -119,7 +126,9 @@ export async function persistMatchRows(
     if (!seed) continue;
     const nextStatus = seed.status;
     const wasTerminal = isTerminalStatus(info.row.status as MatchStatus);
+    const wasActive = wasTerminal || info.row.status === 'live';
     const isTerminal = isTerminalStatus(nextStatus);
+    const leavingActive = wasActive && !isTerminal;
     await db
       .update(matches)
       .set({
@@ -131,6 +140,7 @@ export async function persistMatchRows(
         scoreB: seed.scoreB ?? null,
         status: nextStatus,
         updatedAt: new Date(),
+        ...(leavingActive ? { completedAt: null, startedAt: null, result: null } : {}),
         ...(isTerminal && !wasTerminal && options.touchCompletedAt !== false
           ? { completedAt: new Date() }
           : {}),
@@ -153,7 +163,7 @@ export async function syncResults(
   const event = await getEventOrThrow(db, eventId);
   const entryMap = await loadEntries(db, eventId);
   const [draw] = await db
-    .select({ id: draws.id })
+    .select({ id: draws.id, settings: draws.settings })
     .from(draws)
     .where(eq(draws.eventId, eventId))
     .orderBy(desc(draws.version))
@@ -164,11 +174,18 @@ export async function syncResults(
   const seeds = rows.map((info) => info.seed);
   const main = seeds.filter((seed) => !seed.isBronze);
   if (main.length === 0) return { medalists: [], completed: false };
-  const finalRound = Math.max(...main.map((seed) => seed.round));
-  const final = main.find((seed) => seed.round === finalRound && seed.index === 0);
-  const completed = Boolean(final && isTerminalStatus(final.status) && final.winner);
-
-  const medalists = medalistsFor(seeds, event.thirdPlaceMode as ThirdPlaceMode);
+  const festival = isFestivalDraw(draw.settings);
+  let completed: boolean;
+  let medalists: Medalist[];
+  if (festival) {
+    completed = main.every((seed) => seed.status === 'completed');
+    medalists = completed ? festivalMedalistsFor(seeds) : [];
+  } else {
+    const finalRound = Math.max(...main.map((seed) => seed.round));
+    const final = main.find((seed) => seed.round === finalRound && seed.index === 0);
+    completed = Boolean(final && isTerminalStatus(final.status) && final.winner);
+    medalists = medalistsFor(seeds, event.thirdPlaceMode as ThirdPlaceMode);
+  }
   await db.delete(results).where(eq(results.eventId, eventId));
   if (completed && medalists.length > 0) {
     await db.insert(results).values(

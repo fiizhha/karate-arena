@@ -1,7 +1,7 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { AthleteRef } from '@karate/core';
+import { isFestivalDraw, isFestivalEvent, type AthleteRef } from '@karate/core';
 import { getDb, type Db } from '../db';
 import {
   athletes,
@@ -32,7 +32,9 @@ import {
 interface LoadedEvent {
   event: EventRow;
   draw: (typeof draws.$inferSelect) | null;
+  format: 'festival' | 'regular';
   entries: AthleteRef[];
+  participants: AthleteRef[];
   slots: Array<AthleteRef | null>;
   matches: BracketSheetMatch[];
   results: BracketSheetResult[];
@@ -47,10 +49,12 @@ async function loadEventData(db: Db, event: EventRow): Promise<LoadedEvent> {
     .orderBy(desc(draws.version))
     .limit(1);
   const entryMap = await loadEntries(db, event.id);
-  const entryRefs = [...entryMap.values()]
+  // loadEntries is ordered by registration time, so this keeps the festival
+  // participant table in NO 1..n order.
+  const participants = [...entryMap.values()]
     .map((entry) => toRef(entry))
-    .filter((entry): entry is AthleteRef => Boolean(entry))
-    .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    .filter((entry): entry is AthleteRef => Boolean(entry));
+  const entryRefs = [...participants].sort((a, b) => a.name.localeCompare(b.name, 'id'));
 
   let slots: Array<AthleteRef | null> = [];
   let matches: BracketSheetMatch[] = [];
@@ -113,7 +117,12 @@ async function loadEventData(db: Db, event: EventRow): Promise<LoadedEvent> {
   return {
     event,
     draw: draw ?? null,
+    format:
+      isFestivalDraw(draw?.settings) || (!draw && isFestivalEvent(event))
+        ? 'festival'
+        : 'regular',
     entries: entryRefs,
+    participants,
     slots,
     matches,
     results: exportResults,
@@ -131,7 +140,9 @@ function planFor(competition: CompetitionRow, data: LoadedEvent) {
     name: data.event.name,
     bracketSize: data.bracketSize,
     thirdPlaceMode: data.event.thirdPlaceMode,
+    format: data.format,
     entries: data.entries,
+    participants: data.participants,
     slots: data.slots,
     matches: data.matches,
     results: data.results,
