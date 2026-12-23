@@ -1,17 +1,7 @@
 import clsx from 'clsx';
 import { Medal as MedalIcon } from 'lucide-react';
-import type { AthleteRef, MatchRow } from '../lib/types';
+import type { MatchRow } from '../lib/types';
 import { Badge } from './ui';
-
-function fallbackParticipants(matches: MatchRow[]): AthleteRef[] {
-  const seen = new Map<string, AthleteRef>();
-  for (const match of [...matches].sort((a, b) => a.matchNo - b.matchNo)) {
-    for (const entry of [match.a, match.b]) {
-      if (entry && !seen.has(entry.entryId)) seen.set(entry.entryId, entry);
-    }
-  }
-  return [...seen.values()];
-}
 
 function statusLabel(match: MatchRow): { label: string; className: string } {
   if (match.status === 'live') return { label: 'Live', className: 'text-rose-600' };
@@ -46,7 +36,7 @@ function FestivalSide({
   live,
 }: {
   side: 'aka' | 'ao';
-  entry: AthleteRef | null;
+  entry: MatchRow['a'];
   score: number | null;
   isWinner: boolean;
   isLoser: boolean;
@@ -78,7 +68,19 @@ function FestivalSide({
         </span>
         {live || isWinner || isLoser ? (
           <span className="flex shrink-0 items-center gap-1.5">
+            {live ? (
+              <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-rose-600">
+                Skor
+              </span>
+            ) : null}
             <span
+              aria-label={
+                live
+                  ? `Skor ${isAka ? 'Aka' : 'Ao'} ${score ?? 0}`
+                  : isAka
+                    ? `Skor Aka ${score ?? '–'}`
+                    : `Skor Ao ${score ?? '–'}`
+              }
               className={clsx(
                 'grid h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-bold tabular-nums',
                 live && 'bg-rose-600 text-white',
@@ -86,7 +88,7 @@ function FestivalSide({
                 !live && isLoser && 'bg-bracket-label text-slate-600 ring-1 ring-bracket-line',
               )}
             >
-              {score ?? '–'}
+              {live ? score ?? 0 : score ?? '–'}
             </span>
             {isWinner ? <MatchMedalNote medal="gold" /> : null}
             {isLoser ? <MatchMedalNote medal="silver" /> : null}
@@ -137,13 +139,8 @@ function PairRow({
   const cells = (
     <>
       <span className="flex items-center justify-between gap-2 border-b border-bracket-line bg-bracket-header/70 px-3 py-1.5 md:flex-col md:justify-center md:gap-0.5 md:border-b-0 md:border-r md:px-2 md:py-2">
-        <span className="flex items-baseline gap-1.5">
-          <span className="font-display text-[18px] font-bold leading-none text-ink">
-            {match.matchNo}
-          </span>
-          <span className="text-[9.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">
-            No urut
-          </span>
+        <span className="font-display text-[18px] font-bold leading-none text-ink">
+          {match.matchNo}
         </span>
         <span
           className={clsx(
@@ -200,115 +197,67 @@ function PairRow({
 }
 
 /**
- * Festival draw board: two tables side by side on wide screens (participants
- * on the left, pairs on the right) that stack on phones without horizontal
- * scrolling. Completed matches show the per-match medal note (winner = gold,
- * loser = silver); final medals are listed separately after every match ends.
+ * Festival draw board: one round of pairs sorted by match number. Only the
+ * pair table is shown; participant details are listed in the event page and
+ * spreadsheet export. The "No Urut" label appears once in the column header,
+ * not on every row. Live matches show the running score on both sides, and
+ * completed matches show the per-match medal note (winner = gold, loser =
+ * silver); final medals are listed separately after every match ends.
  */
 export function FestivalBoard({
   matches,
-  participants,
   onMatchClick,
   className,
-  dense = false,
 }: {
   matches: MatchRow[];
-  participants?: AthleteRef[];
   onMatchClick?: (match: MatchRow) => void;
   className?: string;
-  dense?: boolean;
 }) {
   const pairs = matches
     .filter((match) => !match.isBronze)
     .sort((a, b) => a.matchNo - b.matchNo || a.round - b.round || a.index - b.index);
-  const people =
-    participants && participants.length > 0 ? participants : fallbackParticipants(pairs);
 
   const headerCell =
     'px-3 py-2 text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-500';
 
   return (
     <div className={clsx('min-w-0 space-y-3', className)}>
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-bracket-line bg-bracket-card">
-          <div className="flex items-center justify-between gap-2 border-b border-bracket-line bg-bracket-header px-3 py-2">
-            <p className="eyebrow">Peserta</p>
-            <Badge tone="neutral" className="shrink-0 whitespace-nowrap">
-              {people.length} atlet
-            </Badge>
+      <section className="min-w-0 overflow-hidden rounded-2xl border border-bracket-line bg-bracket-card">
+        <div className="flex items-center justify-between gap-2 border-b border-bracket-line bg-bracket-header px-3 py-2">
+          <p className="eyebrow">Pasangan pertandingan</p>
+          <Badge tone="neutral" className="shrink-0 whitespace-nowrap">
+            {pairs.length} pertandingan
+          </Badge>
+        </div>
+        <div className="grid grid-cols-2 border-b border-bracket-line bg-bracket-header/60 md:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)]">
+          <span className={clsx(headerCell, 'text-left md:text-center')}>No Urut</span>
+          <span className={clsx(headerCell, 'text-right md:hidden')}>Status</span>
+          <span className={clsx(headerCell, 'hidden border-l-[3px] border-aka/50 md:block')}>
+            Aka
+          </span>
+          <span className={clsx(headerCell, 'hidden border-l-[3px] border-ao/50 md:block')}>
+            Ao
+          </span>
+        </div>
+        {pairs.length === 0 ? (
+          <p className="px-3 py-6 text-center text-[11.5px] text-slate-500">
+            Belum ada pasangan pertandingan.
+          </p>
+        ) : (
+          <div className="divide-y divide-bracket-line">
+            {pairs.map((match) => (
+              <PairRow key={match.id} match={match} onMatchClick={onMatchClick} />
+            ))}
           </div>
-          <div className="hidden grid-cols-[44px_minmax(0,1fr)_minmax(0,1.05fr)] border-b border-bracket-line bg-bracket-header/60 md:grid">
-            <span className={clsx(headerCell, 'text-center')}>No</span>
-            <span className={headerCell}>Nama Atlet</span>
-            <span className={headerCell}>Kontingen</span>
-          </div>
-          {people.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[11.5px] text-slate-500">
-              Belum ada peserta.
-            </p>
-          ) : (
-            <ol className="divide-y divide-bracket-line/70">
-              {people.map((entry, index) => (
-                <li
-                  key={entry.entryId}
-                  className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-x-1 px-1 py-2 md:grid-cols-[44px_minmax(0,1fr)_minmax(0,1.05fr)] md:items-center md:gap-x-0 md:px-0"
-                >
-                  <span className="pt-0.5 text-center text-[11.5px] font-bold tabular-nums text-slate-500 md:pt-0">
-                    {index + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <span
-                      className={clsx(
-                        'block break-words leading-snug text-ink [overflow-wrap:anywhere]',
-                        dense ? 'text-[12px] font-semibold' : 'text-[12.5px] font-semibold',
-                      )}
-                    >
-                      {entry.name}
-                    </span>
-                    <span className="mt-0.5 block break-words text-[10.5px] uppercase leading-snug tracking-wide text-slate-500 [overflow-wrap:anywhere] md:hidden">
-                      {entry.contingent || 'Tanpa kontingen'}
-                    </span>
-                  </span>
-                  <span className="hidden min-w-0 break-words px-3 text-[11.5px] leading-snug text-slate-600 [overflow-wrap:anywhere] md:block">
-                    {entry.contingent || 'Tanpa kontingen'}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-bracket-line bg-bracket-card">
-          <div className="flex items-center justify-between gap-2 border-b border-bracket-line bg-bracket-header px-3 py-2">
-            <p className="eyebrow">Pasangan pertandingan</p>
-            <Badge tone="neutral" className="shrink-0 whitespace-nowrap">
-              {pairs.length} pertandingan
-            </Badge>
-          </div>
-          <div className="hidden grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)] border-b border-bracket-line bg-bracket-header/60 md:grid">
-            <span className={clsx(headerCell, 'text-center')}>No Urut</span>
-            <span className={clsx(headerCell, 'border-l-[3px] border-aka/50')}>Aka</span>
-            <span className={clsx(headerCell, 'border-l-[3px] border-ao/50')}>Ao</span>
-          </div>
-          {pairs.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[11.5px] text-slate-500">
-              Belum ada pasangan pertandingan.
-            </p>
-          ) : (
-            <div className="divide-y divide-bracket-line">
-              {pairs.map((match) => (
-                <PairRow key={match.id} match={match} onMatchClick={onMatchClick} />
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+        )}
+      </section>
 
       <p className="rounded-xl border border-bracket-line bg-bracket-panel px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
         Satu babak pasangan: setiap atlet bertanding sekali. Bila jumlah peserta ganjil, baris
         terakhir berisi atlet bye dan sisi kosong menunggu pemenang pertandingan pertama (M1).
-        Catatan medali tiap pertandingan: pemenang = emas, yang kalah = perak. Medali akhir seluruh
-        peserta dihitung setelah semua pertandingan selesai.
+        Skor langsung tampil di sisi AKA/AO saat pertandingan dimulai. Catatan medali tiap
+        pertandingan: pemenang = emas, yang kalah = perak. Medali akhir seluruh peserta dihitung
+        setelah semua pertandingan selesai.
       </p>
     </div>
   );

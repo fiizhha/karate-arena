@@ -22,7 +22,6 @@ import { api, formatApiError } from '../../lib/api';
 import { useRoom } from '../../lib/socket';
 import { eventMeta } from '../../lib/labels';
 import type {
-  AthleteRef,
   Competition,
   Draw,
   DrawSlot,
@@ -94,7 +93,6 @@ interface PublicBracketResponse {
   event: EventSummary;
   draw: Draw;
   format?: 'festival' | 'regular';
-  entries?: AthleteRef[];
   slots: DrawSlot[];
   matches: MatchRow[];
   results: Array<{
@@ -264,7 +262,6 @@ export function LiveCompetitionPage() {
   const bracketIsFestival = bracketQuery.data
     ? bracketQuery.data.format === 'festival'
     : selectedEvent?.format === 'festival';
-  const bracketParticipants = bracketQuery.data?.entries ?? [];
   const bracketPairCount = bracketQuery.data
     ? bracketQuery.data.matches.filter((match) => !match.isBronze).length
     : Math.ceil((selectedEvent?.entryCount ?? 0) / 2);
@@ -917,8 +914,6 @@ export function LiveCompetitionPage() {
                       <div className="rounded-2xl border border-bracket-line bg-bracket-panel p-3 sm:p-4">
                         <FestivalBoard
                           matches={bracketQuery.data?.matches ?? []}
-                          participants={bracketParticipants}
-                          dense
                         />
                       </div>
                     ) : (
@@ -1157,103 +1152,103 @@ export function LiveCompetitionPage() {
             ) : (
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
                 <div className="min-w-0 space-y-4">
-                <Card className="overflow-hidden p-0">
-                  <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
-                    <div className="min-w-0">
-                      <p className="eyebrow">Klasemen</p>
-                      <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
-                        Perolehan medali
-                      </h3>
-                    </div>
-                    <Trophy className="size-5 shrink-0 text-gold" />
-                  </div>
-                  {(resultsQuery.data?.medalTable.length ?? 0) === 0 ? (
-                    <p className="px-5 py-10 text-center text-[11.5px] leading-relaxed text-slate-500">
-                      Belum ada medali. Klasemen akan diperbarui otomatis setelah nomor selesai.
-                    </p>
-                  ) : (
-                    <table className="w-full text-left text-[12px]">
-                      <thead>
-                        <tr className="border-b border-line text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 sm:text-[12px] sm:tracking-[0.14em]">
-                          <th className="w-10 px-2 py-2.5 sm:w-auto sm:px-4">#</th>
-                          <th className="px-1.5 py-2.5 sm:px-2">Kontingen</th>
-                          <th className="px-1.5 py-2.5 text-center text-gold sm:px-2">E</th>
-                          <th className="px-1.5 py-2.5 text-center sm:px-2">P</th>
-                          <th className="px-1.5 py-2.5 text-center text-amber-700 sm:px-2">B</th>
-                          <th className="px-2 py-2.5 text-center sm:px-4">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {resultsQuery.data?.medalTable.map((row, index) => (
-                          <tr
-                            key={row.contingentId ?? row.contingent}
-                            className={clsx(
-                              'border-b border-line/60 last:border-0',
-                              index < 3 && 'bg-paper-soft',
-                            )}
-                          >
-                            <td className="px-2 py-2.5 sm:px-4">
-                              <span
-                                className={clsx(
-                                  'grid size-6 place-items-center rounded-sm text-[12px] font-bold',
-                                  index === 0
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : index === 1
-                                      ? 'bg-slate-200 text-slate-700'
-                                      : index === 2
-                                        ? 'bg-orange-100 text-orange-800'
-                                        : 'bg-slate-100 text-slate-500',
-                                )}
-                              >
-                                {index + 1}
-                              </span>
-                            </td>
-                            <td className="break-words px-1.5 py-2.5 font-semibold leading-snug text-ink sm:px-2">
-                              {row.contingent}
-                            </td>
-                            <td className="px-1.5 py-2.5 text-center font-bold text-gold sm:px-2">
-                              {row.gold}
-                            </td>
-                            <td className="px-1.5 py-2.5 text-center text-slate-600 sm:px-2">
-                              {row.silver}
-                            </td>
-                            <td className="px-1.5 py-2.5 text-center text-amber-700 sm:px-2">
-                              {row.bronze}
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-bold text-ink sm:px-4">
-                              {row.total}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </Card>
-
-                {(resultsQuery.data?.festivalMedalTable?.length ?? 0) > 0 ||
-                resultsQuery.data?.events.some((event) => event.format === 'festival') ? (
                   <Card className="overflow-hidden p-0">
                     <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
                       <div className="min-w-0">
-                        <p className="eyebrow">Klasemen terpisah</p>
+                        <p className="eyebrow">Klasemen</p>
                         <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
-                          Klasemen festival
+                          Perolehan medali
                         </h3>
                       </div>
-                      <MedalIcon className="size-5 shrink-0 text-amber-600" />
+                      <Trophy className="size-5 shrink-0 text-gold" />
                     </div>
-                    {(resultsQuery.data?.festivalMedalTable?.length ?? 0) === 0 ? (
-                      <p className="px-5 py-8 text-center text-[11.5px] leading-relaxed text-slate-500">
-                        Medali festival akan tampil setelah nomor festival selesai.
+                    {(resultsQuery.data?.medalTable.length ?? 0) === 0 ? (
+                      <p className="px-5 py-10 text-center text-[11.5px] leading-relaxed text-slate-500">
+                        Belum ada medali. Klasemen akan diperbarui otomatis setelah nomor selesai.
                       </p>
                     ) : (
-                      <FestivalMedalTable rows={resultsQuery.data?.festivalMedalTable ?? []} />
+                      <table className="w-full text-left text-[12px]">
+                        <thead>
+                          <tr className="border-b border-line text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 sm:text-[12px] sm:tracking-[0.14em]">
+                            <th className="w-10 px-2 py-2.5 sm:w-auto sm:px-4">#</th>
+                            <th className="px-1.5 py-2.5 sm:px-2">Kontingen</th>
+                            <th className="px-1.5 py-2.5 text-center text-gold sm:px-2">E</th>
+                            <th className="px-1.5 py-2.5 text-center sm:px-2">P</th>
+                            <th className="px-1.5 py-2.5 text-center text-amber-700 sm:px-2">B</th>
+                            <th className="px-2 py-2.5 text-center sm:px-4">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {resultsQuery.data?.medalTable.map((row, index) => (
+                            <tr
+                              key={row.contingentId ?? row.contingent}
+                              className={clsx(
+                                'border-b border-line/60 last:border-0',
+                                index < 3 && 'bg-paper-soft',
+                              )}
+                            >
+                              <td className="px-2 py-2.5 sm:px-4">
+                                <span
+                                  className={clsx(
+                                    'grid size-6 place-items-center rounded-sm text-[12px] font-bold',
+                                    index === 0
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : index === 1
+                                        ? 'bg-slate-200 text-slate-700'
+                                        : index === 2
+                                          ? 'bg-orange-100 text-orange-800'
+                                          : 'bg-slate-100 text-slate-500',
+                                  )}
+                                >
+                                  {index + 1}
+                                </span>
+                              </td>
+                              <td className="break-words px-1.5 py-2.5 font-semibold leading-snug text-ink sm:px-2">
+                                {row.contingent}
+                              </td>
+                              <td className="px-1.5 py-2.5 text-center font-bold text-gold sm:px-2">
+                                {row.gold}
+                              </td>
+                              <td className="px-1.5 py-2.5 text-center text-slate-600 sm:px-2">
+                                {row.silver}
+                              </td>
+                              <td className="px-1.5 py-2.5 text-center text-amber-700 sm:px-2">
+                                {row.bronze}
+                              </td>
+                              <td className="px-2 py-2.5 text-center font-bold text-ink sm:px-4">
+                                {row.total}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     )}
-                    <p className="border-t border-line/60 px-4 py-2.5 text-[10.5px] leading-relaxed text-slate-500 sm:px-5">
-                      {FESTIVAL_STANDINGS_NOTE}
-                    </p>
                   </Card>
-                ) : null}
+
+                  {(resultsQuery.data?.festivalMedalTable?.length ?? 0) > 0 ||
+                  resultsQuery.data?.events.some((event) => event.format === 'festival') ? (
+                    <Card className="overflow-hidden p-0">
+                      <div className="flex items-center justify-between gap-3 border-b border-line bg-paper-soft px-4 py-3.5 sm:px-5">
+                        <div className="min-w-0">
+                          <p className="eyebrow">Klasemen terpisah</p>
+                          <h3 className="break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
+                            Klasemen festival
+                          </h3>
+                        </div>
+                        <MedalIcon className="size-5 shrink-0 text-amber-600" />
+                      </div>
+                      {(resultsQuery.data?.festivalMedalTable?.length ?? 0) === 0 ? (
+                        <p className="px-5 py-8 text-center text-[11.5px] leading-relaxed text-slate-500">
+                          Medali festival akan tampil setelah nomor festival selesai.
+                        </p>
+                      ) : (
+                        <FestivalMedalTable rows={resultsQuery.data?.festivalMedalTable ?? []} />
+                      )}
+                      <p className="border-t border-line/60 px-4 py-2.5 text-[10.5px] leading-relaxed text-slate-500 sm:px-5">
+                        {FESTIVAL_STANDINGS_NOTE}
+                      </p>
+                    </Card>
+                  ) : null}
                 </div>
 
                 <div className="space-y-4">

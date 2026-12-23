@@ -6,7 +6,6 @@ import {
   isFestivalPackDraw,
   type DevicePack,
   type OperatorMatch,
-  type PackEntry,
 } from '../lib/pack';
 import {
   isByeMatch,
@@ -655,16 +654,28 @@ function FestivalSideCell({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {live || isWinner || isLoser || score != null ? (
-            <span
-              className={clsx(
-                'grid h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-bold tabular-nums',
-                live && 'bg-rose-600 text-white',
-                !live && isWinner && 'bg-emerald-600 text-white',
-                !live && isLoser && 'bg-white text-slate-600 ring-1 ring-line',
-                !live && !isWinner && !isLoser && 'bg-white text-slate-600 ring-1 ring-line',
-              )}
-            >
-              {score ?? '–'}
+            <span className="flex items-center gap-1">
+              {live ? (
+                <span className="text-[8.5px] font-bold uppercase tracking-[0.06em] text-rose-600">
+                  Skor
+                </span>
+              ) : null}
+              <span
+                aria-label={
+                  live
+                    ? `Skor ${isAka ? 'Aka' : 'Ao'} ${score ?? 0}`
+                    : `Skor ${isAka ? 'Aka' : 'Ao'} ${score ?? '–'}`
+                }
+                className={clsx(
+                  'grid h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-bold tabular-nums',
+                  live && 'bg-rose-600 text-white',
+                  !live && isWinner && 'bg-emerald-600 text-white',
+                  !live && isLoser && 'bg-white text-slate-600 ring-1 ring-line',
+                  !live && !isWinner && !isLoser && 'bg-white text-slate-600 ring-1 ring-line',
+                )}
+              >
+                {live ? score ?? 0 : score ?? '–'}
+              </span>
             </span>
           ) : null}
           {isWinner ? <FestivalMedalChip medal="gold" /> : null}
@@ -675,13 +686,7 @@ function FestivalSideCell({
   );
 }
 
-function ReadonlyFestivalBoard({
-  entries,
-  matches,
-}: {
-  entries: PackEntry[];
-  matches: OperatorMatch[];
-}) {
+function ReadonlyFestivalBoard({ matches }: { matches: OperatorMatch[] }) {
   const pairs = matches
     .filter((match) => !match.isBronze)
     .sort((left, right) => left.matchNo - right.matchNo || left.round - right.round);
@@ -689,142 +694,93 @@ function ReadonlyFestivalBoard({
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
-        <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-white/70">
-          <div className="flex items-center justify-between gap-2 border-b border-line bg-paper-soft/70 px-3 py-2">
-            <SectionLabel>Peserta</SectionLabel>
-            <span className="text-[10px] font-semibold text-slate-500">
-              {entries.length} atlet
-            </span>
-          </div>
-          <table className="w-full table-fixed border-collapse">
-            <colgroup>
-              <col className="w-10" />
-              <col />
-              <col className="w-[34%]" />
-            </colgroup>
-            <thead>
-              <tr className="bg-gold-soft text-[10px] font-bold uppercase tracking-[0.08em] text-ink">
-                <th className={clsx(cellBase, 'text-center')}>No</th>
-                <th className={clsx(cellBase, 'text-left')}>Nama Atlet</th>
-                <th className={clsx(cellBase, 'text-left')}>Kontingen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry, index) => (
-                <tr key={entry.entryId} className="text-[11.5px]">
-                  <td className={clsx(cellBase, 'text-center font-semibold tabular-nums text-slate-500')}>
-                    {index + 1}
+      <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-white/70">
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-paper-soft/70 px-3 py-2">
+          <SectionLabel>Pasangan pertandingan</SectionLabel>
+          <span className="text-[10px] font-semibold text-slate-500">
+            {pairs.length} pertandingan
+          </span>
+        </div>
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col className="w-14" />
+            <col />
+            <col />
+          </colgroup>
+          <thead>
+            <tr className="bg-gold-soft text-[10px] font-bold uppercase tracking-[0.08em] text-ink">
+              <th className={clsx(cellBase, 'text-center')}>No Urut</th>
+              <th className={clsx(cellBase, 'border-l-[3px] border-l-aka text-left')}>Aka</th>
+              <th className={clsx(cellBase, 'border-l-[3px] border-l-ao text-left')}>Ao</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pairs.map((match) => {
+              const live = match.status === 'live';
+              const done = match.status === 'completed';
+              const ready = Boolean(match.a && match.b);
+              const akaWins = Boolean(
+                done && match.winner && match.a && match.winner.entryId === match.a.entryId,
+              );
+              const aoWins = Boolean(
+                done && match.winner && match.b && match.winner.entryId === match.b.entryId,
+              );
+              const statusLabel = live
+                ? 'Live'
+                : done
+                  ? 'Selesai'
+                  : ready
+                    ? 'Siap'
+                    : 'Menunggu';
+              return (
+                <tr key={match.id}>
+                  <td className={clsx(cellBase, 'bg-gold-soft/50 text-center')}>
+                    <span className="block font-display text-lg font-bold leading-none text-ink">
+                      {match.matchNo}
+                    </span>
+                    <span
+                      className={clsx(
+                        'mt-1 block text-[9px] font-bold uppercase tracking-[0.08em]',
+                        live
+                          ? 'text-rose-600'
+                          : done
+                            ? 'text-emerald-700'
+                            : ready
+                              ? 'text-ao'
+                              : 'text-slate-500',
+                      )}
+                    >
+                      {statusLabel}
+                    </span>
                   </td>
-                  <td
-                    className={clsx(
-                      cellBase,
-                      'break-words font-semibold leading-snug text-ink [overflow-wrap:anywhere]',
-                    )}
-                  >
-                    {entry.name}
-                  </td>
-                  <td
-                    className={clsx(
-                      cellBase,
-                      'break-words text-[10.5px] uppercase leading-snug tracking-wide text-slate-500 [overflow-wrap:anywhere]',
-                    )}
-                  >
-                    {entry.contingent || '—'}
-                  </td>
+                  <FestivalSideCell
+                    side="aka"
+                    entry={match.a}
+                    score={match.scoreA}
+                    isWinner={akaWins}
+                    isLoser={done && !akaWins && Boolean(match.b)}
+                    live={live}
+                  />
+                  <FestivalSideCell
+                    side="ao"
+                    entry={match.b}
+                    score={match.scoreB}
+                    isWinner={aoWins}
+                    isLoser={done && !aoWins && Boolean(match.a)}
+                    live={live}
+                  />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-white/70">
-          <div className="flex items-center justify-between gap-2 border-b border-line bg-paper-soft/70 px-3 py-2">
-            <SectionLabel>Pasangan pertandingan</SectionLabel>
-            <span className="text-[10px] font-semibold text-slate-500">
-              {pairs.length} pertandingan
-            </span>
-          </div>
-          <table className="w-full table-fixed border-collapse">
-            <colgroup>
-              <col className="w-14" />
-              <col />
-              <col />
-            </colgroup>
-            <thead>
-              <tr className="bg-gold-soft text-[10px] font-bold uppercase tracking-[0.08em] text-ink">
-                <th className={clsx(cellBase, 'text-center')}>No Urut</th>
-                <th className={clsx(cellBase, 'border-l-[3px] border-l-aka text-left')}>Aka</th>
-                <th className={clsx(cellBase, 'border-l-[3px] border-l-ao text-left')}>Ao</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pairs.map((match) => {
-                const live = match.status === 'live';
-                const done = match.status === 'completed';
-                const ready = Boolean(match.a && match.b);
-                const akaWins = Boolean(
-                  done && match.winner && match.a && match.winner.entryId === match.a.entryId,
-                );
-                const aoWins = Boolean(
-                  done && match.winner && match.b && match.winner.entryId === match.b.entryId,
-                );
-                const statusLabel = live
-                  ? 'Live'
-                  : done
-                    ? 'Selesai'
-                    : ready
-                      ? 'Siap'
-                      : 'Menunggu';
-                return (
-                  <tr key={match.id}>
-                    <td className={clsx(cellBase, 'bg-gold-soft/50 text-center')}>
-                      <span className="block font-display text-lg font-bold leading-none text-ink">
-                        {match.matchNo}
-                      </span>
-                      <span
-                        className={clsx(
-                          'mt-1 block text-[9px] font-bold uppercase tracking-[0.08em]',
-                          live
-                            ? 'text-rose-600'
-                            : done
-                              ? 'text-emerald-700'
-                              : ready
-                                ? 'text-ao'
-                                : 'text-slate-500',
-                        )}
-                      >
-                        {statusLabel}
-                      </span>
-                    </td>
-                    <FestivalSideCell
-                      side="aka"
-                      entry={match.a}
-                      score={match.scoreA}
-                      isWinner={akaWins}
-                      isLoser={done && !akaWins && Boolean(match.b)}
-                      live={live}
-                    />
-                    <FestivalSideCell
-                      side="ao"
-                      entry={match.b}
-                      score={match.scoreB}
-                      isWinner={aoWins}
-                      isLoser={done && !aoWins && Boolean(match.a)}
-                      live={live}
-                    />
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-      </div>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
       <p className="rounded-xl border border-line bg-paper-soft/70 px-3 py-2 text-[10.5px] leading-relaxed text-slate-500">
         Satu babak pasangan: setiap atlet bertanding sekali. Bila peserta ganjil, baris terakhir
-        berisi atlet bye dan sisi kosong menunggu pemenang pertandingan pertama (M1). Catatan medali
-        tiap pertandingan: pemenang = emas, yang kalah = perak. Medali akhir seluruh peserta
-        dihitung setelah semua pertandingan selesai.
+        berisi atlet bye dan sisi kosong menunggu pemenang pertandingan pertama (M1). Skor langsung
+        tampil di sisi AKA/AO saat pertandingan dimulai. Catatan medali tiap pertandingan: pemenang
+        = emas, yang kalah = perak. Medali akhir seluruh peserta dihitung setelah semua pertandingan
+        selesai.
       </p>
     </div>
   );
@@ -951,7 +907,7 @@ export function ReadonlyBracket({
 
           <div className="op-card mt-3 p-3">
             {festival ? (
-              <ReadonlyFestivalBoard entries={festivalEntries} matches={eventMatches} />
+              <ReadonlyFestivalBoard matches={eventMatches} />
             ) : (
               <BracketBoard matches={eventMatches} />
             )}

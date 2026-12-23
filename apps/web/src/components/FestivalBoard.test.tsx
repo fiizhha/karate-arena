@@ -63,26 +63,18 @@ function festivalRows(count: number): { rows: MatchRow[]; slotOf: Map<number, st
 }
 
 describe('FestivalBoard', () => {
-  it('renders the participant list in registration order and pairs sorted by match number', () => {
+  it('renders only the pair bracket sorted by match number and shows No Urut once in the header', () => {
     const { rows } = festivalRows(5);
     // Feed the rows in reverse order to prove the board sorts by matchNo.
     const html = renderToStaticMarkup(
-      <FestivalBoard
-        matches={[...rows].reverse()}
-        participants={participants}
-        onMatchClick={() => undefined}
-      />,
+      <FestivalBoard matches={[...rows].reverse()} onMatchClick={() => undefined} />,
     );
-    expect(html).toContain('5 atlet');
     expect(html).toContain('3 pertandingan');
-    expect(html).toContain('Peserta');
     expect(html).toContain('Pasangan pertandingan');
-    expect(html.indexOf('GHAZI HAZIQ')).toBeLessThan(html.indexOf('MUHAMMAD RAIHAN ANIZAM'));
-    expect(html.indexOf('MUHAMMAD RAIHAN ANIZAM')).toBeLessThan(html.indexOf('TUBAGUS MAULANA'));
-    expect(html.indexOf('TUBAGUS MAULANA')).toBeLessThan(html.indexOf('UGI PURNAWARMAN'));
-    expect(html.indexOf('UGI PURNAWARMAN')).toBeLessThan(
-      html.indexOf('BAGUS MAULANA FEBRIANSYAH'),
-    );
+    expect(html).not.toContain('>Peserta<');
+    expect(html).not.toContain('5 atlet');
+    expect(html.match(/no urut/gi) ?? []).toHaveLength(1);
+    for (const entry of participants) expect(html).toContain(entry.name);
     // Pairs: M1, M2, M3 (bye row last).
     const m1 = html.indexOf('Pertandingan 1:');
     const m2 = html.indexOf('Pertandingan 2:');
@@ -95,9 +87,7 @@ describe('FestivalBoard', () => {
 
   it('shows the empty side of the bye row as waiting and fills it after M1 completes', () => {
     const { rows, slotOf } = festivalRows(5);
-    const pendingHtml = renderToStaticMarkup(
-      <FestivalBoard matches={rows} participants={participants} />,
-    );
+    const pendingHtml = renderToStaticMarkup(<FestivalBoard matches={rows} />);
     expect(pendingHtml).toContain('Menunggu');
     expect(pendingHtml).toContain('belum ditentukan');
     expect(pendingHtml).toContain('>Menunggu</span>');
@@ -147,11 +137,7 @@ describe('FestivalBoard', () => {
     expect(stillHasEmpty).toBe(false);
 
     const filledHtml = renderToStaticMarkup(
-      <FestivalBoard
-        matches={afterM1}
-        participants={participants}
-        onMatchClick={() => undefined}
-      />,
+      <FestivalBoard matches={afterM1} onMatchClick={() => undefined} />,
     );
     expect(filledHtml).not.toContain('belum ditentukan');
     // Completed M1 shows the per-match medal notes: winner gold, loser silver.
@@ -163,26 +149,49 @@ describe('FestivalBoard', () => {
     );
     expect(m1Section).toContain(winnerName);
     expect(m1Section).toContain(loserName);
-    expect(m1Section).toContain('3');
-    expect(m1Section).toContain('1');
+    expect(m1Section).toContain('>3</span>');
+    expect(m1Section).toContain('>1</span>');
     expect(original.length).toBe(2);
   });
 
   it('renders pair rows as buttons only when a click handler is provided', () => {
     const { rows } = festivalRows(4);
-    const staticHtml = renderToStaticMarkup(
-      <FestivalBoard matches={rows} participants={participants.slice(0, 4)} />,
-    );
+    const staticHtml = renderToStaticMarkup(<FestivalBoard matches={rows} />);
     expect(staticHtml).not.toContain('<button');
     const clickableHtml = renderToStaticMarkup(
-      <FestivalBoard
-        matches={rows}
-        participants={participants.slice(0, 4)}
-        onMatchClick={() => undefined}
-      />,
+      <FestivalBoard matches={rows} onMatchClick={() => undefined} />,
     );
     expect(clickableHtml).toContain('<button');
     expect(clickableHtml).toContain('Pertandingan 1:');
+  });
+
+  it('shows live score notes on both sides once a match has started', () => {
+    const { rows } = festivalRows(4);
+    const liveRows = rows.map((row, index) =>
+      index === 0
+        ? { ...row, status: 'live' as const, scoreA: 2, scoreB: 1, startedAt: new Date().toISOString() }
+        : row,
+    );
+    const html = renderToStaticMarkup(<FestivalBoard matches={liveRows} />);
+    expect(html).toContain('Live');
+    expect(html).toContain('Skor');
+    expect(html).toContain('aria-label="Skor Aka 2"');
+    expect(html).toContain('aria-label="Skor Ao 1"');
+
+    const startingRows = rows.map((row, index) =>
+      index === 0
+        ? {
+            ...row,
+            status: 'live' as const,
+            scoreA: null,
+            scoreB: null,
+            startedAt: new Date().toISOString(),
+          }
+        : row,
+    );
+    const startingHtml = renderToStaticMarkup(<FestivalBoard matches={startingRows} />);
+    expect(startingHtml).toContain('aria-label="Skor Aka 0"');
+    expect(startingHtml).toContain('aria-label="Skor Ao 0"');
   });
 });
 

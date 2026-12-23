@@ -164,7 +164,6 @@ export function EventPage() {
   });
   const draw = drawQuery.data?.draw ?? null;
   const drawFormat = drawQuery.data?.format;
-  const festivalParticipants = drawQuery.data?.participants ?? [];
   const matches = drawQuery.data?.matches ?? [];
   const slots = drawQuery.data?.slots ?? [];
   const results = drawQuery.data?.results ?? [];
@@ -786,7 +785,6 @@ export function EventPage() {
                   {showFestival ? (
                     <FestivalBoard
                       matches={matches}
-                      participants={festivalParticipants}
                       onMatchClick={(match) => setSelectedMatch(match)}
                     />
                   ) : (
