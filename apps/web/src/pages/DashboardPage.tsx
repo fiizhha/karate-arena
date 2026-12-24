@@ -3,12 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   ClipboardList,
   FileSpreadsheet,
   LayoutGrid,
+  MonitorPlay,
   Plus,
   Radio,
-  Sparkles,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -23,10 +24,11 @@ import {
   EmptyState,
   Field,
   Input,
+  LoadingPanel,
   Modal,
   PageHeader,
-  Spinner,
   StatCard,
+  buttonClass,
 } from '../components/ui';
 
 const todayLabel = new Intl.DateTimeFormat('id-ID', {
@@ -93,22 +95,51 @@ export function DashboardPage() {
 
   const featured = competitions.find((competition) => competition.status === 'running') ?? competitions[0];
 
+  const workflow = featured
+    ? [
+        {
+          icon: FileSpreadsheet,
+          title: 'Impor peserta',
+          text: 'Tarik data dari Google Sheets, XLSX, atau CSV.',
+          to: `/kompetisi/${featured.id}/import`,
+        },
+        {
+          icon: LayoutGrid,
+          title: 'Undi bagan',
+          text: 'Bye ke unggulan dan kontingen dipisah otomatis.',
+          to: `/kompetisi/${featured.id}`,
+        },
+        {
+          icon: MonitorPlay,
+          title: 'Jalankan desktop',
+          text: 'Pasangkan perangkat tatami, lalu mulai scoring.',
+          to: `/kompetisi/${featured.id}?tab=perangkat`,
+        },
+        {
+          icon: Radio,
+          title: 'Bagikan live page',
+          text: 'Penonton melihat bagan dan hasil secara langsung.',
+          to: '/live',
+        },
+      ]
+    : [];
+
+  const closeCreate = () => setCreateOpen(false);
+
   return (
-    <div className="space-y-7">
+    <div className="space-y-8">
       <PageHeader
-        eyebrow={`${todayLabel} · Ruang kerja`}
         title={
           <>
-            Selamat datang di <span className="text-aka">arena.</span>
+            Selamat datang di <span className="text-aka-text">arena.</span>
           </>
         }
-        description="Kelola peserta, undian, bagan, dan hasil turnamen dari satu dashboard. Semua perubahan langsung tampil di halaman live."
+        description="Kelola peserta, undian, bagan, dan hasil turnamen dari satu ruang kerja. Semua perubahan langsung tampil di halaman live."
         actions={
           <>
-            <Link to="/live">
-              <Button variant="secondary" icon={Radio}>
-                Live publik
-              </Button>
+            <Link to="/live" className={buttonClass('secondary', 'md')}>
+              <Radio className="size-4 text-aka-text" aria-hidden="true" />
+              Live publik
             </Link>
             <Button icon={Plus} onClick={() => setCreateOpen(true)}>
               Buat kompetisi
@@ -118,9 +149,7 @@ export function DashboardPage() {
       />
 
       {isLoading ? (
-        <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
-          <Spinner className="size-8" />
-        </div>
+        <LoadingPanel label="Memuat ringkasan turnamen" rows={3} />
       ) : competitions.length === 0 ? (
         <EmptyState
           icon={Trophy}
@@ -135,93 +164,101 @@ export function DashboardPage() {
       ) : (
         <>
           {featured ? (
-            <Card className="corner-marks relative overflow-hidden border-ink/20 bg-ink p-0 text-white">
-              <div className="absolute inset-0 texture-weave opacity-90" />
-              <div className="relative grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-center">
+            <section className="relative overflow-hidden rounded-[20px] bg-ink text-white">
+              <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:items-center lg:gap-12 lg:p-10">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/65">
-                      <Sparkles className="size-3 text-gold" />
-                      Kompetisi unggulan
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-400/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-emerald-300 ring-1 ring-emerald-400/20">
-                      <span className="size-1.5 rounded-full bg-emerald-400" />
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-white/75">
+                      <span className="size-1.5 rounded-full bg-aka-bright" aria-hidden="true" />
                       {featured.status === 'running' ? 'Sedang berjalan' : 'Siap dikelola'}
                     </span>
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] text-white/55">
+                      <CalendarDays className="size-3.5" aria-hidden="true" />
+                      {todayLabel}
+                    </span>
                   </div>
-                  <h2 className="display-title mt-4 max-w-2xl break-words text-4xl leading-[0.95] sm:text-5xl">
+
+                  <h2 className="display-title mt-5 max-w-2xl break-words text-[40px] leading-[0.94] sm:text-[56px]">
                     {featured.name}
                   </h2>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-white/55">
+
+                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-white/65">
                     <span className="inline-flex items-center gap-2">
-                      <CalendarDays className="size-3.5" />
+                      <CalendarDays className="size-4" aria-hidden="true" />
                       {featured.startDate ?? 'Tanggal belum diisi'}
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <Users className="size-3.5" />
+                      <Users className="size-4" aria-hidden="true" />
                       {featured.athleteCount ?? 0} atlet
                     </span>
                     <span className="inline-flex items-center gap-2">
-                      <LayoutGrid className="size-3.5" />
+                      <LayoutGrid className="size-4" aria-hidden="true" />
                       {featured.eventCount ?? 0} nomor pertandingan
                     </span>
                   </div>
-                  <div className="mt-6 flex flex-wrap gap-2">
-                    <Link to={`/kompetisi/${featured.id}`}>
-                      <Button variant="secondary" className="border-white/15 bg-white text-ink hover:bg-white/90">
-                        Buka workspace
-                        <ArrowRight className="size-4" />
-                      </Button>
+
+                  <div className="mt-7 flex flex-wrap gap-2.5">
+                    <Link
+                      to={`/kompetisi/${featured.id}`}
+                      className={buttonClass('secondary', 'md', 'border-white bg-paper text-ink hover:border-white hover:bg-paper/90')}
+                    >
+                      Buka workspace
+                      <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
-                    <Link to={`/kompetisi/${featured.id}/import`}>
-                      <Button variant="ghost" className="text-white/70 hover:bg-white/10 hover:text-white" icon={FileSpreadsheet}>
-                        Impor peserta
-                      </Button>
+                    <Link
+                      to={`/kompetisi/${featured.id}/import`}
+                      className={buttonClass('ghost', 'md', 'border-white/15 text-white/80 hover:bg-white/10 hover:text-white')}
+                    >
+                      <FileSpreadsheet className="size-4" aria-hidden="true" />
+                      Impor peserta
                     </Link>
                   </div>
                 </div>
 
-                <div className="relative hidden lg:block">
-                  <div className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                      <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/40">
-                        Alur turnamen
-                      </p>
-                      <Trophy className="size-4 text-gold" />
-                    </div>
-                    <div className="space-y-2.5">
-                      {[
-                        { label: 'Peserta masuk', done: true },
-                        { label: 'Bagan diundi', done: (featured.eventCount ?? 0) > 0 },
-                        { label: 'Pertandingan berjalan', done: featured.status === 'running' },
-                        { label: 'Hasil & medali', done: featured.status === 'completed' },
-                      ].map((step, index) => (
-                        <div key={step.label} className="flex items-center gap-3">
-                          <span
-                            className={`grid size-6 place-items-center rounded-md text-[9.5px] font-bold tnum ${
-                              step.done
-                                ? 'bg-emerald-400/15 text-emerald-300'
-                                : 'bg-white/5 text-white/30'
-                            }`}
-                          >
-                            {index + 1}
-                          </span>
-                          <span className={`text-[11.5px] ${step.done ? 'text-white' : 'text-white/40'}`}>
-                            {step.label}
-                          </span>
-                          <span className="ml-auto text-[8.5px] font-bold uppercase tracking-[0.12em] text-white/25">
-                            {step.done ? 'Siap' : 'Menunggu'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                <div className="min-w-0 rounded-[14px] border border-white/12 bg-white/[0.04] p-4 sm:p-5">
+                  <div className="mb-1 flex items-center justify-between gap-3">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/50">
+                      Alur turnamen
+                    </p>
+                    <Trophy className="size-4 text-gold-bright" aria-hidden="true" />
                   </div>
+                  <ol>
+                    {[
+                      { label: 'Peserta masuk', done: true },
+                      { label: 'Bagan diundi', done: (featured.eventCount ?? 0) > 0 },
+                      { label: 'Pertandingan berjalan', done: featured.status === 'running' },
+                      { label: 'Hasil & medali', done: featured.status === 'completed' },
+                    ].map((step, index) => (
+                      <li
+                        key={step.label}
+                        className="flex items-center gap-3 border-b border-white/10 py-3 last:border-b-0 last:pb-1"
+                      >
+                        <span
+                          className={`grid size-7 shrink-0 place-items-center rounded-[8px] text-[11px] font-semibold tnum ${
+                            step.done ? 'bg-jade-bright text-ink' : 'bg-white/10 text-white/50'
+                          }`}
+                        >
+                          {step.done ? <Check className="size-4" aria-hidden="true" /> : index + 1}
+                        </span>
+                        <span className={`min-w-0 flex-1 break-words text-[13px] ${step.done ? 'font-medium text-white' : 'text-white/55'}`}>
+                          {step.label}
+                        </span>
+                        <span
+                          className={`shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] ${
+                            step.done ? 'text-jade-bright' : 'text-white/35'
+                          }`}
+                        >
+                          {step.done ? 'Siap' : 'Menunggu'}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               </div>
-            </Card>
+            </section>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <StatCard label="Total kompetisi" value={competitions.length} icon={Trophy} tone="ink" />
             <StatCard label="Atlet terdaftar" value={stats.athletes} icon={Users} tone="ao" />
             <StatCard label="Nomor pertandingan" value={stats.events} icon={ClipboardList} tone="aka" />
@@ -234,17 +271,20 @@ export function DashboardPage() {
             />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid gap-8 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:gap-10">
             <section className="min-w-0">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+                <h2 className="font-display text-[30px] font-semibold uppercase leading-none text-fg">
                   Kompetisi Anda
                 </h2>
-                <Link to="/kompetisi" className="shrink-0 text-[11px] font-semibold text-slate-500 hover:text-ink">
-                  Lihat semua →
+                <Link
+                  to="/kompetisi"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
+                >
+                  Lihat semua <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {competitions.slice(0, 4).map((competition, index) => (
                   <CompetitionCard key={competition.id} competition={competition} index={index} />
                 ))}
@@ -252,52 +292,31 @@ export function DashboardPage() {
             </section>
 
             <section className="min-w-0">
-              <h2 className="mb-3 font-display text-2xl font-semibold uppercase tracking-wide text-ink">
-                Alur cepat
+              <h2 className="mb-4 font-display text-[30px] font-semibold uppercase leading-none text-fg">
+                Alur kerja
               </h2>
-              <Card className="divide-y divide-line">
-                {[
-                  {
-                    icon: FileSpreadsheet,
-                    title: 'Impor peserta',
-                    text: 'Tarik data dari Google Sheets, XLSX, atau CSV.',
-                    to: featured ? `/kompetisi/${featured.id}/import` : '/kompetisi',
-                  },
-                  {
-                    icon: LayoutGrid,
-                    title: 'Undi bagan',
-                    text: 'Bye ke unggulan dan kontingen dipisah otomatis.',
-                    to: featured ? `/kompetisi/${featured.id}` : '/kompetisi',
-                  },
-                  {
-                    icon: MonitorPlayIcon,
-                    title: 'Jalankan desktop',
-                    text: 'Pasangkan perangkat tatami, lalu mulai scoring.',
-                    to: featured ? `/kompetisi/${featured.id}?tab=perangkat` : '/kompetisi',
-                  },
-                  {
-                    icon: Radio,
-                    title: 'Bagikan live page',
-                    text: 'Penonton melihat bagan dan hasil secara langsung.',
-                    to: '/live',
-                  },
-                ].map((step, index) => {
+              <Card className="overflow-hidden p-0">
+                {workflow.map((step, index) => {
                   const Icon = step.icon;
                   return (
-                    <Link key={step.title} to={step.to} className="group flex items-start gap-3 p-4 transition hover:bg-paper-soft">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-ink group-hover:text-white">
-                        <Icon className="size-[18px]" />
+                    <Link
+                      key={step.title}
+                      to={step.to}
+                      className="group flex items-start gap-3.5 border-b border-line p-4 last:border-b-0 sm:px-5"
+                    >
+                      <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-surface-3 text-muted-strong transition-colors group-hover:bg-ink group-hover:text-white">
+                        <Icon className="size-[18px]" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="text-[12.5px] font-semibold text-ink">{step.title}</span>
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-300">
-                            0{index + 1}
+                        <span className="flex items-baseline gap-2">
+                          <span className="text-[13.5px] font-semibold text-fg">{step.title}</span>
+                          <span className="text-[10.5px] font-semibold tracking-[0.08em] text-faint tnum">
+                            {String(index + 1).padStart(2, '0')}
                           </span>
                         </span>
-                        <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{step.text}</span>
+                        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{step.text}</span>
                       </span>
-                      <ArrowRight className="mt-1 size-3.5 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-ink" />
+                      <ArrowRight className="mt-2 size-4 shrink-0 text-faint transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-fg" aria-hidden="true" />
                     </Link>
                   );
                 })}
@@ -309,12 +328,12 @@ export function DashboardPage() {
 
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={closeCreate}
         title="Buat kompetisi"
         description="Isi informasi dasar. Nomor pertandingan dan peserta bisa ditambahkan setelahnya."
         footer={
           <>
-            <Button variant="ghost" onClick={() => setCreateOpen(false)}>
+            <Button variant="ghost" onClick={closeCreate}>
               Batal
             </Button>
             <Button
@@ -334,7 +353,7 @@ export function DashboardPage() {
               placeholder="Contoh: Piala BKC Kab. Tangerang 2026"
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
-              autoFocus
+              data-autofocus
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -384,24 +403,5 @@ export function DashboardPage() {
         </div>
       </Modal>
     </div>
-  );
-}
-
-function MonitorPlayIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="2" y="3" width="20" height="14" rx="2" />
-      <path d="M8 21h8M12 17v4" />
-      <path d="m10 8 4 2.5-4 2.5z" fill="currentColor" stroke="none" />
-    </svg>
   );
 }

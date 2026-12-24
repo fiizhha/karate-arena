@@ -1,9 +1,14 @@
 import clsx from 'clsx';
-import { Loader2, X, type LucideIcon } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, Loader2, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import {
   useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -13,20 +18,10 @@ import { createPortal } from 'react-dom';
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'aka' | 'ao' | 'gold';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
-const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-ink text-white hover:bg-ink-soft disabled:hover:bg-ink',
-  secondary: 'border border-line bg-white text-ink hover:border-ink/25 hover:bg-paper-soft',
-  ghost: 'text-slate-600 hover:bg-slate-100 hover:text-ink',
-  danger: 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100',
-  aka: 'bg-aka text-white hover:bg-red-700',
-  ao: 'bg-ao text-white hover:bg-blue-700',
-  gold: 'bg-gold text-white hover:bg-amber-700',
-};
-
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 rounded-md px-2.5 text-[11.5px]',
-  md: 'h-10 gap-2 rounded-lg px-3.5 text-[13px]',
-  lg: 'h-11 gap-2 rounded-lg px-4 text-sm',
+  sm: 'h-9 px-3 text-[12.5px]',
+  md: 'h-10 px-4 text-[13.5px]',
+  lg: 'h-11 px-5 text-sm',
 };
 
 export function buttonClass(
@@ -34,12 +29,7 @@ export function buttonClass(
   size: ButtonSize = 'md',
   className?: string,
 ): string {
-  return clsx(
-    'inline-flex select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0',
-    BUTTON_VARIANTS[variant],
-    BUTTON_SIZES[size],
-    className,
-  );
+  return clsx('btn', `btn-${variant}`, BUTTON_SIZES[size], className);
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -66,7 +56,7 @@ export function Button({
       disabled={disabled || loading}
       {...props}
     >
-      {loading ? <Loader2 className="size-4 animate-spin" /> : Icon ? <Icon className="size-4" /> : null}
+      {loading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : Icon ? <Icon className="size-4" aria-hidden="true" /> : null}
       {children}
     </button>
   );
@@ -87,14 +77,14 @@ export function Card({
 type BadgeTone = 'neutral' | 'ink' | 'red' | 'blue' | 'green' | 'amber' | 'gold' | 'violet';
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: 'bg-slate-100 text-slate-600 ring-slate-200',
-  ink: 'bg-ink text-white ring-ink',
-  red: 'bg-red-50 text-red-700 ring-red-200',
-  blue: 'bg-blue-50 text-blue-700 ring-blue-200',
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  amber: 'bg-amber-50 text-amber-700 ring-amber-200',
-  gold: 'bg-amber-100 text-amber-800 ring-amber-200',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-200',
+  neutral: 'border-line bg-surface-3 text-muted-strong',
+  ink: 'border-ink bg-ink text-white',
+  red: 'border-aka-line bg-aka-soft text-aka-ink',
+  blue: 'border-ao-line bg-ao-soft text-ao-ink',
+  green: 'border-jade-line bg-jade-soft text-jade-ink',
+  amber: 'border-gold-line bg-gold-soft text-gold-ink',
+  gold: 'border-gold-line bg-gold-soft text-gold-ink',
+  violet: 'border-kata-line bg-kata-soft text-kata-ink',
 };
 
 export function Badge({
@@ -109,7 +99,7 @@ export function Badge({
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] ring-1 ring-inset',
+        'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold uppercase leading-[1.5] tracking-[0.06em]',
         BADGE_TONES[tone],
         className,
       )}
@@ -135,14 +125,19 @@ export function Field({
   htmlFor?: string;
 }) {
   return (
-    <div className={className}>
+    <div className={clsx('min-w-0', className)}>
       {label ? (
         <label htmlFor={htmlFor} className="field-label">
           {label}
         </label>
       ) : null}
       {children}
-      {error ? <p className="mt-1 text-[11px] font-medium text-aka">{error}</p> : null}
+      {error ? (
+        <p className="mt-1.5 flex items-start gap-1.5 text-[12px] font-medium leading-relaxed text-aka-text" role="alert">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      ) : null}
       {hint && !error ? <p className="field-hint">{hint}</p> : null}
     </div>
   );
@@ -154,14 +149,20 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={clsx('field-input appearance-none', className)} {...props}>
+    <select className={clsx('field-input', className)} {...props}>
       {children}
     </select>
   );
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={clsx('field-input min-h-[96px] resize-y', className)} {...props} />;
+  return <textarea className={clsx('field-input', className)} {...props} />;
+}
+
+export interface TabItem {
+  value: string;
+  label: string;
+  count?: number;
 }
 
 export function Tabs({
@@ -170,70 +171,139 @@ export function Tabs({
   onChange,
   variant = 'underline',
   className,
+  ariaLabel = 'Bagian halaman',
 }: {
-  items: Array<{ value: string; label: string; count?: number }>;
+  items: TabItem[];
   value: string;
   onChange: (value: string) => void;
   variant?: 'underline' | 'pills';
   className?: string;
+  ariaLabel?: string;
 }) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const layoutKey = items.map((item) => `${item.value}:${item.label}:${item.count ?? ''}`).join('|');
+
+  const moveFocus = (index: number) => {
+    const next = items[(index + items.length) % items.length];
+    if (!next) return;
+    onChange(next.value);
+    tabRefs.current[items.indexOf(next)]?.focus();
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      moveFocus(index + 1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      moveFocus(index - 1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      moveFocus(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      moveFocus(items.length - 1);
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (variant !== 'pills') return;
+    const bar = barRef.current;
+    const pill = pillRef.current;
+    if (!bar || !pill) return;
+
+    const place = (animate: boolean) => {
+      const active = bar.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+      if (!active) return;
+      if (!animate) pill.style.transition = 'none';
+      pill.style.transform = `translateX(${active.offsetLeft}px)`;
+      pill.style.width = `${active.offsetWidth}px`;
+      if (!animate) {
+        void pill.offsetWidth;
+        pill.style.transition = '';
+      }
+    };
+
+    place(false);
+    const observer = new ResizeObserver(() => place(false));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [variant, value, layoutKey]);
+
   if (variant === 'pills') {
     return (
-      <div className={clsx('flex flex-wrap items-center gap-1.5', className)}>
-        {items.map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => onChange(item.value)}
-            className={clsx(
-              'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors duration-150',
-              value === item.value
-                ? 'bg-ink text-white'
-                : 'bg-white text-slate-600 ring-1 ring-line hover:text-ink',
-            )}
-          >
-            {item.label}
-            {item.count != null ? (
-              <span
-                className={clsx(
-                  'rounded px-1.5 py-0.5 text-[9.5px] font-bold tnum',
-                  value === item.value ? 'bg-white/15 text-white/80' : 'bg-slate-100 text-slate-500',
-                )}
+      <div className={clsx('tab-scroll max-w-full pb-0.5', className)}>
+        <div
+          ref={barRef}
+          role="tablist"
+          aria-label={ariaLabel}
+          className="tab-pill-track"
+        >
+          <span ref={pillRef} className="tab-pill" aria-hidden="true" />
+          {items.map((item, index) => {
+            const selected = value === item.value;
+            return (
+              <button
+                key={item.value}
+                ref={(node) => {
+                  tabRefs.current[index] = node;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onChange(item.value)}
+                onKeyDown={(event) => onKeyDown(event, index)}
+                className="tab-pill-tab"
               >
-                {item.count}
-              </span>
-            ) : null}
-          </button>
-        ))}
+                {item.label}
+                {item.count != null ? (
+                  <span className="tab-count">{item.count}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={clsx('flex flex-wrap items-center gap-x-1 border-b border-line', className)}>
-      {items.map((item) => (
-        <button
-          key={item.value}
-          type="button"
-          onClick={() => onChange(item.value)}
-          className={clsx(
-            'relative -mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-[12px] font-semibold transition-colors duration-150 sm:px-3.5 sm:py-3',
-            value === item.value
-              ? 'border-aka text-ink'
-              : 'border-transparent text-slate-500 hover:text-ink',
-          )}
-        >
-          {item.label}
-          {item.count != null ? (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-500 tnum">
-              {item.count}
-            </span>
-          ) : null}
-        </button>
-      ))}
+    <div className={clsx('tab-scroll -mx-1 px-1', className)}>
+      <div role="tablist" aria-label={ariaLabel} className="tab-list-underline">
+        {items.map((item, index) => {
+          const selected = value === item.value;
+          return (
+            <button
+              key={item.value}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              onClick={(event) => {
+                onChange(item.value);
+                event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+              }}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              className="tab-underline"
+            >
+              {item.label}
+              {item.count != null ? <span className="tab-count">{item.count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function Modal({
   open,
@@ -252,67 +322,156 @@ export function Modal({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [open, onClose]);
+  const [mounted, setMounted] = useState(open);
+  const [state, setState] = useState<'open' | 'closing'>(open ? 'open' : 'closing');
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previousActiveRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const titleId = useId();
+  const descriptionId = useId();
 
-  if (!open) return null;
+  // Mount → paint closed → open, and play the short close state before unmount.
+  useEffect(() => {
+    if (open) {
+      // Capture the trigger before the dialog content mounts (autofocus inside the
+      // dialog must not overwrite the element focus should return to).
+      if (!wasOpenRef.current) {
+        wasOpenRef.current = true;
+        const active = document.activeElement;
+        if (!mounted && active instanceof HTMLElement) previousActiveRef.current = active;
+      }
+      setMounted(true);
+      setState('closing');
+      let second = 0;
+      const first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => setState('open'));
+      });
+      return () => {
+        cancelAnimationFrame(first);
+        cancelAnimationFrame(second);
+      };
+    }
+    if (!mounted) return;
+    wasOpenRef.current = false;
+    setState('closing');
+    const timer = window.setTimeout(() => setMounted(false), 170);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const panel = panelRef.current;
+    if (!previousActiveRef.current) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !panel?.contains(active)) {
+        previousActiveRef.current = active;
+      }
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTarget = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel;
+    const focusTimer = window.setTimeout(
+      () => focusTarget?.focus({ preventScroll: true }),
+      0,
+    );
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab' || !panel) return;
+      const nodes = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (node) => node.offsetParent !== null,
+      );
+      if (nodes.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    const returnTarget = previousActiveRef.current;
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousOverflow;
+      previousActiveRef.current = null;
+      if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+    };
+  }, [open, mounted]);
+
+  if (!mounted) return null;
 
   const widths = {
-    sm: 'max-w-md',
-    md: 'max-w-xl',
-    lg: 'max-w-3xl',
-    xl: 'max-w-5xl',
+    sm: 'sm:max-w-md',
+    md: 'sm:max-w-xl',
+    lg: 'sm:max-w-3xl',
+    xl: 'sm:max-w-5xl',
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
+    <div
+      className="modal-layer"
+      style={state === 'closing' ? { pointerEvents: 'none' } : undefined}
+    >
       <div
-        className="absolute inset-0 animate-fade bg-ink/60 backdrop-blur-[3px]"
-        onClick={onClose}
+        className="modal-backdrop"
+        data-state={state}
+        onClick={() => onCloseRef.current()}
         aria-hidden="true"
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className={clsx(
-          'relative z-10 flex max-h-[92dvh] w-full animate-pop flex-col overflow-hidden rounded-t-2xl border border-line bg-white shadow-2xl sm:rounded-2xl',
-          widths[size],
-        )}
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
+        data-state={state}
+        className={clsx('modal-panel outline-none', widths[size])}
       >
-        <div className="h-1 shrink-0 bg-aka" aria-hidden="true" />
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line bg-white px-4 py-4 sm:gap-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6 sm:py-5">
           <div className="min-w-0 flex-1">
-            <h2 className="break-words font-display text-xl font-semibold uppercase leading-tight tracking-[0.01em] text-ink sm:text-2xl sm:leading-none">
+            <h2
+              id={titleId}
+              className="break-words font-display text-[26px] font-semibold uppercase leading-[1.05] text-fg sm:text-[30px]"
+            >
               {title}
             </h2>
             {description ? (
-              <p className="mt-1.5 break-words text-[12px] leading-relaxed text-slate-500">{description}</p>
+              <p id={descriptionId} className="mt-1.5 break-words text-[13px] leading-relaxed text-muted">
+                {description}
+              </p>
             ) : null}
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-md p-2 text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-ink"
+            onClick={() => onCloseRef.current()}
+            className="icon-button -mr-1 border-transparent bg-transparent"
             aria-label="Tutup"
           >
-            <X className="size-5" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
         {footer ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-paper-soft px-4 py-4 sm:px-6">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line bg-surface-2 px-5 py-4 sm:px-6">
             {footer}
           </div>
         ) : null}
@@ -323,36 +482,26 @@ export function Modal({
 }
 
 export function PageHeader({
-  eyebrow,
   title,
   description,
   actions,
   back,
 }: {
-  eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   back?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0">
-        {back ? <div className="mb-2 min-w-0 break-words">{back}</div> : null}
-        {eyebrow ? (
-          <p className="eyebrow mb-2 flex items-start gap-2 break-words">
-            <span className="mt-[0.45em] inline-block h-px w-6 shrink-0 bg-aka" aria-hidden="true" />
-            <span className="min-w-0">{eyebrow}</span>
-          </p>
-        ) : null}
-        <h1 className="display-title break-words text-[30px] text-ink sm:text-[42px]">{title}</h1>
+    <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+      <div className="min-w-0 max-w-3xl">
+        {back ? <div className="mb-3 min-w-0 break-words">{back}</div> : null}
+        <h1 className="display-title break-words text-[36px] text-fg sm:text-[46px] lg:text-[54px]">{title}</h1>
         {description ? (
-          <p className="mt-2.5 max-w-3xl break-words text-[13px] leading-relaxed text-slate-600">
-            {description}
-          </p>
+          <p className="measure mt-3 break-words text-[14px] leading-relaxed text-muted">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div> : null}
     </header>
   );
 }
@@ -371,39 +520,60 @@ export function StatCard({
   tone?: 'ink' | 'aka' | 'ao' | 'gold' | 'green';
 }) {
   const tones = {
-    ink: 'bg-ink text-white',
-    aka: 'bg-red-50 text-aka',
-    ao: 'bg-blue-50 text-ao',
-    gold: 'bg-amber-50 text-gold',
-    green: 'bg-emerald-50 text-emerald-600',
-  };
-  const rules = {
-    ink: 'bg-ink',
-    aka: 'bg-aka',
-    ao: 'bg-ao',
-    gold: 'bg-gold',
-    green: 'bg-jade',
+    ink: 'bg-surface-3 text-fg',
+    aka: 'bg-aka-soft text-aka-ink',
+    ao: 'bg-ao-soft text-ao-ink',
+    gold: 'bg-gold-soft text-gold-ink',
+    green: 'bg-jade-soft text-jade-ink',
   };
   return (
-    <Card className="relative overflow-hidden p-4 pl-4">
-      <span className={clsx('absolute inset-y-0 left-0 w-0.5', rules[tone])} aria-hidden="true" />
+    <Card className="flex min-w-0 flex-col p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="break-words text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">
-            {label}
-          </p>
-          <p className="mt-2 break-words font-display text-[32px] font-semibold leading-none text-ink tnum">
-            {value}
-          </p>
-          {hint ? <p className="mt-2 break-words text-[11px] leading-snug text-slate-500">{hint}</p> : null}
-        </div>
+        <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.1em] text-muted">
+          {label}
+        </p>
         {Icon ? (
-          <span className={clsx('grid size-8 shrink-0 place-items-center rounded-md', tones[tone])}>
-            <Icon className="size-4" />
+          <span className={clsx('grid size-8 shrink-0 place-items-center rounded-[9px]', tones[tone])}>
+            <Icon className="size-4" aria-hidden="true" />
           </span>
         ) : null}
       </div>
+      <p className="mt-3 break-words font-display text-[38px] font-semibold leading-none text-fg tnum">{value}</p>
+      {hint ? <p className="mt-2 break-words text-[12px] leading-snug text-muted">{hint}</p> : null}
     </Card>
+  );
+}
+
+export function InlineAlert({
+  tone = 'info',
+  title,
+  children,
+  className,
+}: {
+  tone?: 'info' | 'success' | 'warning' | 'danger';
+  title?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const tones = {
+    info: { box: 'border-ao-line bg-ao-soft text-ao-ink', Icon: Info },
+    success: { box: 'border-jade-line bg-jade-soft text-jade-ink', Icon: CheckCircle2 },
+    warning: { box: 'border-gold-line bg-gold-soft text-gold-ink', Icon: TriangleAlert },
+    danger: { box: 'border-aka-line bg-aka-soft text-aka-ink', Icon: AlertCircle },
+  } as const;
+  const selected = tones[tone];
+  const Icon = selected.Icon;
+  return (
+    <div
+      role={tone === 'danger' ? 'alert' : undefined}
+      className={clsx('flex items-start gap-2.5 rounded-[12px] border px-3.5 py-3 text-[12.5px] leading-relaxed', selected.box, className)}
+    >
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <div className="min-w-0 flex-1 break-words">
+        {title ? <p className="font-semibold">{title}</p> : null}
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -421,28 +591,59 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div
-      className={clsx(
-        'corner-marks flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-white/55 px-6 py-12 text-center',
-        className,
-      )}
-    >
-      <span className="grid size-11 place-items-center rounded-lg border border-line bg-paper-soft text-slate-500">
-        <Icon className="size-5" />
+    <div className={clsx('empty-panel', className)}>
+      <span className="grid size-12 place-items-center rounded-[12px] border border-line bg-surface-2 text-muted">
+        <Icon className="size-5" aria-hidden="true" />
       </span>
-      <h3 className="mt-4 break-words font-display text-2xl font-semibold uppercase tracking-[0.01em] text-ink">
+      <h3 className="mt-4 break-words font-display text-[28px] font-semibold uppercase leading-none text-fg">
         {title}
       </h3>
       {description ? (
-        <p className="mt-1.5 max-w-sm break-words text-[12.5px] leading-relaxed text-slate-500">{description}</p>
+        <p className="measure mt-2 break-words text-[13px] leading-relaxed text-muted">{description}</p>
       ) : null}
-      {action ? <div className="mt-5">{action}</div> : null}
+      {action ? <div className="mt-5 flex flex-wrap justify-center gap-2.5">{action}</div> : null}
     </div>
   );
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={clsx('size-5 animate-spin text-slate-400', className)} />;
+  return <Loader2 className={clsx('size-5 animate-spin text-muted', className)} aria-hidden="true" />;
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={clsx('skeleton h-4 w-full', className)} aria-hidden="true" />;
+}
+
+/**
+ * Dotted wireframe stage shown only while real content is loading or being
+ * processed. It previews the shape of the panel that is about to replace it.
+ */
+export function LoadingPanel({
+  label = 'Memuat data',
+  rows = 3,
+  className,
+}: {
+  label?: string;
+  rows?: number;
+  className?: string;
+}) {
+  return (
+    <div role="status" aria-live="polite" className={clsx('gen-stage p-5', className)}>
+      <span className="sr-only">{label}</span>
+      <div className="relative z-[1] grid gap-3" aria-hidden="true">
+        <div className="gen-block h-9 w-2/5 max-w-[220px]" />
+        {Array.from({ length: rows }).map((_, index) => (
+          <div key={index} className="gen-block flex items-center gap-3 p-3">
+            <div className="h-8 w-8 shrink-0 rounded-md border border-dashed border-line-strong" />
+            <div className="grid min-w-0 flex-1 gap-2">
+              <div className="h-2.5 w-1/2 rounded-sm bg-line" />
+              <div className="h-2 w-1/3 rounded-sm bg-line/70" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
@@ -452,17 +653,24 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('');
-  const palette = ['bg-red-100 text-red-700', 'bg-blue-100 text-blue-700', 'bg-emerald-100 text-emerald-700', 'bg-amber-100 text-amber-700', 'bg-violet-100 text-violet-700'];
+  const palette = [
+    'bg-aka-soft text-aka-ink',
+    'bg-ao-soft text-ao-ink',
+    'bg-jade-soft text-jade-ink',
+    'bg-gold-soft text-gold-ink',
+    'bg-kata-soft text-kata-ink',
+  ];
   let hash = 0;
   for (const char of name) hash = (hash + char.charCodeAt(0)) % palette.length;
-  const sizes = { sm: 'size-7 text-[10px]', md: 'size-9 text-xs', lg: 'size-12 text-sm' };
+  const sizes = { sm: 'size-8 text-[11px]', md: 'size-10 text-xs', lg: 'size-12 text-sm' };
   return (
     <span
       className={clsx(
-        'grid shrink-0 place-items-center rounded-md font-bold tnum',
+        'grid shrink-0 place-items-center rounded-[10px] font-bold tnum',
         palette[hash],
         sizes[size],
       )}
+      aria-hidden="true"
     >
       {initials || '?'}
     </span>
@@ -470,16 +678,23 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
 }
 
 export function ProgressBar({ value, className }: { value: number; className?: string }) {
+  const safe = Math.max(0, Math.min(100, value));
   return (
-    <div className={clsx('h-1 overflow-hidden rounded-full bg-slate-100', className)}>
+    <div
+      className={clsx('h-1.5 overflow-hidden rounded-full bg-surface-3', className)}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(safe)}
+    >
       <div
         className="h-full rounded-full bg-jade transition-[width] duration-500 ease-out"
-        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+        style={{ width: `${safe}%` }}
       />
     </div>
   );
 }
 
 export function Divider({ className }: { className?: string }) {
-  return <div className={clsx('h-px bg-line', className)} />;
+  return <div className={clsx('h-px bg-line', className)} aria-hidden="true" />;
 }

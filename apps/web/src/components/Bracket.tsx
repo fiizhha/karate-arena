@@ -72,11 +72,11 @@ function WaitingCard({
   return (
     <div
       style={style}
-      className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-bracket-dash bg-bracket-wait text-left"
+      className="flex h-full w-full flex-col overflow-hidden rounded-[10px] border border-dashed border-bracket-dash bg-bracket-wait text-left"
     >
       {headerLabel ? (
         <div className="flex h-5 shrink-0 items-center justify-between border-b border-dashed border-bracket-dash px-2">
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">
             {headerLabel}
           </span>
         </div>
@@ -90,19 +90,19 @@ function WaitingCard({
         >
           <div className="min-w-0 flex-1 leading-tight">
             <p
-              className="break-words text-[11.5px] font-semibold text-slate-700"
+              className="break-words text-[11.5px] font-semibold text-fg"
               title={`${athlete.name} — ${athlete.contingent}`}
             >
               {athlete.name}
             </p>
-            <p className="mt-0.5 break-words text-[10.5px] uppercase leading-tight tracking-wide text-slate-500">
+            <p className="mt-0.5 break-words text-[10.5px] uppercase leading-tight tracking-[0.04em] text-muted">
               {athlete.contingent}
             </p>
           </div>
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 items-center justify-center px-3 text-center">
-          <p className="text-[11px] font-semibold text-slate-500">
+          <p className="text-[11px] font-semibold text-muted">
             {firstRoundBye ? 'Bye' : 'Belum ada peserta'}
           </p>
         </div>
@@ -145,21 +145,21 @@ function SideRow({
           <>
             <p
               className={clsx(
-                'break-words text-[11.5px]',
-                winner ? 'font-bold text-ink' : 'font-medium text-slate-700',
+                'break-words text-[11.5px] text-fg',
+                winner ? 'font-bold' : 'font-medium',
               )}
               title={`${entry.name} — ${entry.contingent}`}
             >
               {entry.name}
             </p>
-            <p className="mt-0.5 break-words text-[10.5px] uppercase leading-tight tracking-wide text-slate-500">
+            <p className="mt-0.5 break-words text-[10.5px] uppercase leading-tight tracking-[0.04em] text-muted">
               {entry.contingent}
             </p>
           </>
         ) : (
           <>
-            <p className="text-[11.5px] font-normal italic text-slate-500">Menunggu</p>
-            <p className="mt-0.5 text-[10.5px] uppercase leading-tight tracking-wide text-slate-500">
+            <p className="text-[11.5px] font-normal italic text-muted">Menunggu</p>
+            <p className="mt-0.5 text-[10.5px] uppercase leading-tight tracking-[0.04em] text-muted">
               belum ditentukan
             </p>
           </>
@@ -167,10 +167,10 @@ function SideRow({
       </div>
       <span
         className={clsx(
-          'grid h-5 min-w-5 shrink-0 place-items-center rounded-md px-1 text-[11px] font-bold tabular-nums',
-          live && 'bg-rose-600 text-white',
-          !live && winner && 'bg-emerald-600 text-white',
-          !live && !winner && 'bg-bracket-label text-slate-600 ring-1 ring-bracket-line',
+          'grid h-5 min-w-5 shrink-0 place-items-center rounded-[6px] border px-1 text-[11px] font-bold tnum',
+          live && 'border-aka bg-aka text-white',
+          !live && winner && 'border-jade bg-jade text-white',
+          !live && !winner && 'border-bracket-line bg-bracket-label text-muted-strong',
         )}
       >
         {score ?? '–'}
@@ -204,24 +204,24 @@ export function BracketMatchCard({
   const content = (
     <div
       className={clsx(
-        'flex h-full w-full flex-col overflow-hidden rounded-xl border bg-bracket-card text-left shadow-[0_1px_2px_rgba(13,18,24,0.04)] transition',
+        'flex h-full w-full flex-col overflow-hidden rounded-[12px] border bg-bracket-card text-left transition-[border-color,box-shadow] duration-150',
         live
-          ? 'border-rose-400 ring-2 ring-rose-200'
+          ? 'border-aka ring-2 ring-aka/25'
           : done
             ? 'border-bracket-line-strong'
-            : 'border-bracket-line hover:border-bracket-line-strong',
-        onClick && 'cursor-pointer hover:shadow-[0_6px_16px_-12px_rgba(13,18,24,0.4)]',
+            : 'border-bracket-line',
+        onClick && 'cursor-pointer hover:border-bracket-line-strong',
         className,
       )}
     >
       <div className="flex h-5 shrink-0 items-center justify-between border-b border-bracket-line bg-bracket-header px-2">
-        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted tnum">
           M{match.matchNo}
         </span>
         <span
           className={clsx(
-            'text-[11px] font-bold uppercase tracking-[0.12em]',
-            live ? 'text-rose-600' : 'text-slate-500',
+            'text-[11px] font-semibold uppercase tracking-[0.08em]',
+            live ? 'text-aka-ink' : 'text-muted',
           )}
         >
           {live ? '● LIVE' : match.isBronze ? 'JUARA 3' : ''}
@@ -274,7 +274,7 @@ export function BracketView({
   const main = matches.filter((match) => !match.isBronze);
   if (main.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-bracket-dash bg-bracket-panel px-6 py-12 text-center text-sm text-slate-500">
+      <div className="rounded-[14px] border border-dashed border-bracket-dash bg-bracket-panel px-6 py-12 text-center text-[13px] text-muted">
         Bagan belum dibuat.
       </div>
     );
@@ -376,7 +376,6 @@ export function BracketView({
                 d={connector.d}
                 className="bracket-connector"
                 fill="none"
-                stroke="#c4b7a2"
                 strokeWidth={1.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -387,23 +386,21 @@ export function BracketView({
           {Array.from({ length: rounds }, (_, round) => (
             <div
               key={round}
-              className="absolute top-0 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500"
+              className="absolute top-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted"
               style={{ left: round * (cardW + gapX), width: cardW }}
             >
-              <span className="inline-flex items-center gap-2 rounded-sm bg-bracket-label px-2 py-1 ring-1 ring-bracket-line">
+              <span className="inline-flex items-center gap-2 rounded-[6px] border border-bracket-line bg-bracket-label px-2 py-1">
                 {roundLabel(round, rounds)}
-                <span className="text-[11px] font-medium text-slate-500">
-                  {matchCount(round)}
-                </span>
+                <span className="text-[11px] font-semibold text-muted tnum">{matchCount(round)}</span>
               </span>
             </div>
           ))}
           <div
-            className="absolute top-0 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-700"
+            className="absolute top-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-ink"
             style={{ left: championX, width: cardW }}
           >
-            <span className="inline-flex items-center gap-1.5 rounded-sm bg-amber-50 px-2 py-1 ring-1 ring-amber-200">
-              <Trophy className="size-3" /> {championLabel}
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-gold-line bg-gold-soft px-2 py-1">
+              <Trophy className="size-3" aria-hidden="true" /> {championLabel}
             </span>
           </div>
 
@@ -428,14 +425,14 @@ export function BracketView({
           })}
 
           <div
-            className="absolute flex flex-col justify-center rounded-lg border border-amber-300/60 bg-amber-50/70 px-2 py-1 text-center"
+            className="absolute flex flex-col justify-center rounded-[12px] border border-gold-line bg-gold-soft px-2 py-1 text-center text-gold-ink"
             style={{ left: championX, top: finalY, width: cardW, height: cardH }}
           >
-            <Trophy className="mx-auto size-4 shrink-0 text-amber-600" />
-            <p className="mt-1 break-words text-[12.5px] font-bold leading-tight text-amber-950">
+            <Trophy className="mx-auto size-4 shrink-0" aria-hidden="true" />
+            <p className="mt-1 break-words text-[12.5px] font-bold leading-tight">
               {champion?.name ?? 'Menunggu juara'}
             </p>
-            <p className="break-words text-[10.5px] uppercase leading-tight tracking-wide text-amber-800">
+            <p className="break-words text-[10.5px] uppercase leading-tight tracking-[0.04em] opacity-85">
               {champion?.contingent ?? 'Final belum selesai'}
             </p>
           </div>
@@ -443,12 +440,12 @@ export function BracketView({
       </div>
 
       {bronzeMatch ? (
-        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-bracket-line bg-bracket-card p-4">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-[14px] border border-bracket-line bg-bracket-card p-4">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
               Perebutan Juara 3
             </p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 break-words text-[12.5px] text-fg">
               {bronzeMatch.a?.name ?? 'Menunggu'} vs {bronzeMatch.b?.name ?? 'Menunggu'}
             </p>
           </div>
@@ -531,7 +528,7 @@ export function BracketBoard({
         <div
           role="tablist"
           aria-label="Pilih bagian bagan"
-          className="grid grid-cols-3 gap-1 rounded-xl border border-bracket-line bg-bracket-panel p-1 sm:max-w-md"
+          className="grid grid-cols-3 gap-1 rounded-[12px] border border-bracket-line bg-bracket-panel p-1 sm:max-w-md"
         >
           {tabs.map((item) => (
             <button
@@ -543,18 +540,18 @@ export function BracketBoard({
               aria-controls={`bracket-${item.value}`}
               onClick={() => setActiveTab(item.value)}
               className={clsx(
-                'flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-[10px] font-bold uppercase tracking-[0.02em] transition sm:px-1.5 sm:text-[10.5px] sm:tracking-[0.06em] lg:px-2 lg:py-2.5 lg:text-[11.5px] lg:tracking-[0.08em]',
+                'flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-[9px] border px-1.5 py-2 text-[11px] font-semibold transition-colors duration-150 sm:text-[11.5px] lg:text-[12.5px]',
                 activeTab === item.value
-                  ? 'bg-ink text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-bracket-label',
+                  ? 'border-bracket-line-strong bg-bracket-card text-fg shadow-sm'
+                  : 'border-transparent text-muted hover:bg-bracket-card hover:text-fg',
               )}
             >
               <span className="whitespace-nowrap leading-tight">{item.label}</span>
               {item.count != null ? (
                 <span
                   className={clsx(
-                    'shrink-0 text-[9.5px] font-semibold tabular-nums lg:text-[10px]',
-                    activeTab === item.value ? 'text-white/60' : 'text-slate-400',
+                    'shrink-0 text-[10.5px] font-semibold tnum lg:text-[11px]',
+                    activeTab === item.value ? 'text-muted' : 'text-faint',
                   )}
                 >
                   {item.count}
@@ -562,9 +559,10 @@ export function BracketBoard({
               ) : (
                 <Trophy
                   className={clsx(
-                    'size-3 shrink-0 lg:size-3.5',
-                    activeTab === item.value ? 'text-amber-300' : 'text-amber-500',
+                    'size-3.5 shrink-0 lg:size-4',
+                    activeTab === item.value ? 'text-gold-ink' : 'text-gold-text',
                   )}
+                  aria-hidden="true"
                 />
               )}
             </button>
@@ -583,27 +581,27 @@ export function BracketBoard({
           aria-labelledby={`bracket-tab-${pool.value}`}
           className={tabPanelClass(pool.value)}
         >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-lg bg-ink text-[11px] font-bold text-white">
+              <span className="grid size-8 shrink-0 place-items-center rounded-[8px] border border-line bg-surface-2 text-[12px] font-bold text-fg">
                 {pool.label.slice(-1)}
               </span>
               <div>
-                <p className="eyebrow">{pool.label}</p>
-                <p className="text-[11px] text-slate-500">
+                <h3 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
+                  {pool.label}
+                </h3>
+                <p className="mt-1 text-[12px] text-muted tnum">
                   {participantCount(pool.matches)} peserta • {poolSlotCount} slot
                 </p>
               </div>
             </div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-              Juara pool maju ke final
-            </p>
+            <p className="text-[11.5px] font-medium text-muted">Juara pool maju ke final</p>
           </div>
-          <p className="mb-2 flex items-center gap-1.5 text-[10px] font-medium text-slate-400 lg:hidden">
-            <MoveHorizontal className="size-3.5 shrink-0" />
+          <p className="mb-2.5 flex items-center gap-1.5 text-[11.5px] font-medium text-muted lg:hidden">
+            <MoveHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
             Geser bagan untuk melihat babak berikutnya
           </p>
-          <div className="rounded-xl border border-bracket-line p-2 sm:p-3">
+          <div className="rounded-[12px] border border-bracket-line p-2 sm:p-3">
             <BracketView
               matches={pool.matches}
               onMatchClick={onMatchClick}
@@ -621,23 +619,23 @@ export function BracketBoard({
           aria-labelledby="bracket-tab-final"
           className={tabPanelClass('final')}
         >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-lg bg-amber-500 text-[11px] font-bold text-white">
-                <Trophy className="size-3.5" />
+              <span className="grid size-8 shrink-0 place-items-center rounded-[8px] border border-gold-line bg-gold-soft text-gold-ink">
+                <Trophy className="size-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="eyebrow">Final</p>
-                <p className="text-[11px] text-slate-500">Juara Pool A vs Juara Pool B</p>
+                <h3 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
+                  Final
+                </h3>
+                <p className="mt-1 text-[12px] text-muted">Juara Pool A vs Juara Pool B</p>
               </div>
             </div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700">
-              Perebutan juara umum
-            </p>
+            <p className="text-[11.5px] font-semibold text-gold-ink">Perebutan juara umum</p>
           </div>
-          <div className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-2 sm:grid-cols-2 sm:p-3">
+          <div className="grid gap-3 rounded-[12px] border border-gold-line bg-gold-soft p-2 sm:grid-cols-2 sm:p-3">
             <div>
-              <p className="mb-1.5 px-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-700">
+              <p className="mb-1.5 px-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-gold-ink">
                 Final
               </p>
               <BracketMatchCard
@@ -648,7 +646,7 @@ export function BracketBoard({
             </div>
             {bronzeMatch ? (
               <div>
-                <p className="mb-1.5 px-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                <p className="mb-1.5 px-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
                   Perebutan Juara 3
                 </p>
                 <BracketMatchCard

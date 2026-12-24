@@ -96,7 +96,7 @@ export function CreateEventModal({
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
             placeholder="Nama nomor pertandingan"
-            autoFocus
+            data-autofocus
           />
         </Field>
 

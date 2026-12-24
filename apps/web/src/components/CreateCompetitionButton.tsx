@@ -87,7 +87,7 @@ export function CreateCompetitionButton({
               placeholder="Contoh: Piala BKC Kab. Tangerang 2026"
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
-              autoFocus
+              data-autofocus
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">

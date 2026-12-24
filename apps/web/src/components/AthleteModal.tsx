@@ -109,7 +109,7 @@ export function AthleteModal({
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
             placeholder="Nama sesuai daftar peserta"
-            autoFocus
+            data-autofocus
           />
         </Field>
 

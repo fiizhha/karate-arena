@@ -20,8 +20,8 @@ import {
   Badge,
   Button,
   Card,
-  Divider,
   Field,
+  InlineAlert,
   Input,
   PageHeader,
 } from '../components/ui';
@@ -55,17 +55,17 @@ function PasswordField({
           onChange={onChange}
           autoComplete={autoComplete}
           placeholder={placeholder}
-          className="pr-11"
+          className="pr-12"
           required
         />
         <button
           type="button"
           onClick={() => setVisible((current) => !current)}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-500 transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ao/30"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[10px] text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ao"
           aria-label={visible ? `Sembunyikan ${label.toLowerCase()}` : `Tampilkan ${label.toLowerCase()}`}
           aria-pressed={visible}
         >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
         </button>
       </div>
     </Field>
@@ -76,14 +76,14 @@ function Requirement({ met, children }: { met: boolean; children: string }) {
   return (
     <li
       className={clsx(
-        'flex items-center gap-2 text-[11px] font-medium',
-        met ? 'text-emerald-700' : 'text-slate-500',
+        'flex items-center gap-2 text-[12.5px] font-medium',
+        met ? 'text-jade-text' : 'text-muted',
       )}
     >
       {met ? (
-        <CheckCircle2 className="size-3.5 shrink-0" />
+        <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
       ) : (
-        <Circle className="size-3.5 shrink-0 text-slate-300" />
+        <Circle className="size-4 shrink-0 text-faint" aria-hidden="true" />
       )}
       {children}
     </li>
@@ -164,14 +164,14 @@ export function AccountPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <PageHeader
         back={
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-ink"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
           >
-            <ArrowLeft className="size-3.5" />
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
             Dashboard
           </Link>
         }
@@ -179,85 +179,70 @@ export function AccountPage() {
         description="Kelola identitas dan password akun yang dipakai untuk masuk ke ruang kerja turnamen."
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
-        <Card className="p-5 sm:p-6">
-          <div className="flex items-center gap-4">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
+        <Card className="overflow-hidden p-0">
+          <div className="flex items-center gap-4 p-5 sm:p-6">
             <Avatar name={user.name} size="lg" />
             <div className="min-w-0 flex-1">
-              <h2 className="break-words font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+              <h2 className="break-words font-display text-[28px] font-semibold uppercase leading-none text-fg">
                 {user.name}
               </h2>
-              <Badge tone={user.role === 'admin' ? 'red' : 'blue'} className="mt-2">
+              <Badge tone={user.role === 'admin' ? 'red' : 'blue'} className="mt-2.5">
                 {roleLabel}
               </Badge>
             </div>
           </div>
 
-          <Divider className="my-5" />
-
-          <dl className="space-y-4">
-            <div className="flex items-start gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500">
-                <Mail className="size-4" />
-              </span>
+          <dl className="border-t border-line">
+            <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
+              <Mail className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                  Email
-                </dt>
-                <dd className="mt-0.5 break-all text-[13px] font-semibold text-ink">{user.email}</dd>
+                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">Email</dt>
+                <dd className="mt-1 break-all text-[13.5px] font-semibold text-fg">{user.email}</dd>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500">
-                <UserRound className="size-4" />
-              </span>
+            <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
+              <UserRound className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                  Peran
-                </dt>
-                <dd className="mt-0.5 text-[13px] font-semibold text-ink">{roleLabel}</dd>
+                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">Peran</dt>
+                <dd className="mt-1 text-[13.5px] font-semibold text-fg">{roleLabel}</dd>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
-                <ShieldCheck className="size-4" />
-              </span>
+            <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-jade-text" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-                  Status sesi
-                </dt>
-                <dd className="mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700">
-                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">Status sesi</dt>
+                <dd className="mt-1 flex items-center gap-2 text-[13.5px] font-semibold text-jade-text">
+                  <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" />
                   Aktif
                 </dd>
               </div>
             </div>
           </dl>
 
-          <div className="mt-6 flex gap-2.5 rounded-xl border border-line/70 bg-paper-soft px-3.5 py-3">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-            <p className="text-[11px] leading-relaxed text-slate-500">
+          <div className="border-t border-line bg-surface-2 px-5 py-4 sm:px-6">
+            <p className="text-[12.5px] leading-relaxed text-muted">
               Password disimpan sebagai hash bcrypt dan tidak bisa dilihat kembali dari database.
             </p>
           </div>
         </Card>
 
-        <Card className="p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-50 text-aka">
-              <KeyRound className="size-5" />
+        <Card className="p-5 sm:p-7">
+          <div className="flex items-start gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-aka-soft text-aka-ink">
+              <KeyRound className="size-5" aria-hidden="true" />
             </span>
-            <div>
-              <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-ink">
+            <div className="min-w-0">
+              <h2 className="font-display text-[28px] font-semibold uppercase leading-none text-fg">
                 Ganti password
               </h2>
-              <p className="mt-1 text-sm leading-relaxed text-slate-500">
+              <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
                 Masukkan password saat ini, lalu tentukan password baru untuk akun Anda.
               </p>
             </div>
           </div>
 
-          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+          <form onSubmit={onSubmit} className="mt-7 space-y-5">
             <PasswordField
               id="current-password"
               label="Password saat ini"
@@ -286,11 +271,11 @@ export function AccountPage() {
               />
             </div>
 
-            <div className="rounded-xl border border-line bg-paper-soft px-4 py-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+            <div className="rounded-[12px] border border-line bg-surface-2 px-4 py-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                 Ketentuan password
               </p>
-              <ul className="mt-2 space-y-1.5">
+              <ul className="mt-2.5 space-y-2">
                 {requirements.map((requirement) => (
                   <Requirement key={requirement.label} met={requirement.met}>
                     {requirement.label}
@@ -299,28 +284,19 @@ export function AccountPage() {
               </ul>
             </div>
 
-            {error ? (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-[12px] font-medium leading-relaxed text-red-700"
-              >
-                {error}
-              </div>
-            ) : null}
+            {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
 
-            <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11px] leading-relaxed text-slate-500">
+            <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[12px] leading-relaxed text-muted">
                 Sesi ini tetap aktif setelah password diubah.
               </p>
               <Button
                 type="submit"
                 loading={submitting}
                 className="w-full sm:w-auto"
-                disabled={
-                  !form.currentPassword || !form.newPassword || !form.confirmPassword
-                }
+                disabled={!form.currentPassword || !form.newPassword || !form.confirmPassword}
               >
-                <KeyRound className="size-4" />
+                <KeyRound className="size-4" aria-hidden="true" />
                 Simpan password baru
               </Button>
             </div>

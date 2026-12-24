@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, KeyRound, LayoutGrid, MonitorPlay, ShieldCheck, Wifi } from 'lucide-react';
+import { ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Brand } from '../components/Brand';
-import { Button, Field, Input } from '../components/ui';
+import { Button, Field, InlineAlert, Input } from '../components/ui';
+
+const FLOW = [
+  { step: '01', title: 'Undian', text: 'Peserta, bye, dan kontingen tersusun otomatis.' },
+  { step: '02', title: 'Ring', text: 'Operator menjalankan skor dari desktop tatami.' },
+  { step: '03', title: 'Hasil', text: 'Bagan, medali, dan halaman live diperbarui.' },
+];
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -36,85 +42,86 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-      <section className="corner-marks relative hidden overflow-hidden bg-ink px-10 py-10 text-white lg:flex lg:flex-col xl:px-14">
-        <div className="absolute inset-0 texture-weave opacity-90" />
-
+    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+      <section className="relative hidden overflow-hidden bg-ink px-10 py-10 text-white lg:flex lg:flex-col xl:px-16">
         <div className="relative z-10">
           <Brand />
         </div>
 
-        <div className="relative z-10 my-auto max-w-[560px] py-12">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/65">
-            <span className="size-1.5 bg-aka" />
-            Manajemen turnamen karate
-          </p>
-          <h1 className="display-title text-[64px] leading-[0.88] xl:text-[80px]">
+        <div className="relative z-10 my-auto max-w-[620px] py-12">
+          <h1 className="display-title text-[72px] leading-[0.88] xl:text-[92px]">
             Satu tatami.
             <br />
             <span className="text-white/35">Satu sistem.</span>
           </h1>
-          <p className="mt-6 max-w-md text-[14px] leading-relaxed text-white/70">
-            Dari undian bagan, papan skor ring, sampai hasil live untuk penonton — semua bergerak
+          <p className="mt-7 max-w-md text-[15px] leading-relaxed text-white/70">
+            Dari undian bagan, papan skor ring, sampai hasil live untuk penonton — semuanya bergerak
             dalam satu alur yang rapi.
           </p>
 
-          <div className="mt-8 grid gap-2.5 sm:grid-cols-2">
-            {[
-              { icon: LayoutGrid, title: 'Undian otomatis', text: 'Bye ke unggulan, kontingen dipisah.' },
-              { icon: MonitorPlay, title: 'Papan skor desktop', text: 'Operator ring + layar tatami.' },
-              { icon: Wifi, title: 'Sinkronisasi hasil', text: 'Hasil masuk ke bagan & live page.' },
-              { icon: ShieldCheck, title: 'Data terkunci', text: 'Bagan terbit tidak berubah diam-diam.' },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-4"
-                >
-                  <Icon className="size-4 text-aka" />
-                  <p className="mt-2.5 text-[13px] font-semibold text-white">{item.title}</p>
-                  <p className="mt-0.5 text-[12px] leading-relaxed text-white/60">{item.text}</p>
-                </div>
-              );
-            })}
-          </div>
+          <ol className="mt-10 grid gap-px overflow-hidden rounded-[14px] border border-white/12 bg-white/12 sm:grid-cols-3">
+            {FLOW.map((item) => (
+              <li key={item.step} className="bg-ink p-4 xl:p-5">
+                <span className="font-display text-[13px] font-semibold tracking-[0.14em] text-aka-bright tnum">
+                  {item.step}
+                </span>
+                <p className="mt-2 font-display text-[24px] font-semibold uppercase leading-none tracking-[0.03em] text-white">
+                  {item.title}
+                </p>
+                <p className="mt-2 text-[12px] leading-relaxed text-white/60">{item.text}</p>
+              </li>
+            ))}
+          </ol>
+
+          <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-[12px] text-white/60">
+            <li className="inline-flex items-center gap-2">
+              <CheckCircle2 className="size-4 text-jade-bright" aria-hidden="true" />
+              Undian otomatis
+            </li>
+            <li className="inline-flex items-center gap-2">
+              <CheckCircle2 className="size-4 text-jade-bright" aria-hidden="true" />
+              Papan skor desktop
+            </li>
+            <li className="inline-flex items-center gap-2">
+              <CheckCircle2 className="size-4 text-jade-bright" aria-hidden="true" />
+              Bagan terkunci setelah terbit
+            </li>
+          </ul>
         </div>
 
-        <div className="relative z-10 flex items-end justify-between gap-6">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-white/55">
-            Tatami Arena · 2026
-          </p>
-          <svg viewBox="0 0 260 90" className="h-20 w-64 text-white/20" aria-hidden="true">
-            <path d="M10 20h40v50H10zM50 20h40v50H50zM90 20h40v50H90z" fill="none" stroke="currentColor" />
-            <path d="M130 20h40v50h-40zM170 20h40v50h-40z" fill="none" stroke="currentColor" />
-            <path d="M50 45h40M90 45h40M130 45h40M170 45h40" stroke="currentColor" />
-            <circle cx="240" cy="45" r="12" fill="none" stroke="#d93a2b" strokeWidth="2" />
-            <circle cx="240" cy="45" r="4" fill="#d93a2b" />
-          </svg>
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-white/45">Tatami Arena © 2026</p>
+          <Link to="/live" className="text-[12px] font-semibold text-white/70 transition-colors hover:text-white">
+            Buka halaman live publik →
+          </Link>
         </div>
       </section>
 
-      <section className="flex min-h-dvh items-center justify-center px-5 py-10 sm:px-8">
-        <div className="w-full max-w-[420px]">
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-3 lg:hidden">
+      <section className="flex min-h-dvh items-center justify-center px-5 py-10 sm:px-8 lg:py-12">
+        <div className="w-full max-w-[430px]">
+          <div className="mb-9 flex flex-wrap items-center justify-between gap-3 lg:hidden">
             <Brand tone="dark" />
-            <Link to="/live" className="text-[11px] font-semibold text-slate-500 hover:text-ink">
+            <Link
+              to="/live"
+              className="inline-flex min-h-10 items-center rounded-lg px-2 text-[12px] font-semibold text-muted transition-colors hover:text-fg"
+            >
               Live publik
             </Link>
           </div>
 
           <div className="mb-7">
-            <p className="eyebrow">Ruang kerja panitia</p>
-            <h2 className="display-title mt-2 text-4xl text-ink">Masuk ke arena</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Ruang kerja panitia</p>
+            <h2 className="display-title mt-2 text-[44px] leading-[0.95] text-fg sm:text-[52px]">
+              Masuk ke arena
+            </h2>
+            <p className="measure mt-3 text-sm leading-relaxed text-muted">
               Kelola undian, peserta, jadwal, dan hasil turnamen dari satu tempat.
             </p>
           </div>
 
           <form
             onSubmit={onSubmit}
-            className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-[0_24px_60px_-38px_rgba(13,18,24,0.45)]"
+            className="space-y-4 rounded-[18px] border border-line bg-surface p-5 shadow-[0_2px_4px_rgba(16,22,29,0.03),0_28px_60px_-38px_rgba(16,22,29,0.4)] sm:p-6"
           >
             <Field label="Email" htmlFor="email">
               <Input
@@ -132,22 +139,18 @@ export function LoginPage() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
-                placeholder="••••••••"
+                placeholder="Masukkan password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
               />
             </Field>
 
-            {error ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-[12px] font-medium leading-relaxed text-red-700">
-                {error}
-              </div>
-            ) : null}
+            {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
 
             <Button type="submit" size="lg" className="w-full" loading={submitting}>
               Masuk ke dashboard
-              <ArrowRight className="size-4" />
+              {!submitting ? <ArrowRight className="size-4" aria-hidden="true" /> : null}
             </Button>
 
             {import.meta.env.DEV ? (
@@ -158,20 +161,20 @@ export function LoginPage() {
                   setPassword('admin123');
                   setError(null);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-paper-soft px-3 py-2.5 text-[11px] font-semibold text-slate-500 transition-colors duration-150 hover:border-slate-300 hover:text-ink"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-line-strong bg-surface-2 px-3 text-[12px] font-semibold text-muted-strong transition-colors duration-150 hover:border-muted hover:text-fg"
               >
-                <KeyRound className="size-3.5" />
+                <KeyRound className="size-3.5" aria-hidden="true" />
                 Gunakan akun demo
               </button>
             ) : null}
           </form>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-slate-500">
-            <Link to="/live" className="font-semibold text-ink hover:text-aka">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[12px] text-muted">
+            <Link to="/live" className="inline-flex min-h-10 items-center font-semibold text-fg transition-colors hover:text-aka-text">
               Lihat halaman live →
             </Link>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5 text-emerald-600" />
+              <ShieldCheck className="size-3.5 text-jade-text" aria-hidden="true" />
               Sesi aman
             </span>
           </div>

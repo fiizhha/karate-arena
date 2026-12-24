@@ -19,9 +19,10 @@ import {
   Button,
   Divider,
   Field,
+  InlineAlert,
   Input,
+  LoadingPanel,
   Modal,
-  Spinner,
   Tabs,
   buttonClass,
 } from './ui';
@@ -192,13 +193,13 @@ export function BracketSheetDialog({
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-3">
           <FileSheetMark />
           <div className="min-w-0">
-            <p className="eyebrow">Integrasi spreadsheet</p>
-            <p className="break-words text-sm font-semibold text-ink">
+            <p className="break-words text-[14px] font-semibold leading-snug text-fg">
               {configured ? 'Web App siap menerima bagan' : 'Belum terhubung ke spreadsheet'}
             </p>
+            <p className="mt-0.5 text-[12px] text-muted">Integrasi spreadsheet panitia</p>
           </div>
         </div>
         <Badge tone={configured ? 'green' : 'amber'}>
@@ -207,11 +208,10 @@ export function BracketSheetDialog({
       </div>
 
       {!isAdmin ? (
-        <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] leading-relaxed text-amber-800">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0" />
+        <InlineAlert tone="warning" className="mt-4">
           Hanya admin yang dapat mengubah integrasi Google Sheets. Hubungi admin untuk menyiapkan
           koneksi ini.
-        </div>
+        </InlineAlert>
       ) : null}
 
       <div className="mt-4">
@@ -229,20 +229,18 @@ export function BracketSheetDialog({
       {tab === 'koneksi' ? (
         <div className="mt-4 space-y-4">
           {configQuery.isLoading ? (
-            <div className="grid place-items-center rounded-2xl border border-line bg-white py-12">
-              <Spinner className="size-6" />
-            </div>
+            <LoadingPanel label="Memuat pengaturan integrasi" rows={3} />
           ) : configQuery.isError ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-[12px] text-red-700">
-              {formatApiError(configQuery.error)}
+            <InlineAlert tone="danger" title="Pengaturan gagal dimuat">
+              <p className="break-words">{formatApiError(configQuery.error)}</p>
               <button
                 type="button"
                 onClick={() => void configQuery.refetch()}
-                className="ml-2 font-semibold underline"
+                className="mt-1.5 font-semibold underline underline-offset-2"
               >
                 Coba lagi
               </button>
-            </div>
+            </InlineAlert>
           ) : (
             <>
               <Field
@@ -303,28 +301,22 @@ export function BracketSheetDialog({
                 </div>
               </Field>
 
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper-soft p-3">
-                <KeyRound className="size-4 text-slate-400" />
-                <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-slate-500">
+              <div className="flex items-start gap-2.5 rounded-[12px] border border-line bg-surface-2 p-3.5">
+                <KeyRound className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+                <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-muted">
                   Token dikirim ke Web App untuk mencegah orang lain menulis ke spreadsheet Anda.
                   Jangan bagikan URL Web App tanpa token.
                 </p>
               </div>
 
               {testResult ? (
-                <div
-                  className={
-                    testResult.ok
-                      ? 'rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[12px] font-medium text-emerald-800'
-                      : 'rounded-xl border border-red-200 bg-red-50 p-3 text-[12px] font-medium text-red-700'
-                  }
-                >
+                <InlineAlert tone={testResult.ok ? 'success' : 'danger'}>
                   {testResult.message}
-                </div>
+                </InlineAlert>
               ) : null}
 
               {lastExport ? (
-                <p className="text-[12px] text-slate-500">
+                <p className="text-[12px] text-muted tnum">
                   Export terakhir: {new Date(lastExport).toLocaleString('id-ID')}
                 </p>
               ) : null}
@@ -344,46 +336,48 @@ export function BracketSheetDialog({
         </div>
       ) : (
         <div className="mt-4 space-y-4">
-          <div className="rounded-2xl border border-line bg-white p-4">
-            <h3 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
+          <div className="panel-flat p-4 sm:p-5">
+            <h3 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
               Pasang sekali di spreadsheet panitia
             </h3>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-[12px] leading-relaxed text-slate-600">
+            <ol className="mt-4 list-decimal space-y-2 pl-5 text-[12.5px] leading-relaxed text-muted">
               <li>
-                Buka spreadsheet panitia → <strong>Ekstensi</strong> → <strong>Apps Script</strong>.
+                Buka spreadsheet panitia → <strong className="text-fg">Ekstensi</strong> →{' '}
+                <strong className="text-fg">Apps Script</strong>.
               </li>
               <li>
-                Hapus isi <code className="rounded bg-slate-100 px-1">Code.gs</code>, lalu tempel
+                Hapus isi <code className="rounded-[5px] border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-fg">Code.gs</code>, lalu tempel
                 skrip di bawah.
               </li>
               <li>
-                Klik <strong>Deploy</strong> → <strong>Deployment baru</strong> → jenis{' '}
-                <strong>Aplikasi web</strong>.
+                Klik <strong className="text-fg">Deploy</strong> →{' '}
+                <strong className="text-fg">Deployment baru</strong> → jenis{' '}
+                <strong className="text-fg">Aplikasi web</strong>.
               </li>
               <li>
-                Pilih <strong>Jalankan sebagai: Saya</strong> dan{' '}
-                <strong>Siapa yang memiliki akses: Siapa saja</strong>.
+                Pilih <strong className="text-fg">Jalankan sebagai: Saya</strong> dan{' '}
+                <strong className="text-fg">Siapa yang memiliki akses: Siapa saja</strong>.
               </li>
               <li>Setujui izin, lalu salin URL yang berakhiran /exec.</li>
               <li>
-                Tempel URL itu di tab <strong>Koneksi</strong>, klik{' '}
-                <strong>Simpan & tes koneksi</strong>.
+                Tempel URL itu di tab <strong className="text-fg">Koneksi</strong>, klik{' '}
+                <strong className="text-fg">Simpan & tes koneksi</strong>.
               </li>
             </ol>
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] leading-relaxed text-amber-800">
+            <InlineAlert tone="warning" className="mt-4">
               Akses <strong>Siapa saja</strong> diperlukan karena server Tatami Arena yang mengirim
               bagan, bukan browser Anda. Token pada skrip tetap melindungi spreadsheet.
-            </div>
+            </InlineAlert>
           </div>
 
           {isAdmin ? (
-            <div className="overflow-hidden rounded-2xl border border-line bg-ink">
+            <div className="overflow-hidden rounded-[14px] border border-line bg-night-panel">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
+                <div className="min-w-0">
+                  <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.08em] text-white/75">
                     Code.gs
                   </p>
-                  <p className="mt-0.5 text-[12px] text-white/70">
+                  <p className="mt-0.5 break-words text-[12px] text-white/65">
                     Token sudah disisipkan otomatis dari kolom Koneksi.
                   </p>
                 </div>
@@ -396,22 +390,22 @@ export function BracketSheetDialog({
                   Salin skrip
                 </Button>
               </div>
-              <pre className="max-h-[360px] overflow-auto p-4 text-[11.5px] leading-relaxed text-slate-200">
+              <pre className="max-h-[360px] overflow-auto p-4 font-mono text-[11.5px] leading-relaxed text-white/85">
                 <code>{scriptWithToken}</code>
               </pre>
             </div>
           ) : (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] leading-relaxed text-amber-800">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0" />
+            <InlineAlert tone="warning">
+              <ShieldCheck className="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />
               Skrip Apps Script dan token hanya ditampilkan untuk admin. Minta admin memasang
               integrasi ini sekali di spreadsheet panitia.
-            </div>
+            </InlineAlert>
           )}
         </div>
       )}
 
       <Divider className="mt-5" />
-      <p className="mt-3 text-[12px] leading-relaxed text-slate-500">
+      <p className="mt-3 text-[12px] leading-relaxed text-muted">
         Setiap nomor pertandingan diekspor ke tabnya sendiri. Nama tab mengikuti nama nomor, dan
         tab lama dengan nama yang sama akan diperbarui. Format mengikuti contoh panitia: blok merah
         AKAK, blok biru AO, garis bagan, kolom juara, dan tabel medali.
@@ -422,8 +416,8 @@ export function BracketSheetDialog({
 
 function FileSheetMark() {
   return (
-    <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100">
-      <Sheet className="size-5" />
+    <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-jade-line bg-jade-soft text-jade-ink">
+      <Sheet className="size-5" aria-hidden="true" />
     </span>
   );
 }

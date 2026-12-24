@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { formatDate } from '@karate/core';
 import { api } from '../lib/api';
 import type { Competition } from '../lib/types';
-import { Avatar, Badge, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import { EmptyState, Input, LoadingPanel, PageHeader } from '../components/ui';
 import { EventStatusBadge } from '../components/StatusBadge';
 
 export function AthletesDirectoryPage() {
@@ -32,96 +32,96 @@ export function AthletesDirectoryPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <PageHeader
-        eyebrow={
+        back={
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-ink"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
           >
-            <ArrowLeft className="size-3.5" /> Dashboard
+            <ArrowLeft className="size-3.5" aria-hidden="true" /> Dashboard
           </Link>
         }
         title="Database atlet"
         description="Atlet tersimpan per kompetisi. Pilih kompetisi untuk mengelola data atlet, kontingen, dan pendaftaran nomor."
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:min-w-[240px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div className="panel-flat flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Cari kompetisi..."
-            className="pl-9"
+            className="pl-10"
+            aria-label="Cari kompetisi"
           />
         </div>
-        <Badge tone="blue" className="self-start sm:self-auto">
-          <Users className="size-3" /> {totalAthletes} atlet terdaftar
-        </Badge>
+        <div className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-line bg-surface-2 px-3.5 sm:min-w-[210px]">
+          <Users className="size-4 shrink-0 text-ao-text" aria-hidden="true" />
+          <span className="text-[15px] font-semibold text-fg tnum">{totalAthletes}</span>
+          <span className="text-[12px] text-muted">atlet terdaftar</span>
+        </div>
       </div>
 
       {isLoading ? (
-        <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
-          <Spinner className="size-8" />
-        </div>
+        <LoadingPanel label="Memuat database atlet" rows={3} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="Belum ada kompetisi"
-          description="Buat kompetisi terlebih dahulu, lalu tambahkan atau impor atlet."
+          title={competitions.length === 0 ? 'Belum ada kompetisi' : 'Kompetisi tidak ditemukan'}
+          description={
+            competitions.length === 0
+              ? 'Buat kompetisi terlebih dahulu, lalu tambahkan atau impor atlet.'
+              : 'Coba kata kunci lain untuk menemukan kompetisi.'
+          }
         />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {filtered.map((competition) => (
-            <Card key={competition.id} className="min-w-0 p-4 transition hover:border-line-strong">
-              <Link
-                to={`/kompetisi/${competition.id}?tab=peserta`}
-                className="group flex min-w-0 items-start gap-3"
-              >
-                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-white">
-                  <Users className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <EventStatusBadge status={competition.status} />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                      {formatDate(competition.startDate)}
+        <>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">
+            {filtered.length} kompetisi
+          </p>
+          <ul className="grid gap-3">
+            {filtered.map((competition) => (
+              <li key={competition.id}>
+                <Link
+                  to={`/kompetisi/${competition.id}?tab=peserta`}
+                  className="card-surface group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-4 transition-[border-color,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-line-strong sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:p-5"
+                >
+                  <span className="hidden flex-col border-r border-line pr-5 sm:flex">
+                    <span className="font-display text-[40px] font-semibold leading-none text-fg tnum">
+                      {competition.athleteCount ?? 0}
                     </span>
-                  </span>
-                  <span className="mt-1 block break-words font-display text-xl font-semibold uppercase tracking-wide text-ink">
-                    {competition.name}
-                  </span>
-                  <span className="mt-0.5 block break-words text-[11px] text-slate-500">
-                    {competition.venue ?? 'Venue belum diisi'} • {competition.city ?? '—'}
-                  </span>
-                  <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
-                    <span>
-                      <strong className="font-display text-base text-ink">
-                        {competition.athleteCount ?? 0}
-                      </strong>{' '}
+                    <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                       atlet
                     </span>
-                    <span>
-                      <strong className="font-display text-base text-ink">
-                        {competition.eventCount ?? 0}
-                      </strong>{' '}
-                      nomor
+                  </span>
+
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <EventStatusBadge status={competition.status} />
+                      <span className="text-[11.5px] text-muted">{formatDate(competition.startDate)}</span>
+                      <span className="text-[11.5px] text-muted sm:hidden">
+                        · {competition.athleteCount ?? 0} atlet
+                      </span>
+                    </span>
+                    <span className="mt-2 block break-words font-display text-[25px] font-semibold uppercase leading-[1.05] text-fg">
+                      {competition.name}
+                    </span>
+                    <span className="mt-1 block break-words text-[12.5px] text-muted">
+                      {competition.venue ?? 'Venue belum diisi'} · {competition.city ?? 'Kota belum diisi'}
+                      <span className="hidden sm:inline"> · {competition.eventCount ?? 0} nomor</span>
                     </span>
                   </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-2 self-center">
-                  <span className="hidden sm:flex -space-x-2">
-                    {['A', 'B', 'C'].map((letter) => (
-                      <Avatar key={letter} name={letter} size="sm" />
-                    ))}
+
+                  <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-line bg-surface-2 text-muted transition-colors duration-150 group-hover:border-ink group-hover:bg-ink group-hover:text-white">
+                    <ChevronRight className="size-4" aria-hidden="true" />
                   </span>
-                  <ChevronRight className="size-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-ink" />
-                </span>
-              </Link>
-            </Card>
-          ))}
-        </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

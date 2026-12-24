@@ -5,13 +5,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Download,
   FileSpreadsheet,
   FileUp,
   Link2,
   RotateCcw,
-  Sparkles,
   Table2,
   UploadCloud,
   Users,
@@ -33,9 +33,10 @@ import {
   Divider,
   EmptyState,
   Field,
+  InlineAlert,
   Input,
+  LoadingPanel,
   PageHeader,
-  Spinner,
   Tabs,
   buttonClass,
 } from '../components/ui';
@@ -202,98 +203,115 @@ export function ImportPage() {
     setNames({});
   };
 
+  const steps = [
+    { label: 'Sumber data', done: Boolean(result) },
+    { label: 'Pratinjau', done: Boolean(result) && !committed },
+    { label: 'Tersimpan', done: Boolean(committed) },
+  ];
+  const currentStep = committed ? 3 : result ? 1 : 0;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <PageHeader
         back={
           <Link
             to={`/kompetisi/${competitionId}`}
-            className="inline-flex max-w-full items-start gap-1.5 text-left text-[11px] font-semibold text-slate-500 hover:text-ink"
+            className="inline-flex min-h-9 max-w-full items-start gap-1.5 rounded-md py-1.5 text-left text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
           >
-            <ArrowLeft className="mt-0.5 size-3.5 shrink-0" />
+            <ArrowLeft className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 break-words">{competition?.name ?? 'Kompetisi'}</span>
           </Link>
         }
-        eyebrow="Impor peserta"
-        title="Tarik data dari spreadsheet"
-        description="Unduh template siap isi, tempel tautan Google Sheets publik, atau unggah file XLSX/CSV. Sistem membaca nama nomor, tatami, disiplin, gender, kelas berat, dan daftar atlet secara otomatis — termasuk formulir pendaftaran per kontingen/dojo."
+        title="Impor peserta"
+        description="Unduh template siap isi, tempel tautan Google Sheets publik, atau unggah file XLSX/CSV. Sistem membaca nama nomor, tatami, disiplin, gender, kelas berat, dan daftar atlet secara otomatis, termasuk formulir pendaftaran per kontingen/dojo."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <a
               href={apiUrl('/import/template')}
               download="template-impor-tatami-arena.xlsx"
-              className={buttonClass('secondary', 'sm')}
+              className={buttonClass('secondary', 'md')}
             >
-              <Download className="size-3.5" /> Template XLSX
+              <Download className="size-4" aria-hidden="true" /> Template XLSX
             </a>
             {result ? (
               <Button variant="secondary" icon={RotateCcw} onClick={reset}>
                 Mulai ulang
               </Button>
             ) : null}
-          </div>
+          </>
         }
       />
 
-      <ol className="flex flex-wrap items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.14em]">
-        {[
-          { label: 'Sumber data', done: Boolean(result) },
-          { label: 'Pratinjau', done: Boolean(result) && !committed },
-          { label: 'Tersimpan', done: Boolean(committed) },
-        ].map((step, index) => (
-          <li key={step.label} className="flex items-center gap-2">
-            <span
-              className={clsx(
-                'grid size-6 place-items-center rounded-full',
-                step.done ? 'bg-emerald-600 text-white' : 'bg-white text-slate-400 ring-1 ring-line',
-              )}
-            >
-              {step.done ? <CheckCircle2 className="size-3.5" /> : index + 1}
-            </span>
-            <span className={step.done ? 'text-ink' : 'text-slate-400'}>{step.label}</span>
-            {index < 2 ? <span className="mx-1 h-px w-6 bg-line" /> : null}
-          </li>
-        ))}
+      <ol className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Tahap impor">
+        {steps.map((step, index) => {
+          const active = index === currentStep;
+          return (
+            <li key={step.label} className="flex items-center gap-3">
+              <span
+                className={clsx(
+                  'inline-flex items-center gap-2 text-[12.5px] font-semibold',
+                  step.done || active ? 'text-fg' : 'text-faint',
+                )}
+                aria-current={active ? 'step' : undefined}
+              >
+                <span
+                  className={clsx(
+                    'grid size-6 place-items-center rounded-full border text-[11px] font-bold tnum',
+                    step.done
+                      ? 'border-jade bg-jade text-white'
+                      : active
+                        ? 'border-fg bg-fg text-canvas'
+                        : 'border-line bg-surface text-faint',
+                  )}
+                >
+                  {step.done ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}
+                </span>
+                {step.label}
+              </span>
+              {index < steps.length - 1 ? <span className="h-px w-8 bg-line-strong" aria-hidden="true" /> : null}
+            </li>
+          );
+        })}
       </ol>
 
       {committed ? (
-        <Card className="relative overflow-hidden p-6 sm:p-8">
-            <div className="relative max-w-2xl">
-            <span className="grid size-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
-              <CheckCircle2 className="size-6" />
+        <Card className="p-6 sm:p-8">
+          <div className="max-w-2xl">
+            <span className="grid size-12 place-items-center rounded-[12px] border border-jade-line bg-jade-soft text-jade-ink">
+              <CheckCircle2 className="size-6" aria-hidden="true" />
             </span>
-            <h2 className="mt-4 font-display text-3xl font-semibold uppercase tracking-wide text-ink">
+            <h2 className="mt-4 font-display text-[34px] font-semibold uppercase leading-none text-fg">
               Impor selesai
             </h2>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-600">
-              Data sudah masuk ke kompetisi <strong>{competition?.name}</strong>. Nomor baru siap
-              diundi, peserta bisa ditambah dari database atlet.
+            <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+              Data sudah masuk ke kompetisi <strong className="font-semibold text-fg">{competition?.name}</strong>. Nomor
+              baru siap diundi, peserta bisa ditambah dari database atlet.
             </p>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-line bg-line lg:grid-cols-4">
               {[
                 { label: 'Nomor baru', value: committed.eventsCreated },
                 { label: 'Nomor diperbarui', value: committed.eventsUpdated },
                 { label: 'Atlet baru', value: committed.athletesCreated },
                 { label: 'Pendaftaran', value: committed.entriesCreated },
               ].map((item) => (
-                <div key={item.label} className="rounded-xl border border-line bg-paper-soft/55 p-3">
-                  <p className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                <div key={item.label} className="bg-surface-2 p-4">
+                  <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
                     {item.label}
-                  </p>
-                  <p className="mt-0.5 font-display text-2xl font-semibold text-ink">
+                  </dt>
+                  <dd className="mt-1.5 font-display text-[32px] font-semibold leading-none text-fg tnum">
                     {item.value}
-                  </p>
+                  </dd>
                 </div>
               ))}
-            </div>
+            </dl>
             {committed.skipped > 0 ? (
-              <p className="mt-3 text-[11px] text-slate-500">
+              <p className="mt-3 text-[12px] text-muted">
                 {committed.skipped} baris dilewati karena duplikat atau tidak lengkap.
               </p>
             ) : null}
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div className="mt-6 flex flex-wrap gap-2.5">
               <Button onClick={() => navigate(`/kompetisi/${competitionId}?tab=nomor`)}>
-                Buka daftar nomor <ArrowRight className="size-4" />
+                Buka daftar nomor <ArrowRight className="size-4" aria-hidden="true" />
               </Button>
               <Button variant="secondary" onClick={reset} icon={FileUp}>
                 Impor lagi
@@ -302,13 +320,15 @@ export function ImportPage() {
           </div>
         </Card>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,330px)]">
           <div className="min-w-0 space-y-5">
-            <Card className="p-5">
+            <Card className="p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="eyebrow">Langkah 1</p>
-                  <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 font-display text-[17px] font-semibold text-fg tnum">
+                    1
+                  </span>
+                  <h2 className="font-display text-[27px] font-semibold uppercase leading-none text-fg">
                     Sumber data
                   </h2>
                 </div>
@@ -320,11 +340,12 @@ export function ImportPage() {
                   value={mode}
                   onChange={(value) => setMode(value as SourceMode)}
                   variant="pills"
+                  ariaLabel="Jenis sumber data"
                 />
               </div>
 
               {mode === 'url' ? (
-                <div className="mt-4 space-y-3">
+                <div className="mt-5">
                   <Field
                     label="Tautan Google Sheets publik"
                     htmlFor="import-url"
@@ -332,13 +353,16 @@ export function ImportPage() {
                   >
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <div className="relative flex-1">
-                        <Link2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                        <Link2
+                          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint"
+                          aria-hidden="true"
+                        />
                         <Input
                           id="import-url"
                           value={url}
                           onChange={(event) => setUrl(event.target.value)}
                           placeholder="https://docs.google.com/spreadsheets/d/..."
-                          className="pl-9"
+                          className="pl-10"
                         />
                       </div>
                       <Button
@@ -346,6 +370,7 @@ export function ImportPage() {
                         loading={previewMutation.isPending}
                         disabled={!url.trim().startsWith('http')}
                         onClick={() => previewMutation.mutate()}
+                        className="sm:self-start"
                       >
                         Baca data
                       </Button>
@@ -353,7 +378,7 @@ export function ImportPage() {
                   </Field>
                 </div>
               ) : (
-                <div className="mt-4 space-y-3">
+                <div className="mt-5 space-y-3">
                   <label
                     onDragOver={(event) => {
                       event.preventDefault();
@@ -366,10 +391,10 @@ export function ImportPage() {
                       onFiles(event.dataTransfer.files);
                     }}
                     className={clsx(
-                      'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition',
+                      'flex cursor-pointer flex-col items-center justify-center rounded-[14px] border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:border-ao',
                       dragging
-                        ? 'border-ao bg-blue-50'
-                        : 'border-line bg-paper-soft hover:border-slate-300 hover:bg-white',
+                        ? 'border-ao bg-ao-soft'
+                        : 'border-line-strong bg-surface-2 hover:border-muted hover:bg-surface-3',
                     )}
                   >
                     <input
@@ -378,14 +403,14 @@ export function ImportPage() {
                       className="sr-only"
                       onChange={(event) => onFiles(event.target.files)}
                     />
-                    <span className="grid size-12 place-items-center rounded-2xl bg-white text-slate-500 shadow-sm ring-1 ring-line">
-                      <UploadCloud className="size-6" />
+                    <span className="grid size-12 place-items-center rounded-[12px] border border-line bg-surface text-muted">
+                      <UploadCloud className="size-6" aria-hidden="true" />
                     </span>
-                    <p className="mt-3 max-w-full break-all text-[13px] font-semibold text-ink">
+                    <p className="mt-3 max-w-full break-all text-[13.5px] font-semibold text-fg">
                       {file ? file.name : 'Letakkan file di sini atau klik untuk memilih'}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      XLSX, XLS, atau CSV • maksimal 4 MB
+                    <p className="mt-1 text-[12px] text-muted">
+                      XLSX, XLS, atau CSV, maksimal 4 MB
                     </p>
                   </label>
                   <div className="flex justify-end">
@@ -402,45 +427,59 @@ export function ImportPage() {
               )}
             </Card>
 
-            {result ? (
-              <Card className="p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="eyebrow">Langkah 2</p>
-                    <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-ink">
-                      Pratinjau impor
-                    </h2>
-                    <p className="mt-0.5 break-words text-[11px] text-slate-500">
-                      Sumber: {result.source === 'google' ? 'Google Sheets' : result.source === 'xlsx' ? 'File XLSX' : result.source === 'csv' ? 'File CSV' : 'Data baris'}
-                      {result.sheetName ? ` • Sheet "${result.sheetName}"` : ''}
-                    </p>
+            {previewMutation.isPending ? (
+              <LoadingPanel label="Membaca sumber data" rows={4} />
+            ) : result ? (
+              <Card className="p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 font-display text-[17px] font-semibold text-fg tnum">
+                      2
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="font-display text-[27px] font-semibold uppercase leading-none text-fg">
+                        Pratinjau impor
+                      </h2>
+                      <p className="mt-2 break-words text-[12px] text-muted">
+                        Sumber:{' '}
+                        {result.source === 'google'
+                          ? 'Google Sheets'
+                          : result.source === 'xlsx'
+                            ? 'File XLSX'
+                            : result.source === 'csv'
+                              ? 'File CSV'
+                              : 'Data baris'}
+                        {result.sheetName ? `, sheet "${result.sheetName}"` : ''}
+                      </p>
+                    </div>
                   </div>
                   <Badge tone="green">
-                    {selectedCount} nomor • {selectedAthletes} atlet dipilih
+                    {selectedCount} nomor, {selectedAthletes} atlet dipilih
                   </Badge>
                 </div>
 
                 {result.sheets.length > 1 ? (
-                  <div className="mt-4 flex flex-wrap gap-1.5">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {result.sheets.map((sheet) => (
                       <button
                         key={sheet.name}
                         type="button"
                         onClick={() => switchSheet(sheet.name)}
+                        aria-pressed={sheet.name === activeSheetName}
                         className={clsx(
-                          'inline-flex max-w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[11px] font-semibold transition',
+                          'inline-flex max-w-full items-center gap-2 rounded-[10px] border px-3 py-2 text-left text-[12px] font-semibold transition-colors',
                           sheet.name === activeSheetName
-                            ? 'bg-ink text-white'
-                            : 'bg-white text-slate-600 ring-1 ring-line hover:text-ink',
+                            ? 'border-fg bg-fg text-canvas'
+                            : 'border-line bg-surface text-muted-strong hover:border-line-strong hover:text-fg',
                         )}
                       >
                         <span className="min-w-0 break-words">{sheet.name}</span>
                         <span
                           className={clsx(
-                            'rounded-sm px-1.5 py-0.5 text-[9px]',
+                            'rounded-[5px] px-1.5 py-0.5 text-[10.5px] font-bold tnum',
                             sheet.name === activeSheetName
-                              ? 'bg-white/20'
-                              : 'bg-slate-100 text-slate-500',
+                              ? 'bg-canvas/15 text-canvas'
+                              : 'bg-surface-3 text-muted',
                           )}
                         >
                           {sheet.eventCount}
@@ -450,7 +489,7 @@ export function ImportPage() {
                   </div>
                 ) : null}
 
-                <Divider className="my-4" />
+                <Divider className="my-5" />
 
                 {events.length === 0 ? (
                   <EmptyState
@@ -464,95 +503,94 @@ export function ImportPage() {
                     }
                   />
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     {activeSheet?.preview.warnings?.length ? (
-                      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                        <p className="flex items-center gap-2 text-[11px] font-bold text-amber-900">
-                          <AlertTriangle className="size-4" /> Catatan pembacaan
-                        </p>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[10.5px] leading-relaxed text-amber-800">
+                      <InlineAlert tone="warning" title="Catatan pembacaan">
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4">
                           {activeSheet.preview.warnings.slice(0, 5).map((warning) => (
                             <li key={warning}>{warning}</li>
                           ))}
                         </ul>
-                      </div>
+                      </InlineAlert>
                     ) : null}
 
-                    {events.map((event, index) => {
-                      const checked = included[index] !== false;
-                      return (
-                        <div
-                          key={`${event.name}-${index}`}
-                          className={clsx(
-                            'rounded-2xl border p-4 transition',
-                            checked ? 'border-line bg-white' : 'border-line/60 bg-paper-soft opacity-60',
-                          )}
-                        >
-                          <div className="flex items-start gap-3">
-                            <input
-                              type="checkbox"
-                              className="mt-1 size-4 shrink-0 accent-ink"
-                              checked={checked}
-                              onChange={(event_) =>
-                                setIncluded({ ...included, [index]: event_.target.checked })
-                              }
-                              aria-label={`Sertakan ${event.name}`}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <Badge tone={event.discipline === 'kumite' ? 'red' : 'violet'}>
-                                  {disciplineLabel(event.discipline ?? 'kata')}
-                                </Badge>
-                                {event.gender ? (
-                                  <Badge tone="neutral">{genderLabel(event.gender)}</Badge>
-                                ) : null}
-                                {event.ageGroup ? (
-                                  <Badge tone="neutral">{event.ageGroup}</Badge>
-                                ) : null}
-                                {event.weightClass ? (
-                                  <Badge tone="neutral">{event.weightClass}</Badge>
-                                ) : null}
-                                {event.tatami ? (
-                                  <Badge tone="ink">Tatami {event.tatami}</Badge>
-                                ) : (
-                                  <Badge tone="neutral">Tatami menyusul</Badge>
-                                )}
-                                <Badge tone="blue">
-                                  <Users className="size-3" /> {event.athletes.length} atlet
-                                </Badge>
-                              </div>
-                              <Input
-                                value={names[index] ?? event.name}
+                    <div className="divide-y divide-line border-y border-line">
+                      {events.map((event, index) => {
+                        const checked = included[index] !== false;
+                        return (
+                          <div
+                            key={`${event.name}-${index}`}
+                            className={clsx(
+                              'py-4 transition-opacity',
+                              !checked && 'opacity-55',
+                            )}
+                          >
+                            <div className="flex items-start gap-3">
+                              <input
+                                type="checkbox"
+                                className="mt-1 size-[18px] shrink-0 accent-fg"
+                                checked={checked}
                                 onChange={(event_) =>
-                                  setNames({ ...names, [index]: event_.target.value })
+                                  setIncluded({ ...included, [index]: event_.target.checked })
                                 }
-                                className="mt-2 font-semibold"
-                                aria-label="Nama nomor pertandingan"
+                                aria-label={`Sertakan ${event.name}`}
                               />
-                              <div className="mt-2 flex flex-wrap gap-1">
-                                {event.athletes.slice(0, 8).map((athlete, athleteIndex) => (
-                                  <span
-                                    key={`${athlete.name}-${athleteIndex}`}
-                                    className="max-w-full break-words rounded-sm bg-paper px-2 py-0.5 text-[10px] text-slate-600"
-                                    title={athlete.contingent}
-                                  >
-                                    {athlete.name}
-                                  </span>
-                                ))}
-                                {event.athletes.length > 8 ? (
-                                  <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                                    +{event.athletes.length - 8} lainnya
-                                  </span>
-                                ) : null}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Badge tone={event.discipline === 'kumite' ? 'red' : 'violet'}>
+                                    {disciplineLabel(event.discipline ?? 'kata')}
+                                  </Badge>
+                                  {event.gender ? (
+                                    <Badge tone="neutral">{genderLabel(event.gender)}</Badge>
+                                  ) : null}
+                                  {event.ageGroup ? (
+                                    <Badge tone="neutral">{event.ageGroup}</Badge>
+                                  ) : null}
+                                  {event.weightClass ? (
+                                    <Badge tone="neutral">{event.weightClass}</Badge>
+                                  ) : null}
+                                  {event.tatami ? (
+                                    <Badge tone="ink">Tatami {event.tatami}</Badge>
+                                  ) : (
+                                    <Badge tone="neutral">Tatami menyusul</Badge>
+                                  )}
+                                  <Badge tone="blue">
+                                    <Users className="size-3" aria-hidden="true" /> {event.athletes.length} atlet
+                                  </Badge>
+                                </div>
+                                <Input
+                                  value={names[index] ?? event.name}
+                                  onChange={(event_) =>
+                                    setNames({ ...names, [index]: event_.target.value })
+                                  }
+                                  className="mt-2.5 font-semibold"
+                                  aria-label="Nama nomor pertandingan"
+                                />
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {event.athletes.slice(0, 8).map((athlete, athleteIndex) => (
+                                    <span
+                                      key={`${athlete.name}-${athleteIndex}`}
+                                      className="max-w-full break-words rounded-[6px] border border-line bg-surface-2 px-2 py-0.5 text-[11.5px] text-muted-strong"
+                                      title={athlete.contingent}
+                                    >
+                                      {athlete.name}
+                                    </span>
+                                  ))}
+                                  {event.athletes.length > 8 ? (
+                                    <span className="rounded-[6px] bg-surface-3 px-2 py-0.5 text-[11.5px] font-semibold text-muted">
+                                      +{event.athletes.length - 8} lainnya
+                                    </span>
+                                  ) : null}
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper-soft p-4">
-                      <p className="text-[11px] leading-relaxed text-slate-500">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-line bg-surface-2 p-4">
+                      <p className="max-w-md text-[12.5px] leading-relaxed text-muted">
                         Nomor dengan nama yang sama akan digabung. Peserta duplikat dilewati
                         otomatis.
                       </p>
@@ -571,74 +609,104 @@ export function ImportPage() {
             ) : null}
           </div>
 
-          <div className="min-w-0 space-y-4">
+          <aside className="min-w-0 space-y-4">
             <Card className="overflow-hidden p-0">
-              <div className="bg-ink p-5 text-white">
-                <Sparkles className="size-5 text-gold" />
-                <h3 className="mt-2 font-display text-xl font-semibold uppercase tracking-wide">
+              <div className="border-b border-line bg-surface-2 p-5">
+                <h3 className="font-display text-[24px] font-semibold uppercase leading-none text-fg">
                   Format yang didukung
                 </h3>
-                <p className="mt-1 text-[11px] leading-relaxed text-white/55">
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                   Sistem mengenali judul nomor dan blok atlet di bawahnya.
                 </p>
                 <a
                   href={apiUrl('/import/template')}
                   download="template-impor-tatami-arena.xlsx"
-                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-[11px] font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15"
+                  className={buttonClass('secondary', 'sm', 'mt-3')}
                 >
-                  <Download className="size-3.5" /> Unduh template siap isi
+                  <Download className="size-3.5" aria-hidden="true" /> Unduh template siap isi
                 </a>
               </div>
-              <div className="space-y-3 p-4">
+              <ul className="divide-y divide-line">
                 {[
-                  { title: 'Template Tatami Arena', text: 'Kolom NOMOR PERTANDINGAN, TATAMI, DISIPLIN, GENDER, KELOMPOK USIA, KELAS BERAT, NO, NAMA, dan KONTINGEN sudah cocok dengan aplikasi.' },
-                  { title: 'Rekap multi-nomor', text: 'Satu sheet berisi beberapa nomor, masing-masing dengan daftar atlet.' },
-                  { title: 'Satu nomor per sheet', text: 'Nama sheet dipakai sebagai nama nomor jika tidak ada judul.' },
-                  { title: 'Kolom NO / NAMA / KONTINGEN', text: 'Urutan kolom umum peserta juga dikenali.' },
-                  { title: 'Beberapa sheet sekaligus', text: 'Pilih sheet yang ingin diimpor pada pratinjau.' },
+                  {
+                    title: 'Template Tatami Arena',
+                    text: 'Kolom NOMOR PERTANDINGAN, TATAMI, DISIPLIN, GENDER, KELOMPOK USIA, KELAS BERAT, NO, NAMA, dan KONTINGEN sudah cocok dengan aplikasi.',
+                  },
+                  {
+                    title: 'Rekap multi-nomor',
+                    text: 'Satu sheet berisi beberapa nomor, masing-masing dengan daftar atlet.',
+                  },
+                  {
+                    title: 'Satu nomor per sheet',
+                    text: 'Nama sheet dipakai sebagai nama nomor jika tidak ada judul.',
+                  },
+                  {
+                    title: 'Kolom NO / NAMA / KONTINGEN',
+                    text: 'Urutan kolom umum peserta juga dikenali.',
+                  },
+                  {
+                    title: 'Beberapa sheet sekaligus',
+                    text: 'Pilih sheet yang ingin diimpor pada pratinjau.',
+                  },
                 ].map((item) => (
-                  <div key={item.title} className="flex gap-2.5">
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                    <div>
-                      <p className="text-[11.5px] font-semibold text-ink">{item.title}</p>
-                      <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500">{item.text}</p>
+                  <li key={item.title} className="flex gap-2.5 p-4">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-jade-text" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="break-words text-[12.5px] font-semibold text-fg">{item.title}</p>
+                      <p className="mt-0.5 break-words text-[12px] leading-relaxed text-muted">{item.text}</p>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </Card>
 
-            <Card className="p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+            <Card className="p-5">
+              <h3 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
                 Tips
-              </p>
-              <ul className="mt-2 space-y-2 text-[11px] leading-relaxed text-slate-600">
-                <li>• Pastikan baris judul nomor berada tepat di atas daftar atlet.</li>
-                <li>• Tulis kelas berat seperti <span className="font-semibold">-30 kg</span> atau <span className="font-semibold">+35 kg</span>.</li>
-                <li>• Kolom TATAMI opsional; nomor tetap bisa ditempatkan nanti di tab Jadwal.</li>
-                <li>• Nama kontingen yang sama akan digabung otomatis.</li>
-                <li>• Impor ulang aman: peserta yang sudah ada tidak diduplikasi.</li>
+              </h3>
+              <ul className="mt-3 space-y-2.5 text-[12.5px] leading-relaxed text-muted">
+                <li className="flex gap-2">
+                  <span className="text-faint" aria-hidden="true">•</span>
+                  <span>Pastikan baris judul nomor berada tepat di atas daftar atlet.</span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-faint" aria-hidden="true">•</span>
+                  <span>
+                    Tulis kelas berat seperti <span className="font-semibold text-fg">-30 kg</span> atau{' '}
+                    <span className="font-semibold text-fg">+35 kg</span>.
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-faint" aria-hidden="true">•</span>
+                  <span>Kolom TATAMI opsional; nomor tetap bisa ditempatkan nanti di tab Jadwal.</span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-faint" aria-hidden="true">•</span>
+                  <span>Nama kontingen yang sama akan digabung otomatis.</span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-faint" aria-hidden="true">•</span>
+                  <span>Impor ulang aman: peserta yang sudah ada tidak diduplikasi.</span>
+                </li>
               </ul>
             </Card>
 
             {competitionQuery.isLoading ? (
-              <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-8">
-                <Spinner />
-              </div>
+              <LoadingPanel label="Memuat kompetisi tujuan" rows={1} />
             ) : competition ? (
-              <Card className="p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+              <Card className="p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                   Tujuan impor
                 </p>
-                <p className="mt-1 break-words font-display text-lg font-semibold uppercase tracking-wide text-ink">
+                <p className="mt-1.5 break-words font-display text-[21px] font-semibold uppercase leading-tight text-fg">
                   {competition.name}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {competition.eventCount ?? 0} nomor • {competition.athleteCount ?? 0} atlet saat ini
+                <p className="mt-1 text-[12px] text-muted">
+                  {competition.eventCount ?? 0} nomor, {competition.athleteCount ?? 0} atlet saat ini
                 </p>
               </Card>
             ) : null}
-          </div>
+          </aside>
         </div>
       )}
     </div>

@@ -42,11 +42,11 @@ export function DrawStatusBadge({ status }: { status: string | null | undefined 
 export function DeviceStatusBadge({ status }: { status: string }) {
   return status === 'paired' ? (
     <Badge tone="green">
-      <span className="size-1.5 rounded-full bg-emerald-500" /> Terhubung
+      <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" /> Terhubung
     </Badge>
   ) : (
     <Badge tone="amber">
-      <span className="size-1.5 rounded-full bg-amber-500" /> Belum terpasang
+      <span className="size-1.5 rounded-full bg-gold" aria-hidden="true" /> Belum terpasang
     </Badge>
   );
 }

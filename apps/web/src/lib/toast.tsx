@@ -1,14 +1,22 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { CheckCircle2, Info, TriangleAlert, X } from 'lucide-react';
-import clsx from 'clsx';
 
 type ToastTone = 'success' | 'error' | 'info';
 
-interface Toast {
+interface ToastItem {
   id: string;
   message: string;
   description?: string;
   tone: ToastTone;
+  leaving?: boolean;
 }
 
 interface ToastContextValue {
@@ -17,73 +25,86 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const TONE_STYLES: Record<ToastTone, { icon: typeof Info; ring: string; iconClass: string }> = {
-  success: { icon: CheckCircle2, ring: 'ring-emerald-200', iconClass: 'text-emerald-600' },
-  error: { icon: TriangleAlert, ring: 'ring-red-200', iconClass: 'text-aka' },
-  info: { icon: Info, ring: 'ring-sky-200', iconClass: 'text-ao' },
+const TONE_STYLES: Record<ToastTone, { icon: typeof Info; iconClass: string }> = {
+  success: { icon: CheckCircle2, iconClass: 'text-jade-text' },
+  error: { icon: TriangleAlert, iconClass: 'text-aka-text' },
+  info: { icon: Info, iconClass: 'text-ao-text' },
 };
 
+function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setOpen(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const tone = TONE_STYLES[item.tone];
+  const Icon = tone.icon;
+
+  return (
+    <div
+      className="toast-item"
+      data-state={open && !item.leaving ? 'open' : 'closed'}
+      data-tone={item.tone}
+      role={item.tone === 'error' ? 'alert' : 'status'}
+    >
+      <Icon className={`mt-0.5 size-5 shrink-0 ${tone.iconClass}`} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <p className="break-words text-[13.5px] font-semibold leading-snug text-fg">{item.message}</p>
+        {item.description ? (
+          <p className="mt-1 break-words text-[12.5px] leading-relaxed text-muted">{item.description}</p>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        onClick={() => onDismiss(item.id)}
+        className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-3 hover:text-fg"
+        aria-label="Tutup notifikasi"
+      >
+        <X className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Toast[]>([]);
+  const [items, setItems] = useState<ToastItem[]>([]);
 
   const dismiss = useCallback((id: string) => {
-    setItems((current) => current.filter((item) => item.id !== id));
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, leaving: true } : item)));
+    window.setTimeout(() => {
+      setItems((current) => current.filter((item) => item.id !== id));
+    }, 280);
   }, []);
 
-  const toast = useCallback<ToastContextValue['toast']>((message, options) => {
-    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const item: Toast = {
-      id,
-      message,
-      description: options?.description,
-      tone: options?.tone ?? 'info',
-    };
-    setItems((current) => [...current.slice(-3), item]);
-    window.setTimeout(() => {
-      setItems((current) => current.filter((entry) => entry.id !== id));
-    }, 4200);
-  }, []);
+  const toast = useCallback<ToastContextValue['toast']>(
+    (message, options) => {
+      const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const item: ToastItem = {
+        id,
+        message,
+        description: options?.description,
+        tone: options?.tone ?? 'info',
+      };
+      setItems((current) => [...current.slice(-3), item]);
+      window.setTimeout(() => dismiss(id), 4800);
+    },
+    [dismiss],
+  );
 
   const value = useMemo(() => ({ toast }), [toast]);
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 left-4 right-4 z-[100] flex flex-col gap-2 sm:left-auto sm:w-[380px]">
-        {items.map((item) => {
-          const tone = TONE_STYLES[item.tone];
-          const Icon = tone.icon;
-          return (
-            <div
-              key={item.id}
-              className={clsx(
-                'pointer-events-auto animate-rise rounded-2xl bg-white p-4 shadow-xl ring-1',
-                tone.ring,
-              )}
-              role="status"
-            >
-              <div className="flex items-start gap-3">
-                <Icon className={clsx('mt-0.5 size-5 shrink-0', tone.iconClass)} />
-                <div className="min-w-0 flex-1">
-                  <p className="break-words text-sm font-semibold text-ink">{item.message}</p>
-                  {item.description ? (
-                    <p className="mt-1 break-words text-xs leading-relaxed text-slate-600">
-                      {item.description}
-                    </p>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => dismiss(item.id)}
-                  className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                  aria-label="Tutup notifikasi"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
+      <div
+        className="pointer-events-none fixed bottom-4 left-4 right-4 z-[100] flex flex-col gap-2.5 sm:left-auto sm:w-[390px]"
+        aria-live="polite"
+      >
+        {items.map((item) => (
+          <ToastView key={item.id} item={item} onDismiss={dismiss} />
+        ))}
       </div>
     </ToastContext.Provider>
   );

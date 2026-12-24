@@ -1,6 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
-import { Spinner } from './components/ui';
+import { Avatar, Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
 import { AccountPage } from './pages/AccountPage';
 import { AthletesDirectoryPage } from './pages/AthletesDirectoryPage';
@@ -20,12 +20,15 @@ function RequireAuth() {
 
   if (loading) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-paper">
-        <div className="flex flex-col items-center gap-3">
-          <Spinner className="size-8" />
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-            Memuat arena
-          </p>
+      <div className="grid min-h-dvh place-items-center bg-canvas px-6">
+        <div className="flex flex-col items-center gap-4 text-center" role="status" aria-live="polite">
+          <span className="grid size-14 place-items-center rounded-[14px] border border-line bg-surface">
+            <Avatar name="Tatami Arena" size="md" />
+          </span>
+          <div className="flex items-center gap-2.5 text-muted">
+            <Spinner className="size-4" />
+            <p className="text-[13px] font-semibold">Memuat arena</p>
+          </div>
         </div>
       </div>
     );

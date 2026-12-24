@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import { ArrowUpRight, CalendarDays, MapPin, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Competition } from '../lib/types';
@@ -12,62 +11,61 @@ const STATUS: Record<string, { label: string; tone: 'neutral' | 'blue' | 'green'
   completed: { label: 'Selesai', tone: 'green' },
 };
 
-export function CompetitionCard({ competition, index = 0 }: { competition: Competition; index?: number }) {
+export function CompetitionCard({ competition }: { competition: Competition; index?: number }) {
   const status = STATUS[competition.status] ?? { label: competition.status, tone: 'neutral' as const };
-  const accent = ['bg-aka', 'bg-ao', 'bg-gold'][index % 3];
+  const location = [competition.venue, competition.city].filter(Boolean).join(', ') || 'Lokasi belum diisi';
+  const dateRange =
+    competition.startDate
+      ? `${formatDate(competition.startDate)}${
+          competition.endDate && competition.endDate !== competition.startDate
+            ? ` – ${formatDate(competition.endDate)}`
+            : ''
+        }`
+      : 'Tanggal belum diisi';
 
   return (
     <Link
       to={`/kompetisi/${competition.id}`}
-      className="group card-surface relative overflow-hidden p-5 transition-[border-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_20px_44px_-30px_rgba(13,18,24,0.38)]"
+      className="card-surface group flex min-w-0 flex-col p-5 transition-[border-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-line-strong"
     >
-      <span className={clsx('absolute inset-x-0 top-0 h-1', accent)} />
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <Badge tone={status.tone}>{status.label}</Badge>
-        <span className="grid size-8 place-items-center rounded-md border border-line bg-paper-soft text-slate-400 transition-colors duration-150 group-hover:border-ink group-hover:bg-ink group-hover:text-white">
-          <ArrowUpRight className="size-4" />
+        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-surface-2 text-muted transition-colors duration-150 group-hover:border-ink group-hover:bg-ink group-hover:text-white">
+          <ArrowUpRight className="size-4" aria-hidden="true" />
         </span>
       </div>
 
-      <h3 className="mt-4 break-words font-display text-[24px] font-semibold uppercase leading-[1.02] tracking-[0.015em] text-ink">
+      <h3 className="mt-4 break-words font-display text-[27px] font-semibold uppercase leading-[1.02] text-fg">
         {competition.name}
       </h3>
 
-      <div className="mt-3 space-y-1.5 text-[11.5px] text-slate-500">
+      <div className="mt-3 grid gap-1.5 pb-5 text-[12.5px] leading-snug text-muted">
         <p className="flex items-start gap-2">
-          <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
-          <span className="min-w-0 break-words">
-            {formatDate(competition.startDate)}
-            {competition.endDate && competition.endDate !== competition.startDate
-              ? ` — ${formatDate(competition.endDate)}`
-              : ''}
-          </span>
+          <CalendarDays className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{dateRange}</span>
         </p>
         <p className="flex items-start gap-2">
-          <MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
-          <span className="min-w-0 break-words">
-            {[competition.venue, competition.city].filter(Boolean).join(', ') || 'Lokasi belum diisi'}
-          </span>
+          <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{location}</span>
         </p>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3.5 text-[11px] text-slate-500">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="font-display text-lg font-semibold text-ink tnum">
+      <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4 text-[12px] text-muted">
+        <span className="inline-flex items-baseline gap-1.5">
+          <strong className="font-display text-[22px] font-semibold leading-none text-fg tnum">
             {competition.eventCount ?? 0}
-          </span>
+          </strong>
           nomor
         </span>
-        <span className="h-4 w-px bg-line" />
-        <span className="inline-flex items-center gap-1.5">
-          <Users className="size-3.5 text-slate-400" />
-          <span className="font-display text-lg font-semibold text-ink tnum">
+        <span className="inline-flex items-baseline gap-1.5">
+          <strong className="font-display text-[22px] font-semibold leading-none text-fg tnum">
             {competition.athleteCount ?? 0}
-          </span>
+          </strong>
+          <Users className="size-3.5 self-center" aria-hidden="true" />
           atlet
         </span>
-        <span className="ml-auto text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-400 transition-colors duration-150 group-hover:text-ink">
-          Buka →
+        <span className="ml-auto text-[11.5px] font-semibold text-muted-strong transition-colors group-hover:text-fg">
+          Buka
         </span>
       </div>
     </Link>

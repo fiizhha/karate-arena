@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { Competition } from '../lib/types';
 import { CompetitionCard } from '../components/CompetitionCard';
-import { Button, EmptyState, Input, PageHeader, Select, Spinner } from '../components/ui';
+import { Button, EmptyState, Input, LoadingPanel, PageHeader, Select } from '../components/ui';
 import { CreateCompetitionButton } from '../components/CreateCompetitionButton';
 
 const STATUS_FILTERS = [
@@ -40,15 +40,21 @@ export function CompetitionsPage() {
     });
   }, [competitions, search, status]);
 
+  const hasFilter = search.trim().length > 0 || status !== 'all';
+  const resetFilters = () => {
+    setSearch('');
+    setStatus('all');
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <PageHeader
-        eyebrow={
+        back={
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-ink"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
           >
-            <ArrowLeft className="size-3.5" /> Dashboard
+            <ArrowLeft className="size-3.5" aria-hidden="true" /> Dashboard
           </Link>
         }
         title="Daftar kompetisi"
@@ -56,20 +62,22 @@ export function CompetitionsPage() {
         actions={<CreateCompetitionButton />}
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative min-w-0 flex-1 basis-full sm:basis-auto">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div className="panel-flat flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Cari nama kompetisi, kota, atau venue..."
-            className="pl-9"
+            className="pl-10"
+            aria-label="Cari kompetisi"
           />
         </div>
         <Select
           value={status}
           onChange={(event) => setStatus(event.target.value)}
-          className="w-full sm:w-auto sm:min-w-[170px]"
+          className="w-full sm:w-[190px]"
+          aria-label="Filter status kompetisi"
         >
           {STATUS_FILTERS.map((item) => (
             <option key={item.value} value={item.value}>
@@ -80,9 +88,7 @@ export function CompetitionsPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid place-items-center rounded-2xl border border-line bg-white/60 py-24">
-          <Spinner className="size-8" />
-        </div>
+        <LoadingPanel label="Memuat daftar kompetisi" rows={3} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Trophy}
@@ -96,7 +102,7 @@ export function CompetitionsPage() {
             competitions.length === 0 ? (
               <CreateCompetitionButton />
             ) : (
-              <Button variant="secondary" onClick={() => { setSearch(''); setStatus('all'); }}>
+              <Button variant="secondary" onClick={resetFilters}>
                 Bersihkan filter
               </Button>
             )
@@ -104,9 +110,20 @@ export function CompetitionsPage() {
         />
       ) : (
         <>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-            {filtered.length} kompetisi
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">
+              {filtered.length} kompetisi{hasFilter ? ` dari ${competitions.length}` : ''}
+            </p>
+            {hasFilter ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex min-h-9 items-center rounded-md px-2 text-[12px] font-semibold text-aka-text transition-colors hover:text-aka-ink"
+              >
+                Bersihkan filter
+              </button>
+            ) : null}
+          </div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((competition, index) => (
               <CompetitionCard key={competition.id} competition={competition} index={index} />
