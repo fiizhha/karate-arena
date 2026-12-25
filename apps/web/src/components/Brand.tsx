@@ -3,7 +3,7 @@ import clsx from 'clsx';
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" className={clsx('size-10', className)} aria-hidden="true">
-      <rect width="48" height="48" rx="10" fill="#0d1218" />
+      <rect width="48" height="48" rx="5" fill="#0d1218" />
       <path d="M8 8h14v14H8z" fill="#c9382b" />
       <path d="M26 8h14v14H26z" fill="#f3eee4" />
       <path d="M8 26h14v14H8z" fill="#f3eee4" />
@@ -37,7 +37,7 @@ export function Brand({
         </p>
         <p
           className={clsx(
-            'mt-1 text-[10.5px] font-semibold uppercase tracking-[0.3em]',
+            'mt-1 text-[11px] font-semibold uppercase tracking-[0.3em]',
             tone === 'light' ? 'text-white/65' : 'text-muted',
           )}
         >

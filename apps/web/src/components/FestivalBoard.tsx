@@ -15,7 +15,7 @@ function MatchMedalNote({ medal }: { medal: 'gold' | 'silver' }) {
     <span
       title="Catatan medali pertandingan ini"
       className={clsx(
-        'inline-flex shrink-0 items-center gap-1 rounded-[5px] border px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-[0.05em]',
+        'inline-flex shrink-0 items-center gap-1 rounded-[5px] border px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-none tracking-[0.05em]',
         medal === 'gold'
           ? 'border-gold-line bg-gold-soft text-gold-ink'
           : 'border-line bg-surface-2 text-muted-strong',
@@ -60,7 +60,7 @@ function FestivalSide({
       <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span
           className={clsx(
-            'text-[10px] font-bold uppercase tracking-[0.12em]',
+            'text-[11px] font-bold uppercase tracking-[0.12em]',
             isAka ? 'text-aka-text' : 'text-ao-text',
           )}
         >
@@ -69,7 +69,7 @@ function FestivalSide({
         {live || isWinner || isLoser ? (
           <span className="flex shrink-0 flex-wrap items-center gap-1.5">
             {live ? (
-              <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-aka-ink">
+              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-aka-ink">
                 Skor
               </span>
             ) : null}
@@ -82,7 +82,7 @@ function FestivalSide({
                     : `Skor Ao ${score ?? '–'}`
               }
               className={clsx(
-                'grid h-6 min-w-6 place-items-center rounded-[6px] border px-1.5 text-[12px] font-bold leading-none tabular-nums',
+                'grid h-6 min-w-6 place-items-center rounded-[4px] border px-1.5 text-[12px] font-bold leading-none tabular-nums',
                 live && 'border-aka bg-aka text-white',
                 !live && isWinner && 'border-jade bg-jade text-white',
                 !live && isLoser && 'border-bracket-line bg-bracket-label text-muted-strong',
@@ -144,7 +144,7 @@ function PairRow({
         </span>
         <span
           className={clsx(
-            'inline-flex items-center gap-1 text-[10px] font-semibold uppercase leading-none tracking-[0.08em]',
+            'inline-flex items-center gap-1 text-[11px] font-semibold uppercase leading-none tracking-[0.08em]',
             status.className,
           )}
         >
@@ -218,11 +218,11 @@ export function FestivalBoard({
     .sort((a, b) => a.matchNo - b.matchNo || a.round - b.round || a.index - b.index);
 
   const headerCell =
-    'px-2.5 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted';
+    'px-2.5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted';
 
   return (
     <div className={clsx('min-w-0 space-y-3', className)}>
-      <section className="min-w-0 overflow-hidden rounded-[14px] border border-bracket-line bg-bracket-card">
+      <section className="min-w-0 overflow-hidden rounded-[7px] border border-bracket-line bg-bracket-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bracket-line bg-bracket-header px-3.5 py-3">
           <h3 className="font-display text-[21px] font-semibold uppercase leading-none text-fg">
             Pasangan pertandingan
@@ -254,13 +254,15 @@ export function FestivalBoard({
         )}
       </section>
 
-      <p className="rounded-[12px] border border-bracket-line bg-bracket-panel px-3.5 py-3 text-[12px] leading-relaxed text-muted">
-        Satu babak pasangan: setiap atlet bertanding sekali. Bila jumlah peserta ganjil, baris
-        terakhir berisi atlet bye dan sisi kosong menunggu pemenang pertandingan pertama (M1).
-        Skor langsung tampil di sisi AKA/AO saat pertandingan dimulai. Catatan medali tiap
-        pertandingan: pemenang = emas, yang kalah = perak. Medali akhir seluruh peserta dihitung
-        setelah semua pertandingan selesai.
-      </p>
+      <div className="border-t border-bracket-line bg-bracket-panel px-3.5 py-3">
+        <p className="max-w-[64ch] text-[12px] leading-relaxed text-muted">
+          Satu babak pasangan: setiap atlet bertanding sekali. Bila jumlah peserta ganjil, baris
+          terakhir berisi atlet bye dan sisi kosong menunggu pemenang pertandingan pertama (M1).
+          Skor langsung tampil di sisi AKA/AO saat pertandingan dimulai. Catatan medali tiap
+          pertandingan: pemenang = emas, yang kalah = perak. Medali akhir seluruh peserta dihitung
+          setelah semua pertandingan selesai.
+        </p>
+      </div>
     </div>
   );
 }

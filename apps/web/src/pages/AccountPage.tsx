@@ -17,7 +17,6 @@ import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
 import {
   Avatar,
-  Badge,
   Button,
   Card,
   Field,
@@ -61,7 +60,7 @@ function PasswordField({
         <button
           type="button"
           onClick={() => setVisible((current) => !current)}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[10px] text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ao"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[4px] text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ao"
           aria-label={visible ? `Sembunyikan ${label.toLowerCase()}` : `Tampilkan ${label.toLowerCase()}`}
           aria-pressed={visible}
         >
@@ -169,7 +168,7 @@ export function AccountPage() {
         back={
           <Link
             to="/"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
+            className="inline-flex min-h-9 items-center gap-1.5 text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             Dashboard
@@ -184,12 +183,9 @@ export function AccountPage() {
           <div className="flex items-center gap-4 p-5 sm:p-6">
             <Avatar name={user.name} size="lg" />
             <div className="min-w-0 flex-1">
-              <h2 className="break-words font-display text-[28px] font-semibold uppercase leading-none text-fg">
+              <h2 className="break-words font-display text-[25px] font-semibold uppercase leading-[1.04] text-fg">
                 {user.name}
               </h2>
-              <Badge tone={user.role === 'admin' ? 'red' : 'blue'} className="mt-2.5">
-                {roleLabel}
-              </Badge>
             </div>
           </div>
 
@@ -197,21 +193,21 @@ export function AccountPage() {
             <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
               <Mail className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">Email</dt>
+                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Email</dt>
                 <dd className="mt-1 break-all text-[13.5px] font-semibold text-fg">{user.email}</dd>
               </div>
             </div>
             <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
               <UserRound className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">Peran</dt>
+                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Peran</dt>
                 <dd className="mt-1 text-[13.5px] font-semibold text-fg">{roleLabel}</dd>
               </div>
             </div>
             <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-jade-text" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">Status sesi</dt>
+                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Status sesi</dt>
                 <dd className="mt-1 flex items-center gap-2 text-[13.5px] font-semibold text-jade-text">
                   <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" />
                   Aktif
@@ -227,22 +223,17 @@ export function AccountPage() {
           </div>
         </Card>
 
-        <Card className="p-5 sm:p-7">
-          <div className="flex items-start gap-3.5">
-            <span className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-aka-soft text-aka-ink">
-              <KeyRound className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="font-display text-[28px] font-semibold uppercase leading-none text-fg">
-                Ganti password
-              </h2>
-              <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-                Masukkan password saat ini, lalu tentukan password baru untuk akun Anda.
-              </p>
-            </div>
+        <Card className="p-5 sm:p-6">
+          <div className="border-b border-line pb-4">
+            <h2 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
+              Ganti password
+            </h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">
+              Masukkan password saat ini, lalu tentukan password baru untuk akun Anda.
+            </p>
           </div>
 
-          <form onSubmit={onSubmit} className="mt-7 space-y-5">
+          <form onSubmit={onSubmit} className="mt-5 space-y-5">
             <PasswordField
               id="current-password"
               label="Password saat ini"
@@ -271,11 +262,11 @@ export function AccountPage() {
               />
             </div>
 
-            <div className="rounded-[12px] border border-line bg-surface-2 px-4 py-3.5">
+            <div className="border-l-[3px] border-line bg-surface-2 px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                 Ketentuan password
               </p>
-              <ul className="mt-2.5 space-y-2">
+              <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
                 {requirements.map((requirement) => (
                   <Requirement key={requirement.label} met={requirement.met}>
                     {requirement.label}

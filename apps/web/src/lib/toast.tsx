@@ -59,7 +59,7 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
       <button
         type="button"
         onClick={() => onDismiss(item.id)}
-        className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-3 hover:text-fg"
+        className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-[4px] text-muted transition-colors hover:bg-surface-3 hover:text-fg"
         aria-label="Tutup notifikasi"
       >
         <X className="size-4" aria-hidden="true" />

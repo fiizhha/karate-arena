@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  Activity,
   AlertTriangle,
   ArrowLeft,
   CalendarClock,
@@ -14,13 +13,11 @@ import {
   LayoutGrid,
   ListOrdered,
   Lock,
-  Medal as MedalIcon,
   Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   Search,
-  Settings2,
   Sheet,
   Sparkles,
   Swords,
@@ -485,10 +482,8 @@ export function EventPage() {
       />
 
       {lastSheetExport ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-jade-line bg-jade-soft px-4 py-3.5 text-jade-ink">
-          <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-jade-line bg-surface">
-            <Sheet className="size-4" aria-hidden="true" />
-          </span>
+        <div className="flex flex-wrap items-center gap-3 rounded-[5px] border border-jade-line bg-jade-soft px-4 py-3 text-jade-ink">
+          <Sheet className="size-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="break-words text-[13px] font-semibold">
               Bagan sudah diekspor ke Google Sheets
@@ -511,10 +506,8 @@ export function EventPage() {
       ) : null}
 
       {sheetNotConfigured ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-gold-line bg-gold-soft px-4 py-3.5 text-gold-ink">
-          <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-gold-line bg-surface">
-            <AlertTriangle className="size-4" aria-hidden="true" />
-          </span>
+        <div className="flex flex-wrap items-center gap-3 rounded-[5px] border border-gold-line bg-gold-soft px-4 py-3 text-gold-ink">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="break-words text-[13px] font-semibold">
               Integrasi Google Sheets belum diatur
@@ -529,35 +522,27 @@ export function EventPage() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-[14px] border border-line bg-surface px-2 pt-1 sm:px-4">
-        <Tabs
-          items={TABS.map((item) =>
-            item.value === 'peserta' ? { ...item, count: entries.length } : item,
-          )}
-          value={tab}
-          onChange={setTab}
-        />
-      </div>
+      <Tabs
+        items={TABS.map((item) =>
+          item.value === 'peserta' ? { ...item, count: entries.length } : item,
+        )}
+        value={tab}
+        onChange={setTab}
+        ariaLabel="Bagian nomor pertandingan"
+      />
 
       {tab === 'bagan' ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,310px)]">
-          <Card className="bracket-shell min-w-0 p-4 sm:p-5">
+          <section className="bracket-shell min-w-0 border p-4 sm:p-5">
             {!draw ? (
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
                 <div className="min-w-0">
-                  <div className="flex items-start gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-line bg-surface-2 text-fg">
-                      <LayoutGrid className="size-5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="break-words font-display text-[26px] font-semibold uppercase leading-[1.02] text-fg">
-                        {festivalFlow ? 'Buat undian festival' : 'Buat bagan'}
-                      </h2>
-                      <p className="mt-1 text-[12.5px] font-medium text-muted">
-                        {festivalFlow ? 'Satu babak pasangan' : 'Undian bagan eliminasi'}
-                      </p>
-                    </div>
-                  </div>
+                  <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-[1.02] text-fg sm:text-[26px]">
+                    {festivalFlow ? 'Buat undian festival' : 'Buat bagan'}
+                  </h2>
+                  <p className="mt-1 text-[12.5px] font-medium text-muted">
+                    {festivalFlow ? 'Satu babak pasangan' : 'Undian bagan eliminasi'}
+                  </p>
                   <p className="measure mt-3 text-[13px] leading-relaxed text-muted">
                     {festivalFlow
                       ? 'Format festival: satu babak pasangan, setiap atlet bertanding sekali. Pasangan dan sisi AKA/AO diundi acak tanpa unggulan, dan atlet dari kontingen yang sama diusahakan tidak bertemu bila memungkinkan. Bila peserta ganjil, baris terakhir berisi atlet bye dan sisi kosongnya menunggu pemenang pertandingan pertama (M1).'
@@ -602,7 +587,7 @@ export function EventPage() {
                           </Select>
                         </Field>
                       ) : (
-                        <div className="rounded-[12px] border border-line bg-surface-2 p-4 text-[12.5px] leading-relaxed text-muted">
+                        <div className="rounded-[5px] border border-line bg-surface-2 p-4 text-[12.5px] leading-relaxed text-muted">
                           <p className="font-semibold text-fg tnum">
                             {entries.length} peserta • {festivalMatchCount} pertandingan
                             {entries.length % 2 === 1 ? ' • 1 bye' : ''}
@@ -615,7 +600,7 @@ export function EventPage() {
                         </div>
                       )}
                       <div className="grid gap-2.5">
-                        <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-[12px] border border-line bg-surface-2 p-3.5 transition-colors hover:border-line-strong hover:bg-surface-3">
+                        <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-[5px] border border-line bg-surface-2 p-3.5 transition-colors hover:border-line-strong">
                           <input
                             type="checkbox"
                             className="mt-0.5 size-[18px] shrink-0 accent-fg"
@@ -633,7 +618,7 @@ export function EventPage() {
                             </span>
                           </span>
                         </label>
-                        <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-[12px] border border-line bg-surface-2 p-3.5 transition-colors hover:border-line-strong hover:bg-surface-3">
+                        <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-[5px] border border-line bg-surface-2 p-3.5 transition-colors hover:border-line-strong">
                           <input
                             type="checkbox"
                             className="mt-0.5 size-[18px] shrink-0 accent-fg"
@@ -669,52 +654,40 @@ export function EventPage() {
                 </div>
 
                 <div className="panel-flat p-4">
-                  <h3 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
+                  <h3 className="border-b border-line pb-3 font-display text-[20px] font-semibold uppercase leading-none text-fg">
                     Ringkasan
                   </h3>
-                  <div className="mt-4 space-y-3">
+                  <dl className="divide-y divide-line">
                     {[
-                      { label: 'Peserta', value: entries.length, icon: Users },
+                      { label: 'Peserta', value: entries.length },
                       festivalFlow
                         ? {
                             label: 'Pertandingan',
                             value: `${festivalMatchCount} pasangan${entries.length % 2 === 1 ? ' + 1 bye' : ''}`,
-                            icon: Swords,
                           }
                         : {
                             label: 'Format juara 3',
                             value: event.thirdPlaceMode === 'two_bronze' ? '2 perunggu' : '1 perunggu',
-                            icon: MedalIcon,
                           },
                       {
                         label: 'Kontingen',
                         value: new Set(entries.map((entry) => entry.contingentId).filter(Boolean)).size,
-                        icon: Trophy,
                       },
                       {
                         label: 'Mode kata',
                         value: isKata ? (event.kataMode === 'wkf' ? 'WKF 5 juri' : 'Flag vote') : '—',
-                        icon: Sparkles,
                       },
-                    ].map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <div key={item.label} className="flex items-center gap-3">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted">
-                            <Icon className="size-4" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11px] font-semibold uppercase leading-snug tracking-[0.07em] text-muted">
-                              {item.label}
-                            </p>
-                            <p className="mt-0.5 break-words text-[13px] font-semibold leading-snug text-fg tnum">
-                              {item.value}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                    ].map((item) => (
+                      <div key={item.label} className="flex items-baseline justify-between gap-3 py-2.5">
+                        <dt className="text-[11px] font-semibold uppercase leading-snug tracking-[0.07em] text-muted">
+                          {item.label}
+                        </dt>
+                        <dd className="min-w-0 break-words text-right text-[13px] font-semibold leading-snug text-fg tnum">
+                          {item.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                   <Divider className="my-4" />
                   <p className="text-[12px] leading-relaxed text-muted">
                     Setelah bagan terbit, daftar peserta terkunci. Reset bagan untuk melakukan
@@ -724,23 +697,28 @@ export function EventPage() {
               </div>
             ) : (
               <div>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <DrawStatusBadge status={draw.status} />
-                    <Badge tone="neutral">Versi {draw.version}</Badge>
-                    {showFestival ? (
-                      <>
-                        <Badge tone="amber">Festival</Badge>
-                        <Badge tone="neutral">{festivalMatches.length} pertandingan</Badge>
-                        <Badge tone="neutral">{entries.length} peserta</Badge>
-                      </>
-                    ) : (
-                      <Badge tone="neutral">{bracketSize || matches.length} slot</Badge>
-                    )}
-                    {byeCount > 0 ? <Badge tone="amber">{byeCount} bye</Badge> : null}
-                    <span className="ml-1 text-[12px] font-medium text-muted tnum">
-                      {progress.done}/{progress.total} pertandingan selesai
-                    </span>
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-[1.02] text-fg sm:text-[26px]">
+                      Bagan pertandingan
+                    </h2>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <DrawStatusBadge status={draw.status} />
+                      <Badge tone="neutral">Versi {draw.version}</Badge>
+                      {showFestival ? (
+                        <>
+                          <Badge tone="amber">Festival</Badge>
+                          <Badge tone="neutral">{festivalMatches.length} pertandingan</Badge>
+                          <Badge tone="neutral">{entries.length} peserta</Badge>
+                        </>
+                      ) : (
+                        <Badge tone="neutral">{bracketSize || matches.length} slot</Badge>
+                      )}
+                      {byeCount > 0 ? <Badge tone="amber">{byeCount} bye</Badge> : null}
+                      <span className="ml-1 text-[12px] font-medium text-muted tnum">
+                        {progress.done}/{progress.total} pertandingan selesai
+                      </span>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {draw.status === 'draft' ? (
@@ -784,7 +762,7 @@ export function EventPage() {
                   </InlineAlert>
                 ) : null}
 
-                <div className="rounded-[14px] border border-bracket-line bg-bracket-panel p-3 sm:p-4">
+                <div className="bg-bracket-panel p-3 sm:p-4">
                   {showFestival ? (
                     <FestivalBoard
                       matches={matches}
@@ -798,7 +776,7 @@ export function EventPage() {
                   )}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[12px] border border-bracket-line bg-bracket-card px-4 py-3.5">
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-bracket-line px-1 pt-4">
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="text-[13px] font-semibold text-fg">Progres bagan</p>
                     <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
@@ -815,12 +793,12 @@ export function EventPage() {
                 </div>
               </div>
             )}
-          </Card>
+          </section>
 
           <div className="space-y-4">
             <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
+              <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+                <h3 className="font-display text-[20px] font-semibold uppercase leading-none text-fg">
                   Informasi nomor
                 </h3>
                 {isKata ? (
@@ -829,7 +807,7 @@ export function EventPage() {
                   <Swords className="size-4 shrink-0 text-aka-text" aria-hidden="true" />
                 )}
               </div>
-              <div className="mt-4 space-y-3 text-[12.5px]">
+              <div className="mt-3 space-y-2.5 text-[12.5px]">
                 <InfoRow label="Disiplin" value={isKata ? 'Kata' : 'Kumite'} />
                 <InfoRow label="Gender" value={genderLabel(event.gender)} />
                 <InfoRow label="Tatami" value={event.tatami != null ? `Tatami ${event.tatami}` : 'Menyusul'} />
@@ -855,28 +833,28 @@ export function EventPage() {
             </Card>
 
             <Card className="p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="min-w-0 break-words font-display text-[22px] font-semibold uppercase leading-none text-fg">
+              <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+                <h3 className="min-w-0 break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
                   {showFestival ? 'Medali peserta' : 'Peraih medali'}
                 </h3>
-                <Trophy className="size-5 shrink-0 text-gold-text" aria-hidden="true" />
+                <Trophy className="size-4 shrink-0 text-gold-text" aria-hidden="true" />
               </div>
-              <div className="mt-4">
+              <div className="mt-3">
                 {medalists.length === 0 ? (
-                  <p className="rounded-[10px] border border-dashed border-line-strong bg-surface-2 px-3.5 py-4 text-[12px] leading-relaxed text-muted">
+                  <p className="border-l-[3px] border-line-strong bg-surface-2 px-3.5 py-3 text-[12px] leading-relaxed text-muted">
                     {showFestival
                       ? 'Medali peserta muncul otomatis setelah semua pertandingan festival selesai. Emas untuk atlet yang pernah menang, perak untuk atlet yang kalah.'
                       : 'Medali muncul otomatis setelah pertandingan final dan perebutan juara 3 selesai.'}
                   </p>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="divide-y divide-line">
                     {medalists.map((medalist) => (
                       <div
                         key={medalist.entryId}
-                        className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface-2 px-3 py-2.5"
+                        className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0"
                       >
                         {showFestival ? null : (
-                          <span className="grid size-7 shrink-0 place-items-center rounded-[8px] border border-line bg-surface text-[11px] font-bold text-muted-strong tnum">
+                          <span className="w-5 shrink-0 text-[12px] font-bold text-muted-strong tnum">
                             {medalist.rank}
                           </span>
                         )}
@@ -884,7 +862,7 @@ export function EventPage() {
                           <p className="break-words text-[12.5px] font-semibold leading-snug text-fg">
                             {medalist.entry?.name ?? medalist.athleteName ?? 'Atlet'}
                           </p>
-                          <p className="mt-0.5 break-words text-[11.5px] leading-snug text-muted">
+                          <p className="mt-0.5 break-words text-[12px] leading-snug text-muted">
                             {medalist.entry?.contingent ?? medalist.contingent ?? '—'}
                           </p>
                         </div>
@@ -912,10 +890,10 @@ export function EventPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 basis-64">
-              <h2 className="break-words font-display text-[26px] font-semibold uppercase leading-[1.02] text-fg">
+              <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-[1.02] text-fg">
                 Peserta nomor
               </h2>
-              <p className="measure mt-1.5 text-[13px] leading-relaxed text-muted">
+              <p className="measure mt-1.5 text-[12.5px] leading-relaxed text-muted">
                 {festivalFlow
                   ? entriesLocked
                     ? 'Daftar peserta terkunci karena bagan sudah terbit. Reset bagan untuk mengubahnya.'
@@ -1043,7 +1021,7 @@ export function EventPage() {
                               type="button"
                               onClick={() => setRemoveEntry(entry)}
                               disabled={entriesLocked}
-                              className="grid size-9 place-items-center rounded-[9px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink disabled:cursor-not-allowed disabled:opacity-40"
+                              className="grid size-9 place-items-center rounded-[4px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink disabled:cursor-not-allowed disabled:opacity-40"
                               aria-label={`Keluarkan ${entry.name}`}
                               title={entriesLocked ? 'Reset bagan untuk mengubah peserta' : 'Keluarkan peserta'}
                             >
@@ -1057,11 +1035,11 @@ export function EventPage() {
                 </table>
               </div>
 
-              <div className="space-y-2 md:hidden">
+              <div className="panel-flat divide-y divide-line md:hidden">
                 {entries.map((entry, index) => (
-                  <div key={entry.entryId} className="panel-flat p-3">
+                  <div key={entry.entryId} className="p-3">
                     <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-[8px] border border-line bg-surface-2 text-[11px] font-bold text-muted-strong tnum">
+                      <span className="mt-1 w-4 shrink-0 text-[12px] font-semibold text-muted tnum">
                         {index + 1}
                       </span>
                       <Avatar name={entry.name} size="sm" />
@@ -1123,7 +1101,7 @@ export function EventPage() {
                         type="button"
                         onClick={() => setRemoveEntry(entry)}
                         disabled={entriesLocked}
-                        className="grid size-9 shrink-0 place-items-center rounded-[9px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink disabled:cursor-not-allowed disabled:opacity-40"
+                        className="grid size-9 shrink-0 place-items-center rounded-[4px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label={`Keluarkan ${entry.name}`}
                         title={entriesLocked ? 'Reset bagan untuk mengubah peserta' : 'Keluarkan peserta'}
                       >
@@ -1142,10 +1120,10 @@ export function EventPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 basis-64">
-              <h2 className="break-words font-display text-[26px] font-semibold uppercase leading-[1.02] text-fg">
+              <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-[1.02] text-fg">
                 Jadwal per tatami
               </h2>
-              <p className="measure mt-1.5 text-[13px] leading-relaxed text-muted">
+              <p className="measure mt-1.5 text-[12.5px] leading-relaxed text-muted">
                 Hanya tampilan. Penempatan tatami dan urutan pertandingan diatur dari halaman
                 Jadwal kompetisi.
               </p>
@@ -1180,23 +1158,20 @@ export function EventPage() {
             <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {scheduleGroups.map(([tatami, list]) => (
                 <Card key={tatami} className="min-w-0 p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
                     <div className="min-w-0">
-                      <h3 className="break-words font-display text-[24px] font-semibold uppercase leading-none text-fg">
+                      <h3 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
                         {tatami === 0 ? 'Belum ditentukan' : `Tatami ${tatami}`}
                       </h3>
                       <p className="mt-1 text-[12px] font-medium text-muted">Urutan pertandingan</p>
                     </div>
                     <Badge tone={tatami === 0 ? 'neutral' : 'ink'}>{list.length} match</Badge>
                   </div>
-                  <div className="mt-4 space-y-2">
+                  <div className="divide-y divide-line">
                     {list.map((match) => (
-                      <div
-                        key={match.id}
-                        className="w-full rounded-[12px] border border-line bg-surface-2 px-3 py-3 text-left"
-                      >
+                      <div key={match.id} className="py-3 last:pb-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                          <span className="grid size-7 shrink-0 place-items-center rounded-[8px] border border-line bg-surface text-[11px] font-bold text-muted-strong tnum">
+                          <span className="w-5 shrink-0 text-[12px] font-bold text-muted-strong tnum">
                             {match.orderNo ?? '—'}
                           </span>
                           <p className="min-w-0 flex-1 break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.08em] text-muted">
@@ -1206,7 +1181,7 @@ export function EventPage() {
                             <MatchStatusBadge status={match.status} />
                           </span>
                         </div>
-                        <p className="mt-2 min-w-0 break-words text-[13px] font-semibold leading-snug text-fg [overflow-wrap:anywhere]">
+                        <p className="mt-2 min-w-0 break-words pl-7 text-[13px] font-semibold leading-snug text-fg [overflow-wrap:anywhere]">
                           <span>{match.a?.name ?? 'Menunggu'}</span>
                           <span className="mx-1.5 text-[11px] font-medium uppercase tracking-wide text-faint">
                             vs
@@ -1226,18 +1201,13 @@ export function EventPage() {
       {tab === 'pengaturan' ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="p-4 sm:p-5">
-            <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-line bg-surface-2 text-muted">
-                <Settings2 className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="break-words font-display text-[26px] font-semibold uppercase leading-[1.02] text-fg">
-                  Pengaturan nomor
-                </h2>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                  Identitas, format, dan parameter pertandingan.
-                </p>
-              </div>
+            <div className="min-w-0 border-b border-line pb-4">
+              <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-[1.02] text-fg">
+                Pengaturan nomor
+              </h2>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                Identitas, format, dan parameter pertandingan.
+              </p>
             </div>
             <div className="mt-5 grid gap-4">
               <Field label="Nama nomor" htmlFor="event-settings-name">
@@ -1419,15 +1389,12 @@ export function EventPage() {
 
           <div className="min-w-0 space-y-5">
             <Card className="p-4 sm:p-5">
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-line bg-surface-2 text-muted">
-                  <ListOrdered className="size-5" aria-hidden="true" />
-                </span>
-                <h2 className="min-w-0 break-words font-display text-[22px] font-semibold uppercase leading-[1.05] text-fg">
+              <div className="border-b border-line pb-3">
+                <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
                   Format pertandingan
                 </h2>
               </div>
-              <div className="mt-4 space-y-3 text-[12.5px]">
+              <div className="mt-3 space-y-2.5 text-[12.5px]">
                 {festivalFlow ? (
                   <InfoRow label="Format" value="Festival — satu babak pasangan" />
                 ) : null}
@@ -1450,15 +1417,12 @@ export function EventPage() {
             </Card>
 
             <Card className="border-aka-line p-4 sm:p-5">
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-aka-line bg-aka-soft text-aka-ink">
-                  <Trash2 className="size-5" aria-hidden="true" />
-                </span>
-                <h2 className="min-w-0 break-words font-display text-[22px] font-semibold uppercase leading-[1.05] text-fg">
+              <div className="min-w-0">
+                <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
                   Hapus nomor
                 </h2>
               </div>
-              <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
+              <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
                 Menghapus nomor akan menghapus seluruh peserta, bagan, dan hasil pada nomor ini.
               </p>
               <Button
@@ -1583,7 +1547,7 @@ function SideCard({
       onClick={onSelect}
       disabled={disabled || !entry || !onSelect}
       className={clsx(
-        'relative w-full overflow-hidden rounded-[14px] border p-3.5 text-left transition sm:p-4',
+        'relative w-full overflow-hidden rounded-[5px] border p-3.5 text-left transition-colors sm:p-4',
         isAka ? 'border-aka-line bg-aka-soft' : 'border-ao-line bg-ao-soft',
         selected && (isAka ? 'ring-2 ring-aka' : 'ring-2 ring-ao'),
         !entry && 'opacity-70',
@@ -1593,7 +1557,7 @@ function SideCard({
       <div className="flex items-center justify-between gap-2">
         <span
           className={clsx(
-            'inline-flex items-center gap-1.5 rounded-[5px] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white',
+            'inline-flex items-center gap-1.5 rounded-[5px] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white',
             isAka ? 'bg-aka' : 'bg-ao',
           )}
         >
@@ -1622,7 +1586,7 @@ function SideCard({
       >
         {entry?.name ?? 'Menunggu'}
       </p>
-      <p className="mt-1 break-words text-[11.5px] uppercase leading-snug tracking-[0.05em] text-muted">
+      <p className="mt-1 break-words text-[12px] uppercase leading-snug tracking-[0.05em] text-muted">
         {entry?.contingent ?? 'belum ditentukan'}
       </p>
     </button>
@@ -1786,7 +1750,7 @@ function MatchModal({
         </div>
 
         {!canPlay && !terminal ? (
-          <div className="rounded-[12px] border border-line bg-surface-2 p-3.5 text-[12.5px] leading-relaxed text-muted">
+          <div className="rounded-[5px] border border-line bg-surface-2 p-3.5 text-[12.5px] leading-relaxed text-muted">
             {festival
               ? 'Sisi kosong pertandingan ini menunggu pemenang pertandingan pertama (M1). Hasil bisa dicatat setelah kedua sisi terisi.'
               : 'Pertandingan ini menunggu peserta dari babak sebelumnya. Hasil bisa dicatat setelah kedua sisi terisi.'}
@@ -1794,13 +1758,13 @@ function MatchModal({
         ) : null}
 
         {terminal ? (
-          <div className="rounded-[14px] border border-jade-line bg-jade-soft p-4 text-jade-ink">
+          <div className="rounded-[5px] border border-jade-line bg-jade-soft p-4 text-jade-ink">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em]">
                   Hasil tercatat
                 </p>
-                <p className="mt-1.5 break-words font-display text-[26px] font-semibold uppercase leading-none">
+                <p className="mt-1.5 break-words font-display text-[24px] font-semibold uppercase leading-none">
                   {winnerLabel ?? (match.status === 'walkover' ? match.a?.name ?? match.b?.name : '—')}
                 </p>
                 <p className="mt-1.5 text-[12.5px] font-semibold tnum">
@@ -1840,7 +1804,7 @@ function MatchModal({
             </div>
           </div>
         ) : canPlay ? (
-          <div className="grid gap-3 rounded-[14px] border border-line bg-surface-2 p-4 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-[5px] border border-line bg-surface-2 p-4 sm:grid-cols-2">
             <Field label="Skor Aka" htmlFor="score-aka">
               <Input
                 id="score-aka"
@@ -1983,7 +1947,7 @@ function AddEntriesModal({
         {loading ? (
           <LoadingPanel label="Memuat daftar atlet" rows={4} />
         ) : candidates.length === 0 ? (
-          <div className="rounded-[12px] border border-dashed border-line-strong bg-surface-2 px-4 py-8 text-center text-[13px] leading-relaxed text-muted">
+          <div className="rounded-[5px] border border-dashed border-line-strong bg-surface-2 px-4 py-8 text-center text-[13px] leading-relaxed text-muted">
             {athletes.length === 0
               ? 'Belum ada atlet di kompetisi ini. Tambahkan atlet lewat tab Peserta di workspace kompetisi.'
               : 'Semua atlet sudah terdaftar di nomor ini, atau tidak ada yang cocok dengan pencarian.'}
@@ -1999,7 +1963,7 @@ function AddEntriesModal({
                   onClick={() => toggle(athlete.id)}
                   aria-pressed={checked}
                   className={clsx(
-                    'flex min-h-[56px] w-full items-center gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-colors',
+                    'flex min-h-[56px] w-full items-center gap-3 rounded-[5px] border px-3 py-2.5 text-left transition-colors',
                     checked
                       ? 'border-ink bg-ink text-white'
                       : 'border-line bg-surface-2 hover:border-line-strong hover:bg-surface-3',
@@ -2007,7 +1971,7 @@ function AddEntriesModal({
                 >
                   <span
                     className={clsx(
-                      'grid size-5 shrink-0 place-items-center rounded-[6px] border',
+                      'grid size-5 shrink-0 place-items-center rounded-[2px] border',
                       checked
                         ? 'border-white/40 bg-paper text-ink'
                         : 'border-line-strong bg-surface',
@@ -2023,7 +1987,7 @@ function AddEntriesModal({
                     </span>
                     <span
                       className={clsx(
-                        'mt-0.5 block break-words text-[11.5px] leading-snug',
+                        'mt-0.5 block break-words text-[12px] leading-snug',
                         checked ? 'text-white/65' : 'text-muted',
                       )}
                     >

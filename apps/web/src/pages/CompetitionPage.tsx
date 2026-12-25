@@ -1,8 +1,7 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  Activity,
   AlertTriangle,
   ArrowDown,
   ArrowLeft,
@@ -17,7 +16,6 @@ import {
   Download,
   FileSpreadsheet,
   KeyRound,
-  LayoutGrid,
   MapPin,
   Medal as MedalIcon,
   MonitorSmartphone,
@@ -26,7 +24,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Settings2,
   Sheet,
   ShieldCheck,
   Sparkles,
@@ -71,12 +68,13 @@ import {
   Field,
   Input,
   LoadingPanel,
+  Metric,
+  MetricStrip,
   Modal,
   PageHeader,
   ProgressBar,
   Select,
   Spinner,
-  StatCard,
   Tabs,
   buttonClass,
 } from '../components/ui';
@@ -692,7 +690,7 @@ export function CompetitionPage() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Link
               to="/"
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-md text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
+              className="inline-flex min-h-9 items-center gap-1.5 text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" /> Dashboard
             </Link>
@@ -748,11 +746,9 @@ export function CompetitionPage() {
       {lastSheetExport ? (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-3 rounded-[12px] border border-jade-line bg-jade-soft px-4 py-3 text-jade-ink"
+          className="flex flex-wrap items-center gap-3 rounded-[7px] border border-jade-line bg-jade-soft px-4 py-3 text-jade-ink"
         >
-          <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-jade-line bg-surface text-jade-ink">
-            <Sheet className="size-4" aria-hidden="true" />
-          </span>
+          <Sheet className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] font-semibold">
               {lastSheetExport.exported} nomor diekspor ke Google Sheets
@@ -779,50 +775,40 @@ export function CompetitionPage() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-[14px] border border-line bg-surface px-2 pt-1 sm:px-4">
-        <Tabs
-          items={TAB_ITEMS.map((item) =>
-            item.value === 'nomor'
-              ? { ...item, count: events.length }
-              : item.value === 'peserta'
-                ? { ...item, count: competition.athleteCount ?? 0 }
-                : item,
-          )}
-          value={tab}
-          onChange={setTab}
-          ariaLabel="Bagian workspace kompetisi"
-        />
-      </div>
+      <Tabs
+        items={TAB_ITEMS.map((item) =>
+          item.value === 'nomor'
+            ? { ...item, count: events.length }
+            : item.value === 'peserta'
+              ? { ...item, count: competition.athleteCount ?? 0 }
+              : item,
+        )}
+        value={tab}
+        onChange={setTab}
+        ariaLabel="Bagian workspace kompetisi"
+      />
 
       {tab === 'ringkasan' ? (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <StatCard label="Nomor pertandingan" value={events.length} icon={ClipboardList} tone="ink" />
-            <StatCard label="Atlet terdaftar" value={competition.athleteCount ?? 0} icon={Users} tone="ao" />
-            <StatCard
-              label="Bagan terbit"
-              value={stats.drawn}
-              icon={LayoutGrid}
-              tone="aka"
-              hint={`${events.length - stats.drawn} belum diundi`}
-            />
-            <StatCard
+          <MetricStrip cols={4}>
+            <Metric label="Nomor pertandingan" value={events.length} />
+            <Metric label="Atlet terdaftar" value={competition.athleteCount ?? 0} />
+            <Metric label="Bagan terbit" value={stats.drawn} hint={`${events.length - stats.drawn} belum diundi`} />
+            <Metric
               label="Pertandingan selesai"
               value={stats.completedMatches}
-              icon={Activity}
-              tone="green"
               hint={`dari ${stats.totalMatches} pertandingan`}
             />
-          </div>
+          </MetricStrip>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
             <Card className="p-5 sm:p-6">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="break-words font-display text-[28px] font-semibold uppercase leading-none text-fg">
+                  <h2 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
                     Status pertandingan
                   </h2>
-                  <p className="mt-2 text-[12.5px] text-muted">
+                  <p className="mt-1.5 text-[12px] text-muted tnum">
                     {events.length} nomor, {stats.running} sedang berjalan.
                   </p>
                 </div>
@@ -853,14 +839,12 @@ export function CompetitionPage() {
                       <Link
                         key={event.id}
                         to={`/kompetisi/${competitionId}/nomor/${event.id}`}
-                        className="group -mx-2 flex items-start gap-3 rounded-[10px] px-2 py-3.5 transition-colors hover:bg-surface-2"
+                        className="group flex items-start gap-3 py-3.5 transition-colors"
                       >
                         <span
                           className={clsx(
-                            'mt-0.5 grid size-9 shrink-0 place-items-center rounded-[9px] border',
-                            event.discipline === 'kata'
-                              ? 'border-kata-line bg-kata-soft text-kata-ink'
-                              : 'border-aka-line bg-aka-soft text-aka-ink',
+                            'mt-0.5 size-4 shrink-0',
+                            event.discipline === 'kata' ? 'text-kata-text' : 'text-aka-text',
                           )}
                         >
                           {event.discipline === 'kata' ? (
@@ -881,7 +865,7 @@ export function CompetitionPage() {
                           </p>
                           <div className="mt-2.5 flex items-center gap-3">
                             <ProgressBar value={percent} className="flex-1" />
-                            <span className="w-11 text-right text-[11.5px] font-semibold text-muted tnum">
+                            <span className="w-11 text-right text-[12px] font-semibold text-muted tnum">
                               {done}/{total}
                             </span>
                           </div>
@@ -898,22 +882,22 @@ export function CompetitionPage() {
             </Card>
 
             <div className="min-w-0 space-y-5">
-              <section className="overflow-hidden rounded-[16px] border border-ink bg-ink p-5 text-white sm:p-6">
-                <h2 className="break-words font-display text-[27px] font-semibold uppercase leading-none">
+              <section className="ink-sheet overflow-hidden p-5 sm:p-6">
+                <h2 className="break-words font-display text-[21px] font-semibold uppercase leading-none">
                   Live untuk penonton
                 </h2>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-white/60">
+                <p className="mt-2 text-[12px] leading-relaxed text-white/60">
                   Bagikan tautan ini agar penonton bisa melihat bagan, jadwal, dan hasil secara
                   langsung.
                 </p>
-                <div className="mt-4 flex items-center gap-2 rounded-[10px] border border-white/12 bg-white/[0.05] p-1.5 pl-3">
+                <div className="mt-4 flex items-center gap-2 border-y border-white/12 py-1.5">
                   <span className="min-w-0 flex-1 break-all text-[12px] leading-relaxed text-white/70">
                     {publicUrl}
                   </span>
                   <button
                     type="button"
                     onClick={() => void copy(publicUrl, 'Tautan live')}
-                    className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-white/10 text-white/75 transition-colors hover:bg-white/20 hover:text-white"
+                    className="grid size-9 shrink-0 place-items-center rounded-[4px] bg-white/10 text-white/75 transition-colors hover:bg-white/20 hover:text-white"
                     aria-label="Salin tautan live"
                   >
                     <Copy className="size-3.5" aria-hidden="true" />
@@ -929,7 +913,7 @@ export function CompetitionPage() {
 
               <Card className="p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="min-w-0 break-words font-display text-[24px] font-semibold uppercase leading-none text-fg">
+                  <h2 className="min-w-0 break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
                     Medali kontingen
                   </h2>
                   <Trophy className="size-5 shrink-0 text-gold-text" aria-hidden="true" />
@@ -950,13 +934,13 @@ export function CompetitionPage() {
                           key={row.contingentId ?? row.contingent}
                           className="flex items-center gap-3 py-2.5"
                         >
-                          <span className="grid size-6 shrink-0 place-items-center rounded-[6px] bg-surface-3 text-[11px] font-bold text-muted tnum">
+                          <span className="grid size-5 shrink-0 place-items-center rounded-[2px] bg-surface-3 text-[11px] font-bold text-muted tnum">
                             {index + 1}
                           </span>
                           <span className="min-w-0 flex-1 break-words text-[12.5px] font-semibold leading-snug text-fg">
                             {row.contingent}
                           </span>
-                          <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-bold tnum">
+                          <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold tnum">
                             <span className="text-gold-ink">{row.gold}</span>
                             <span className="text-faint">/</span>
                             <span className="text-muted">{row.silver}</span>
@@ -975,7 +959,7 @@ export function CompetitionPage() {
                 <Card className="p-5 sm:p-6">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className="break-words font-display text-[24px] font-semibold uppercase leading-none text-fg">
+                      <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
                         Klasemen festival
                       </h2>
                       <p className="mt-1.5 text-[12px] text-muted">Klasemen terpisah dari nomor reguler.</p>
@@ -990,7 +974,7 @@ export function CompetitionPage() {
                     ) : (
                       <FestivalMedalList rows={publicQuery.data?.festivalMedalTable ?? []} limit={10} />
                     )}
-                    <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
+                    <p className="mt-3 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
                       {FESTIVAL_STANDINGS_NOTE}
                     </p>
                   </div>
@@ -1003,7 +987,7 @@ export function CompetitionPage() {
 
       {tab === 'nomor' ? (
         <div className="space-y-4">
-          <div className="panel-flat flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+          <div className="filter-bar">
             <div className="relative min-w-0 flex-1">
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint"
@@ -1061,20 +1045,18 @@ export function CompetitionPage() {
                 const done = event.completedCount ?? 0;
                 const percent = total > 0 ? (done / total) * 100 : 0;
                 return (
-                  <Card key={event.id} className="flex flex-col p-5 transition-colors hover:border-line-strong">
-                    <div className="flex items-start gap-3.5">
+                  <Card key={event.id} className="flex flex-col p-4 transition-colors hover:border-line-strong sm:p-5">
+                    <div className="flex items-start gap-3">
                       <span
                         className={clsx(
-                          'grid size-11 shrink-0 place-items-center rounded-[10px] border',
-                          event.discipline === 'kata'
-                            ? 'border-kata-line bg-kata-soft text-kata-ink'
-                            : 'border-aka-line bg-aka-soft text-aka-ink',
+                          'mt-0.5 size-4 shrink-0',
+                          event.discipline === 'kata' ? 'text-kata-text' : 'text-aka-text',
                         )}
                       >
                         {event.discipline === 'kata' ? (
-                          <Sparkles className="size-5" aria-hidden="true" />
+                          <Sparkles className="size-4" aria-hidden="true" />
                         ) : (
-                          <Swords className="size-5" aria-hidden="true" />
+                          <Swords className="size-4" aria-hidden="true" />
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -1086,13 +1068,13 @@ export function CompetitionPage() {
                           <DrawStatusBadge status={event.drawStatus} />
                           <EventStatusBadge status={event.status} />
                         </div>
-                        <h3 className="mt-2 break-words font-display text-[23px] font-semibold uppercase leading-[1.04] text-fg">
+                        <h2 className="mt-2 break-words font-display text-[21px] font-semibold uppercase leading-[1.04] text-fg">
                           {event.name}
-                        </h3>
+                        </h2>
                         <p className="mt-1 break-words text-[12px] text-muted">{eventMeta(event)}</p>
                       </div>
                       <span className="shrink-0 text-right">
-                        <span className="block font-display text-[30px] font-semibold leading-none text-fg tnum">
+                        <span className="block font-display text-[26px] font-semibold leading-none text-fg tnum">
                           {event.entryCount ?? 0}
                         </span>
                         <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
@@ -1103,7 +1085,7 @@ export function CompetitionPage() {
 
                     <div className="mt-4 flex items-center gap-3">
                       <ProgressBar value={percent} className="flex-1" />
-                      <span className="text-[11.5px] font-semibold text-muted tnum">
+                      <span className="text-[12px] font-semibold text-muted tnum">
                         {done}/{total} match
                       </span>
                     </div>
@@ -1125,7 +1107,7 @@ export function CompetitionPage() {
                         type="button"
                         onClick={() => void onExportEvent(event)}
                         disabled={Boolean(exportingEventId) || exporting}
-                        className="ml-auto grid size-9 place-items-center rounded-[9px] text-muted transition-colors hover:bg-jade-soft hover:text-jade-ink disabled:cursor-not-allowed disabled:opacity-40"
+                        className="ml-auto grid size-9 place-items-center rounded-[4px] text-muted transition-colors hover:bg-jade-soft hover:text-jade-ink disabled:cursor-not-allowed disabled:opacity-40"
                         title="Export ke Google Sheets"
                         aria-label="Export ke Google Sheets"
                       >
@@ -1147,7 +1129,7 @@ export function CompetitionPage() {
       {tab === 'peserta' ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-4">
-            <div className="panel-flat flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+            <div className="filter-bar">
               <div className="relative min-w-0 flex-1">
                 <Search
                   className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint"
@@ -1232,7 +1214,7 @@ export function CompetitionPage() {
                                 <p className="break-words text-[13px] font-semibold leading-snug text-fg">
                                   {athlete.name}
                                 </p>
-                                <p className="mt-0.5 break-words text-[11.5px] text-muted">
+                                <p className="mt-0.5 break-words text-[12px] text-muted">
                                   {athlete.bibNo ? `No. dada ${athlete.bibNo}` : 'Tanpa nomor dada'}
                                   {athlete.weight ? `, ${athlete.weight}` : ''}
                                 </p>
@@ -1256,7 +1238,7 @@ export function CompetitionPage() {
                                   setEditingAthlete(athlete);
                                   setAthleteModalOpen(true);
                                 }}
-                                className="grid size-9 place-items-center rounded-[8px] text-muted transition-colors hover:bg-surface-3 hover:text-fg"
+                                className="grid size-9 place-items-center rounded-[4px] text-muted transition-colors hover:bg-surface-3 hover:text-fg"
                                 aria-label={`Ubah ${athlete.name}`}
                               >
                                 <Pencil className="size-4" aria-hidden="true" />
@@ -1264,7 +1246,7 @@ export function CompetitionPage() {
                               <button
                                 type="button"
                                 onClick={() => setDeleteAthlete(athlete)}
-                                className="grid size-9 place-items-center rounded-[8px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink"
+                                className="grid size-9 place-items-center rounded-[4px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink"
                                 aria-label={`Hapus ${athlete.name}`}
                               >
                                 <Trash2 className="size-4" aria-hidden="true" />
@@ -1289,7 +1271,7 @@ export function CompetitionPage() {
                           <p className="mt-1 break-words text-[12px] text-muted">
                             {athlete.contingentName ?? 'Tanpa kontingen'}, {genderLabel(athlete.gender)}
                           </p>
-                          <p className="mt-0.5 break-words text-[11.5px] text-faint">
+                          <p className="mt-0.5 break-words text-[12px] text-faint">
                             {athlete.bibNo ? `No. dada ${athlete.bibNo}` : 'Tanpa nomor dada'}
                             {athlete.weight ? `, ${athlete.weight}` : ''}
                           </p>
@@ -1306,7 +1288,7 @@ export function CompetitionPage() {
                               setEditingAthlete(athlete);
                               setAthleteModalOpen(true);
                             }}
-                            className="grid size-9 place-items-center rounded-[8px] text-muted transition-colors hover:bg-surface-3 hover:text-fg"
+                            className="grid size-9 place-items-center rounded-[4px] text-muted transition-colors hover:bg-surface-3 hover:text-fg"
                             aria-label={`Ubah ${athlete.name}`}
                           >
                             <Pencil className="size-4" aria-hidden="true" />
@@ -1314,7 +1296,7 @@ export function CompetitionPage() {
                           <button
                             type="button"
                             onClick={() => setDeleteAthlete(athlete)}
-                            className="grid size-9 place-items-center rounded-[8px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink"
+                            className="grid size-9 place-items-center rounded-[4px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink"
                             aria-label={`Hapus ${athlete.name}`}
                           >
                             <Trash2 className="size-4" aria-hidden="true" />
@@ -1331,7 +1313,7 @@ export function CompetitionPage() {
           <Card className="h-fit p-5 xl:sticky xl:top-24">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-none text-fg">
+                <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
                   Sebaran atlet
                 </h2>
                 <p className="mt-1.5 text-[12px] text-muted">{contingents.length} kontingen</p>
@@ -1356,7 +1338,7 @@ export function CompetitionPage() {
                           setContingentFilter(contingentFilter === contingent.id ? '' : contingent.id)
                         }
                         className={clsx(
-                          'flex min-h-10 w-full items-center gap-2 rounded-[9px] border px-3 py-2 text-left transition-colors',
+                          'flex min-h-10 w-full items-center gap-2 rounded-[4px] border px-3 py-2 text-left transition-colors',
                           active
                             ? 'border-fg bg-fg text-canvas'
                             : 'border-transparent hover:border-line hover:bg-surface-2',
@@ -1367,7 +1349,7 @@ export function CompetitionPage() {
                         </span>
                         <span
                           className={clsx(
-                            'shrink-0 rounded-[5px] px-1.5 py-0.5 text-[11px] font-bold tnum',
+                            'shrink-0 rounded-[2px] px-1.5 py-0.5 text-[11px] font-bold tnum',
                             active ? 'bg-canvas/15 text-canvas' : 'bg-surface-3 text-muted',
                           )}
                         >
@@ -1388,7 +1370,7 @@ export function CompetitionPage() {
           <div className="panel-flat p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 max-w-3xl">
-                <h2 className="font-display text-[26px] font-semibold uppercase leading-none text-fg">
+                <h2 className="font-display text-[21px] font-semibold uppercase leading-none text-fg">
                   Tatami dan antrean
                 </h2>
                 <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
@@ -1475,7 +1457,7 @@ export function CompetitionPage() {
                         if (!tatami) return;
                         placeEventMutation.mutate({ eventId: event.id, eventName: event.name, tatami });
                       }}
-                      className="h-10 shrink-0 rounded-[9px] border border-line-strong bg-surface px-2.5 text-[12px] font-semibold text-fg transition-colors hover:border-muted focus:border-ao focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-10 shrink-0 rounded-[4px] border border-line-strong bg-surface px-2.5 text-[12px] font-semibold text-fg transition-colors hover:border-muted focus:border-ao focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                       aria-label={`Tatami untuk ${event.name}`}
                     >
                       <option value="">Pilih tatami</option>
@@ -1548,7 +1530,7 @@ export function CompetitionPage() {
                   <Card key={tatami} className="flex min-w-0 flex-col overflow-hidden p-0">
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line bg-surface-2 px-4 py-4">
                       <div className="min-w-0">
-                        <h3 className="font-display text-[27px] font-semibold uppercase leading-none text-fg">
+                        <h3 className="font-display text-[21px] font-semibold uppercase leading-none text-fg">
                           Tatami {tatami}
                         </h3>
                         <p className="mt-1.5 text-[12px] text-muted">
@@ -1602,7 +1584,7 @@ export function CompetitionPage() {
                                       tatami: next || null,
                                     });
                                   }}
-                                  className="h-9 shrink-0 rounded-[8px] border border-line-strong bg-surface px-2 text-[12px] font-bold text-fg tnum transition-colors hover:border-muted focus:border-ao focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="h-9 shrink-0 rounded-[4px] border border-line-strong bg-surface px-2 text-[12px] font-bold text-fg tnum transition-colors hover:border-muted focus:border-ao focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                                   aria-label={`Pindahkan ${eventName}`}
                                 >
                                   {TATAMI_OPTIONS.map((number) => (
@@ -1620,7 +1602,7 @@ export function CompetitionPage() {
                     </details>
 
                     {awaitingDraw.length > 0 ? (
-                      <p className="border-b border-line px-4 py-2.5 text-[11.5px] leading-relaxed text-muted">
+                      <p className="border-b border-line px-4 py-2.5 text-[12px] leading-relaxed text-muted">
                         {awaitingDraw.length} nomor di tatami ini belum diundi. Pertandingannya
                         muncul setelah bagan diterbitkan.
                       </p>
@@ -1631,7 +1613,7 @@ export function CompetitionPage() {
                         <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                           Urutan giliran
                         </p>
-                        <p className="mt-0.5 text-[11.5px] text-muted">Nomor pertandingan</p>
+                        <p className="mt-0.5 text-[12px] text-muted">Nomor pertandingan</p>
                       </div>
                       <Button
                         size="sm"
@@ -1648,7 +1630,7 @@ export function CompetitionPage() {
 
                     <div className="min-h-0 flex-1 px-4 pb-3">
                       {visibleBlocks.length === 0 ? (
-                        <p className="rounded-[10px] border border-dashed border-line-strong bg-surface-2 px-3 py-4 text-[12px] leading-relaxed text-muted">
+                        <p className="rounded-[4px] border border-dashed border-line-strong bg-surface-2 px-3 py-4 text-[12px] leading-relaxed text-muted">
                           {eventBlocks.length === 0
                             ? 'Belum ada pertandingan di tatami ini. Terbitkan undian nomor yang sudah ditempatkan agar pertandingan masuk antrean.'
                             : 'Tidak ada nomor yang cocok dengan pencarian di tatami ini.'}
@@ -1685,13 +1667,13 @@ export function CompetitionPage() {
                               <li
                                 key={block.eventId}
                                 className={clsx(
-                                  'flex items-center gap-2 rounded-[10px] border px-2.5 py-2',
+                                  'flex items-center gap-2 rounded-[4px] border px-2.5 py-2',
                                   liveBlock
                                     ? 'border-aka-line bg-aka-soft'
                                     : 'border-line bg-surface-2',
                                 )}
                               >
-                                <span className="grid size-6 shrink-0 place-items-center rounded-[6px] border border-line bg-surface text-[11px] font-bold text-muted tnum">
+                                <span className="grid size-6 shrink-0 place-items-center rounded-[2px] border border-line bg-surface text-[11px] font-bold text-muted tnum">
                                   {blockIndex + 1}
                                 </span>
                                 <div className="min-w-0 flex-1">
@@ -1715,7 +1697,7 @@ export function CompetitionPage() {
                                     disabled={
                                       blockIndex === 0 || live || reorderMutation.isPending
                                     }
-                                    className="grid size-7 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-3 hover:text-fg disabled:cursor-not-allowed disabled:opacity-30"
+                                    className="grid size-7 place-items-center rounded-[3px] text-muted transition-colors hover:bg-surface-3 hover:text-fg disabled:cursor-not-allowed disabled:opacity-30"
                                     aria-label={`Naikkan ${block.eventName}`}
                                   >
                                     <ArrowUp className="size-3.5" aria-hidden="true" />
@@ -1730,7 +1712,7 @@ export function CompetitionPage() {
                                       live ||
                                       reorderMutation.isPending
                                     }
-                                    className="grid size-7 place-items-center rounded-[6px] text-muted transition-colors hover:bg-surface-3 hover:text-fg disabled:cursor-not-allowed disabled:opacity-30"
+                                    className="grid size-7 place-items-center rounded-[3px] text-muted transition-colors hover:bg-surface-3 hover:text-fg disabled:cursor-not-allowed disabled:opacity-30"
                                     aria-label={`Turunkan ${block.eventName}`}
                                   >
                                     <ArrowDown className="size-3.5" aria-hidden="true" />
@@ -1742,7 +1724,7 @@ export function CompetitionPage() {
                         </ol>
                       )}
                     </div>
-                    <p className="border-t border-line px-4 py-3 text-[11.5px] leading-relaxed text-muted">
+                    <p className="border-t border-line px-4 py-3 text-[12px] leading-relaxed text-muted">
                       Urutan giliran mengikuti nomor pertandingan. Gunakan panah untuk memindahkan
                       seluruh nomor beserta pertandingannya. Susun otomatis mengembalikan urutan bagan.
                     </p>
@@ -1759,10 +1741,10 @@ export function CompetitionPage() {
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="break-words font-display text-[28px] font-semibold uppercase leading-none text-fg">
+                <h2 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
                   Perangkat tatami
                 </h2>
-                <p className="mt-2 text-[12.5px] text-muted">
+                <p className="mt-1.5 text-[12px] text-muted">
                   Papan skor desktop terhubung lewat kode pairing per tatami.
                 </p>
               </div>
@@ -1808,14 +1790,14 @@ export function CompetitionPage() {
                       <button
                         type="button"
                         onClick={() => setDeleteDevice(device)}
-                        className="grid size-9 shrink-0 place-items-center rounded-[9px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink"
+                        className="grid size-9 shrink-0 place-items-center rounded-[4px] text-muted transition-colors hover:bg-aka-soft hover:text-aka-ink"
                         aria-label={`Hapus ${device.name}`}
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
                       </button>
                     </div>
 
-                    <div className="mt-4 rounded-[12px] border border-line bg-surface-2 p-3.5">
+                    <div className="mt-4 border-y border-line bg-surface-2 px-3.5 py-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
@@ -1828,7 +1810,7 @@ export function CompetitionPage() {
                         <button
                           type="button"
                           onClick={() => void copy(device.pairingCode, 'Kode pairing')}
-                          className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-fg"
+                          className="grid size-9 shrink-0 place-items-center rounded-[4px] border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-fg"
                           aria-label="Salin kode pairing"
                         >
                           <Copy className="size-3.5" aria-hidden="true" />
@@ -1860,12 +1842,11 @@ export function CompetitionPage() {
           </div>
 
           <Card className="h-fit overflow-hidden p-0">
-            <div className="border-b border-line bg-ink p-5 text-white">
-              <MonitorSmartphone className="size-6 text-aka-bright" aria-hidden="true" />
-              <h3 className="mt-3 font-display text-[26px] font-semibold uppercase leading-none">
+            <div className="border-b border-line p-5">
+              <h3 className="font-display text-[20px] font-semibold uppercase leading-none">
                 Cara memasang
               </h3>
-              <p className="mt-2 text-[12.5px] leading-relaxed text-white/60">
+              <p className="mt-2 text-[12px] leading-relaxed text-muted">
                 Aplikasi desktop mengendalikan papan skor dan layar tatami. Pairing hanya perlu
                 sekali.
               </p>
@@ -1881,9 +1862,7 @@ export function CompetitionPage() {
                   const Icon = step.icon;
                   return (
                     <li key={step.title} className="flex gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted-strong">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
+                      <Icon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold text-fg">
                           {index + 1}. {step.title}
@@ -1895,11 +1874,9 @@ export function CompetitionPage() {
                 })}
               </ol>
               <Divider className="my-5" />
-              <div className="rounded-[10px] border border-line bg-surface-2 p-3.5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
-                  Alamat API
-                </p>
-                <p className="mt-1 break-all font-mono text-[12px] text-muted-strong">
+              <div className="border-t border-line pt-3.5">
+                <p className="field-label">Alamat API</p>
+                <p className="break-all font-mono text-[12px] text-muted-strong">
                   {window.location.origin}
                 </p>
               </div>
@@ -1911,18 +1888,13 @@ export function CompetitionPage() {
       {tab === 'pengaturan' ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="p-5 sm:p-6">
-            <div className="flex items-start gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted-strong">
-                <Settings2 className="size-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="break-words font-display text-[27px] font-semibold uppercase leading-none text-fg">
-                  Pengaturan kompetisi
-                </h2>
-                <p className="mt-1.5 text-[12.5px] text-muted">Identitas dan status turnamen.</p>
-              </div>
+            <div className="border-b border-line pb-4">
+              <h2 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
+                Pengaturan kompetisi
+              </h2>
+              <p className="mt-1.5 text-[12px] text-muted">Identitas dan status turnamen.</p>
             </div>
-            <div className="mt-6 grid gap-4">
+            <div className="mt-5 grid gap-4">
               <Field label="Nama kompetisi" htmlFor="settings-name">
                 <Input
                   id="settings-name"
@@ -2000,27 +1972,22 @@ export function CompetitionPage() {
 
           <div className="space-y-5">
             <Card className="p-5 sm:p-6">
-              <div className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted-strong">
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-none text-fg">
-                    Tautan publik
-                  </h2>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                    Halaman ini aman dibagikan ke pelatih, atlet, dan penonton.
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
+                  Tautan publik
+                </h2>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+                  Halaman ini aman dibagikan ke pelatih, atlet, dan penonton.
+                </p>
               </div>
-              <div className="mt-4 flex items-center gap-2 rounded-[10px] border border-line bg-surface-2 p-1.5 pl-3">
+              <div className="mt-4 flex items-center gap-2 border-y border-line py-1.5">
                 <span className="min-w-0 flex-1 break-all text-[12px] leading-relaxed text-muted-strong">
                   {publicUrl}
                 </span>
                 <button
                   type="button"
                   onClick={() => void copy(publicUrl, 'Tautan publik')}
-                  className="grid size-9 shrink-0 place-items-center rounded-[8px] border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-fg"
+                  className="grid size-9 shrink-0 place-items-center rounded-[4px] border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-fg"
                   aria-label="Salin tautan publik"
                 >
                   <Copy className="size-3.5" aria-hidden="true" />
@@ -2033,14 +2000,10 @@ export function CompetitionPage() {
 
             <Card className="p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-jade-line bg-jade-soft text-jade-ink">
-                    <Sheet className="size-4" aria-hidden="true" />
-                  </span>
-                  <h2 className="min-w-0 break-words font-display text-[23px] font-semibold uppercase leading-none text-fg">
-                    Google Sheets
-                  </h2>
-                </div>
+                <h2 className="inline-flex min-w-0 items-center gap-2 break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
+                  <Sheet className="size-4 shrink-0 text-jade-text" aria-hidden="true" />
+                  Google Sheets
+                </h2>
                 <Badge tone={bracketSheetConfig?.configured ? 'green' : 'amber'}>
                   {bracketSheetConfig?.configured ? 'Terhubung' : 'Belum diatur'}
                 </Badge>
@@ -2072,19 +2035,14 @@ export function CompetitionPage() {
             {user?.role === 'admin' ? (
               <>
                 <Card className="border-gold-line p-5 sm:p-6">
-                  <div className="flex items-start gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-gold-line bg-gold-soft text-gold-ink">
-                      <RotateCcw className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-none text-fg">
-                        Reset pertandingan
-                      </h2>
-                      <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-                        Kembalikan jadwal, hasil pertandingan, atau bagan ke kondisi awal tanpa
-                        menghapus peserta. Pilih bagian yang ingin direset terlebih dahulu.
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
+                      Reset pertandingan
+                    </h2>
+                    <p className="mt-2 text-[12px] leading-relaxed text-muted">
+                      Kembalikan jadwal, hasil pertandingan, atau bagan ke kondisi awal tanpa
+                      menghapus peserta. Pilih bagian yang ingin direset terlebih dahulu.
+                    </p>
                   </div>
                   <Button
                     variant="danger"
@@ -2101,17 +2059,12 @@ export function CompetitionPage() {
                 </Card>
 
                 <Card className="border-aka-line p-5 sm:p-6">
-                  <div className="flex items-start gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border border-aka-line bg-aka-soft text-aka-ink">
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="break-words font-display text-[23px] font-semibold uppercase leading-none text-fg">
-                        Hapus kompetisi
-                      </h2>
-                    </div>
+                  <div className="min-w-0">
+                    <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
+                      Hapus kompetisi
+                    </h2>
                   </div>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                  <p className="mt-2 text-[12px] leading-relaxed text-muted">
                     Seluruh nomor, peserta, bagan, dan hasil pada kompetisi ini akan dihapus permanen.
                   </p>
                   <Button variant="danger" size="sm" icon={Trash2} className="mt-4" onClick={() => setDeleteCompetitionOpen(true)}>
@@ -2261,7 +2214,7 @@ export function CompetitionPage() {
               <label
                 key={option.key}
                 className={clsx(
-                  'flex min-h-12 cursor-pointer items-start gap-3 rounded-[12px] border p-3.5 transition-colors',
+                  'flex min-h-12 cursor-pointer items-start gap-3 rounded-[5px] border p-3.5 transition-colors',
                   checked
                     ? 'border-gold-line bg-gold-soft'
                     : 'border-line bg-surface-2 hover:border-line-strong hover:bg-surface-3',
@@ -2291,7 +2244,7 @@ export function CompetitionPage() {
         </div>
 
         {hasResetSelection ? (
-          <div className="mt-4 flex gap-3 rounded-[12px] border border-aka-line bg-aka-soft p-4">
+          <div className="mt-4 flex gap-3 rounded-[5px] border border-aka-line bg-aka-soft p-4">
             <AlertTriangle className="mt-0.5 size-5 shrink-0 text-aka-ink" aria-hidden="true" />
             <div className="min-w-0 text-[12px] leading-relaxed text-aka-ink">
               <p className="font-bold">Bagian yang akan direset:</p>
@@ -2309,7 +2262,7 @@ export function CompetitionPage() {
             </div>
           </div>
         ) : (
-          <p className="mt-4 rounded-[12px] border border-dashed border-line-strong bg-surface-2 px-3.5 py-3 text-[12px] text-muted">
+          <p className="mt-4 rounded-[5px] border border-dashed border-line-strong bg-surface-2 px-3.5 py-3 text-[12px] text-muted">
             Pilih minimal satu bagian yang ingin direset sebelum melanjutkan.
           </p>
         )}

@@ -6,7 +6,7 @@ export function NotFoundPage() {
   return (
     <div className="grid min-h-dvh place-items-center bg-canvas px-5 py-12">
       <div className="w-full max-w-lg">
-        <p className="mb-5 text-center font-display text-[96px] font-semibold leading-none tracking-[0.04em] text-fg/10 sm:text-[128px]">
+        <p className="mb-3 text-center font-display text-[44px] font-semibold leading-none tracking-[0.04em] text-faint sm:text-[56px]">
           404
         </p>
         <EmptyState

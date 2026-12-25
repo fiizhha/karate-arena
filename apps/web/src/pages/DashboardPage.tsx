@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
-  ClipboardList,
   FileSpreadsheet,
   LayoutGrid,
   MonitorPlay,
@@ -20,14 +19,15 @@ import type { Competition } from '../lib/types';
 import { CompetitionCard } from '../components/CompetitionCard';
 import {
   Button,
-  Card,
   EmptyState,
   Field,
   Input,
   LoadingPanel,
+  Metric,
+  MetricStrip,
   Modal,
   PageHeader,
-  StatCard,
+  SectionHead,
   buttonClass,
 } from '../components/ui';
 
@@ -127,7 +127,7 @@ export function DashboardPage() {
   const closeCreate = () => setCreateOpen(false);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <PageHeader
         title={
           <>
@@ -164,50 +164,66 @@ export function DashboardPage() {
       ) : (
         <>
           {featured ? (
-            <section className="relative overflow-hidden rounded-[20px] bg-ink text-white">
-              <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:items-center lg:gap-12 lg:p-10">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-white/75">
-                      <span className="size-1.5 rounded-full bg-aka-bright" aria-hidden="true" />
-                      {featured.status === 'running' ? 'Sedang berjalan' : 'Siap dikelola'}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[11.5px] text-white/55">
-                      <CalendarDays className="size-3.5" aria-hidden="true" />
-                      {todayLabel}
-                    </span>
-                  </div>
+            <section className="ink-sheet overflow-hidden">
+              <div className="grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.75fr)]">
+                <div className="min-w-0 p-5 sm:p-7 lg:p-8">
+                  <h2 className="display-title max-w-2xl break-words text-[32px] leading-[0.98] sm:text-[42px] lg:text-[46px]">
+                      {featured.name}
+                    </h2>
 
-                  <h2 className="display-title mt-5 max-w-2xl break-words text-[40px] leading-[0.94] sm:text-[56px]">
-                    {featured.name}
-                  </h2>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/80">
+                        <span
+                          className={`size-1.5 rounded-full ${
+                            featured.status === 'running' ? 'bg-aka-bright' : 'bg-jade-bright'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {featured.status === 'running' ? 'Sedang berjalan' : 'Siap dikelola'}
+                      </span>
+                      <span className="text-white/25" aria-hidden="true">
+                        /
+                      </span>
+                      <span className="text-[12px] text-white/55">{todayLabel}</span>
+                    </div>
 
-                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-white/65">
-                    <span className="inline-flex items-center gap-2">
-                      <CalendarDays className="size-4" aria-hidden="true" />
-                      {featured.startDate ?? 'Tanggal belum diisi'}
-                    </span>
-                    <span className="inline-flex items-center gap-2">
-                      <Users className="size-4" aria-hidden="true" />
-                      {featured.athleteCount ?? 0} atlet
-                    </span>
-                    <span className="inline-flex items-center gap-2">
-                      <LayoutGrid className="size-4" aria-hidden="true" />
-                      {featured.eventCount ?? 0} nomor pertandingan
-                    </span>
-                  </div>
+                    <dl className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/12 pt-4 text-[12.5px] text-white/65">
+                    <div className="inline-flex items-center gap-2">
+                      <dt className="sr-only">Tanggal</dt>
+                      <CalendarDays className="size-3.5 text-white/45" aria-hidden="true" />
+                      <dd>{featured.startDate ?? 'Tanggal belum diisi'}</dd>
+                    </div>
+                    <div className="inline-flex items-center gap-2">
+                      <dt className="sr-only">Atlet</dt>
+                      <Users className="size-3.5 text-white/45" aria-hidden="true" />
+                      <dd className="tnum">{featured.athleteCount ?? 0} atlet</dd>
+                    </div>
+                    <div className="inline-flex items-center gap-2">
+                      <dt className="sr-only">Nomor pertandingan</dt>
+                      <LayoutGrid className="size-3.5 text-white/45" aria-hidden="true" />
+                      <dd className="tnum">{featured.eventCount ?? 0} nomor pertandingan</dd>
+                    </div>
+                  </dl>
 
-                  <div className="mt-7 flex flex-wrap gap-2.5">
+                  <div className="mt-6 flex flex-wrap gap-2.5">
                     <Link
                       to={`/kompetisi/${featured.id}`}
-                      className={buttonClass('secondary', 'md', 'border-white bg-paper text-ink hover:border-white hover:bg-paper/90')}
+                      className={buttonClass(
+                        'secondary',
+                        'md',
+                        'border-paper bg-paper text-ink hover:border-paper hover:bg-paper/90',
+                      )}
                     >
                       Buka workspace
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
                     <Link
                       to={`/kompetisi/${featured.id}/import`}
-                      className={buttonClass('ghost', 'md', 'border-white/15 text-white/80 hover:bg-white/10 hover:text-white')}
+                      className={buttonClass(
+                        'ghost',
+                        'md',
+                        'border-white/20 text-white/85 hover:border-white/40 hover:bg-white/10 hover:text-white',
+                      )}
                     >
                       <FileSpreadsheet className="size-4" aria-hidden="true" />
                       Impor peserta
@@ -215,37 +231,42 @@ export function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="min-w-0 rounded-[14px] border border-white/12 bg-white/[0.04] p-4 sm:p-5">
-                  <div className="mb-1 flex items-center justify-between gap-3">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/50">
-                      Alur turnamen
-                    </p>
-                    <Trophy className="size-4 text-gold-bright" aria-hidden="true" />
-                  </div>
-                  <ol>
+                <div className="border-t border-white/12 p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-8">
+                  <h3 className="font-display text-[19px] font-semibold uppercase leading-none text-white">
+                    Alur turnamen
+                  </h3>
+                  <ol className="mt-3">
                     {[
                       { label: 'Peserta masuk', done: true },
                       { label: 'Bagan diundi', done: (featured.eventCount ?? 0) > 0 },
                       { label: 'Pertandingan berjalan', done: featured.status === 'running' },
                       { label: 'Hasil & medali', done: featured.status === 'completed' },
-                    ].map((step, index) => (
+                    ].map((step) => (
                       <li
                         key={step.label}
-                        className="flex items-center gap-3 border-b border-white/10 py-3 last:border-b-0 last:pb-1"
+                        className="flex items-center gap-3 border-b border-white/10 py-2.5 last:border-b-0"
                       >
                         <span
-                          className={`grid size-7 shrink-0 place-items-center rounded-[8px] text-[11px] font-semibold tnum ${
-                            step.done ? 'bg-jade-bright text-ink' : 'bg-white/10 text-white/50'
+                          className={`grid size-4 shrink-0 place-items-center ${
+                            step.done ? 'text-jade-bright' : 'text-white/45'
                           }`}
                         >
-                          {step.done ? <Check className="size-4" aria-hidden="true" /> : index + 1}
+                          {step.done ? (
+                            <Check className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                          )}
                         </span>
-                        <span className={`min-w-0 flex-1 break-words text-[13px] ${step.done ? 'font-medium text-white' : 'text-white/55'}`}>
+                        <span
+                          className={`min-w-0 flex-1 break-words text-[12.5px] ${
+                            step.done ? 'font-medium text-white' : 'text-white/55'
+                          }`}
+                        >
                           {step.label}
                         </span>
                         <span
-                          className={`shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] ${
-                            step.done ? 'text-jade-bright' : 'text-white/35'
+                          className={`shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] ${
+                            step.done ? 'text-jade-bright' : 'text-white/60'
                           }`}
                         >
                           {step.done ? 'Siap' : 'Menunggu'}
@@ -258,33 +279,27 @@ export function DashboardPage() {
             </section>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <StatCard label="Total kompetisi" value={competitions.length} icon={Trophy} tone="ink" />
-            <StatCard label="Atlet terdaftar" value={stats.athletes} icon={Users} tone="ao" />
-            <StatCard label="Nomor pertandingan" value={stats.events} icon={ClipboardList} tone="aka" />
-            <StatCard
-              label="Sedang berjalan"
-              value={stats.running}
-              icon={Radio}
-              tone="green"
-              hint="Kompetisi berstatus aktif"
-            />
-          </div>
+          <MetricStrip cols={4}>
+            <Metric label="Total kompetisi" value={competitions.length} />
+            <Metric label="Atlet terdaftar" value={stats.athletes} />
+            <Metric label="Nomor pertandingan" value={stats.events} />
+            <Metric label="Sedang berjalan" value={stats.running} hint="Kompetisi berstatus aktif" />
+          </MetricStrip>
 
           <div className="grid gap-8 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:gap-10">
             <section className="min-w-0">
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-                <h2 className="font-display text-[30px] font-semibold uppercase leading-none text-fg">
-                  Kompetisi Anda
-                </h2>
-                <Link
-                  to="/kompetisi"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
-                >
-                  Lihat semua <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <SectionHead
+                title="Kompetisi Anda"
+                action={
+                  <Link
+                    to="/kompetisi"
+                    className="inline-flex min-h-9 items-center gap-1.5 text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
+                  >
+                    Lihat semua <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                }
+              />
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {competitions.slice(0, 4).map((competition, index) => (
                   <CompetitionCard key={competition.id} competition={competition} index={index} />
                 ))}
@@ -292,35 +307,33 @@ export function DashboardPage() {
             </section>
 
             <section className="min-w-0">
-              <h2 className="mb-4 font-display text-[30px] font-semibold uppercase leading-none text-fg">
-                Alur kerja
-              </h2>
-              <Card className="overflow-hidden p-0">
-                {workflow.map((step, index) => {
+              <SectionHead title="Alur kerja" />
+              <div className="card-surface mt-4 overflow-hidden">
+                {workflow.map((step) => {
                   const Icon = step.icon;
                   return (
                     <Link
                       key={step.title}
                       to={step.to}
-                      className="group flex items-start gap-3.5 border-b border-line p-4 last:border-b-0 sm:px-5"
+                      className="group flex items-center gap-3.5 border-b border-line px-4 py-3.5 transition-colors last:border-b-0 hover:bg-surface-2 sm:px-5"
                     >
-                      <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-surface-3 text-muted-strong transition-colors group-hover:bg-ink group-hover:text-white">
-                        <Icon className="size-[18px]" aria-hidden="true" />
-                      </span>
+                      <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline gap-2">
-                          <span className="text-[13.5px] font-semibold text-fg">{step.title}</span>
-                          <span className="text-[10.5px] font-semibold tracking-[0.08em] text-faint tnum">
-                            {String(index + 1).padStart(2, '0')}
-                          </span>
+                        <span className="block text-[13px] font-semibold leading-snug text-fg">
+                          {step.title}
                         </span>
-                        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{step.text}</span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">
+                          {step.text}
+                        </span>
                       </span>
-                      <ArrowRight className="mt-2 size-4 shrink-0 text-faint transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-fg" aria-hidden="true" />
+                      <ArrowRight
+                        className="size-4 shrink-0 text-faint transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-fg"
+                        aria-hidden="true"
+                      />
                     </Link>
                   );
                 })}
-              </Card>
+              </div>
             </section>
           </div>
         </>

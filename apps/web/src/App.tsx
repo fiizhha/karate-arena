@@ -22,9 +22,7 @@ function RequireAuth() {
     return (
       <div className="grid min-h-dvh place-items-center bg-canvas px-6">
         <div className="flex flex-col items-center gap-4 text-center" role="status" aria-live="polite">
-          <span className="grid size-14 place-items-center rounded-[14px] border border-line bg-surface">
-            <Avatar name="Tatami Arena" size="md" />
-          </span>
+          <Avatar name="Tatami Arena" size="md" />
           <div className="flex items-center gap-2.5 text-muted">
             <Spinner className="size-4" />
             <p className="text-[13px] font-semibold">Memuat arena</p>

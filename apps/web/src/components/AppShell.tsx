@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  MonitorPlay,
   Radio,
   Trophy,
   Users,
@@ -57,17 +56,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           to="/"
           onClick={onNavigate}
           aria-label="Tatami Arena"
-          className="rounded-lg focus-visible:outline-white"
+          className="rounded-[4px] focus-visible:outline-white"
         >
           <Brand compact />
         </Link>
       </div>
 
       <nav aria-label="Navigasi utama" className="shrink-0 px-3 pb-2 pt-5">
-        <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">
+        <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">
           Ruang kerja
         </p>
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           {NAV.map((item) => {
             const Icon = item.icon;
             return (
@@ -78,17 +77,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   clsx(
-                    'group flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[13px] font-semibold transition-colors duration-150',
+                    'group flex min-h-11 items-center gap-3 rounded-[4px] px-3 text-[13px] font-semibold transition-colors duration-150',
                     isActive
-                      ? 'bg-white/10 text-white'
-                      : 'text-white/65 hover:bg-white/[0.05] hover:text-white',
+                      ? 'bg-white/[0.08] text-white'
+                      : 'text-white/60 hover:bg-white/[0.05] hover:text-white',
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
                     <Icon
-                      className={clsx('size-[18px] shrink-0 transition-colors', isActive ? 'text-aka-bright' : 'text-white/50')}
+                      className={clsx(
+                        'size-4 shrink-0 transition-colors',
+                        isActive ? 'text-aka-bright' : 'text-white/65 group-hover:text-white/85',
+                      )}
                       aria-hidden="true"
                     />
                     <span className="flex-1">{item.label}</span>
@@ -106,70 +108,57 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mx-5 my-4 h-px shrink-0 bg-white/10" />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2 scrollbar-thin">
-        <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">
+        <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">
           Kompetisi terbaru
         </p>
         {competitions.length === 0 ? (
-          <p className="px-3 text-[12px] leading-relaxed text-white/55">
+          <p className="px-3 py-1 text-[12px] leading-relaxed text-white/55">
             Belum ada kompetisi. Buat kompetisi pertama Anda.
           </p>
         ) : (
-          <div className="space-y-0.5">
-            {competitions.map((competition) => (
-              <Link
-                key={competition.id}
-                to={`/kompetisi/${competition.id}`}
-                onClick={onNavigate}
-                className="group block rounded-[9px] px-3 py-2.5 text-white/70 transition-colors duration-150 hover:bg-white/[0.05] hover:text-white"
-              >
-                <span className="block break-words text-[12px] font-semibold leading-snug">
-                  {competition.name}
-                </span>
-                <span className="mt-1 block text-[10.5px] tracking-[0.04em] text-white/45 tnum">
-                  {competition.eventCount ?? 0} nomor · {competition.athleteCount ?? 0} atlet
-                </span>
-              </Link>
-            ))}
-            {competitions.length > 0 ? (
-              <Link
-                to="/kompetisi"
-                onClick={onNavigate}
-                className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-[12px] font-semibold text-white/55 transition-colors hover:text-white"
-              >
-                Semua kompetisi <ChevronRight className="size-3.5" aria-hidden="true" />
-              </Link>
-            ) : null}
+          <div>
+            <div className="divide-y divide-white/[0.07]">
+              {competitions.map((competition) => (
+                <Link
+                  key={competition.id}
+                  to={`/kompetisi/${competition.id}`}
+                  onClick={onNavigate}
+                  className="group block px-3 py-2.5 text-white/70 transition-colors duration-150 hover:bg-white/[0.04] hover:text-white"
+                >
+                  <span className="block break-words text-[12px] font-semibold leading-snug">
+                    {competition.name}
+                  </span>
+                  <span className="mt-1 block text-[11px] tracking-[0.03em] text-white/60 tnum">
+                    {competition.eventCount ?? 0} nomor · {competition.athleteCount ?? 0} atlet
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <Link
+              to="/kompetisi"
+              onClick={onNavigate}
+              className="mt-1.5 inline-flex min-h-9 items-center gap-1.5 rounded-[4px] px-3 text-[12px] font-semibold text-white/55 transition-colors hover:text-white"
+            >
+              Semua kompetisi <ChevronRight className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
         )}
       </div>
 
-      <div className="shrink-0 space-y-2 border-t border-white/10 p-3">
-        <Link
-          to="/live"
-          onClick={onNavigate}
-          className="flex min-h-11 items-center gap-3 rounded-[10px] border border-white/10 bg-white/[0.04] px-3 py-2.5 text-white transition-colors duration-150 hover:bg-white/[0.08]"
-        >
-          <MonitorPlay className="size-[18px] shrink-0 text-aka-bright" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[12.5px] font-semibold">Tampilan Live</span>
-            <span className="block text-[10.5px] text-white/50">Buka untuk penonton</span>
-          </span>
-          <ChevronRight className="size-4 text-white/40" aria-hidden="true" />
-        </Link>
-
+      <div className="shrink-0 border-t border-white/10 p-3">
         {user ? (
-          <div className="flex items-center gap-2 rounded-[10px] px-1 py-1">
+          <div className="flex items-center gap-1.5">
             <Link
               to="/akun"
               onClick={onNavigate}
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-white/[0.05]"
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[4px] px-2 py-2 transition-colors hover:bg-white/[0.05]"
             >
               <Avatar name={user.name} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-[12px] font-semibold leading-tight text-white">
                   {user.name}
                 </span>
-                <span className="mt-0.5 block text-[10px] uppercase tracking-[0.1em] text-white/50">
+                <span className="mt-0.5 block text-[11px] uppercase tracking-[0.1em] text-white/60">
                   {user.role === 'admin' ? 'Administrator' : 'Operator'}
                 </span>
               </span>
@@ -177,7 +166,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <Link
               to="/akun"
               onClick={onNavigate}
-              className="grid size-10 shrink-0 place-items-center rounded-[9px] text-white/55 transition-colors hover:bg-white/10 hover:text-white"
+              className="grid size-10 shrink-0 place-items-center rounded-[4px] text-white/55 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Ganti password"
               title="Ganti password"
             >
@@ -188,7 +177,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onClick={() => {
                 void logout().then(() => navigate('/login'));
               }}
-              className="grid size-10 shrink-0 place-items-center rounded-[9px] text-white/55 transition-colors hover:bg-white/10 hover:text-white"
+              className="grid size-10 shrink-0 place-items-center rounded-[4px] text-white/55 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Keluar"
               title="Keluar"
             >
@@ -284,7 +273,7 @@ export function AppShell() {
     <div className="min-h-dvh bg-canvas">
       <a
         href="#main-content"
-        className="sr-only z-[60] rounded-lg bg-surface text-sm font-semibold text-fg shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:px-4 focus:py-2"
+        className="sr-only z-[60] bg-surface text-sm font-semibold text-fg focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:border focus:border-line-strong focus:px-4 focus:py-2"
       >
         Lewati ke konten
       </a>
@@ -318,7 +307,7 @@ export function AppShell() {
               ref={drawerCloseRef}
               type="button"
               onClick={closeDrawer}
-              className="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-[9px] text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-[4px] text-white/70 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Tutup menu"
             >
               <X className="size-5" aria-hidden="true" />
@@ -329,7 +318,7 @@ export function AppShell() {
       ) : null}
 
       <div className="min-w-0 lg:pl-[264px]">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-canvas/92 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-canvas px-4 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={openDrawer}
@@ -340,11 +329,12 @@ export function AppShell() {
             <Menu className="size-5" aria-hidden="true" />
           </button>
 
-          <div className="min-w-0 leading-tight">
-            <p className="hidden text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted sm:block">
-              Ruang kerja
-            </p>
-            <p className="break-words text-[13px] font-semibold text-fg sm:text-[14px]">{section}</p>
+          <div className="flex min-w-0 items-center gap-2 leading-none">
+            <span className="hidden text-[12px] text-muted sm:inline">Ruang kerja</span>
+            <span className="hidden text-[12px] text-faint sm:inline" aria-hidden="true">
+              /
+            </span>
+            <span className="break-words text-[13px] font-semibold text-fg">{section}</span>
           </div>
 
           <div className="flex-1" />
@@ -353,14 +343,14 @@ export function AppShell() {
             <Radio className="size-3.5 text-aka-text" aria-hidden="true" />
             Live publik
           </Link>
-          <span className="hidden items-center gap-1.5 rounded-full border border-jade-line bg-jade-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-jade-ink md:inline-flex">
+          <span className="hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted md:inline-flex">
             <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" />
             Sistem aktif
           </span>
           <ThemeToggle />
           <Link
             to="/akun"
-            className="grid size-10 place-items-center rounded-[10px] transition-colors hover:bg-surface-2"
+            className="grid size-10 place-items-center rounded-[4px] transition-colors hover:bg-surface-2"
             aria-label="Buka akun"
             title="Akun"
           >

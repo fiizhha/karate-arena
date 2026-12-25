@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CalendarDays, MapPin, Radio, Trophy, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, MapPin, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDate } from '@karate/core';
 import { api } from '../../lib/api';
 import type { PublicCompetition } from '../../lib/types';
 import { Brand } from '../../components/Brand';
 import { ThemeToggle } from '../../components/ThemeToggle';
-import { EmptyState, LoadingPanel } from '../../components/ui';
+import { Badge, EmptyState, LoadingPanel } from '../../components/ui';
 
 function statusLabel(status: string): string {
   if (status === 'running') return 'Sedang berlangsung';
@@ -29,7 +29,7 @@ export function LiveIndexPage() {
     <div className="flex min-h-dvh flex-col bg-canvas">
       <header className="border-b border-white/10 bg-ink text-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/live" aria-label="Tatami Arena" className="rounded-lg focus-visible:outline-white">
+          <Link to="/live" aria-label="Tatami Arena" className="rounded-[4px] focus-visible:outline-white">
             <Brand compact />
           </Link>
           <div className="flex items-center gap-3">
@@ -45,31 +45,34 @@ export function LiveIndexPage() {
         </div>
       </header>
 
-      <section className="bg-ink pb-12 pt-10 text-white sm:pb-16 sm:pt-14">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:items-end">
+      <section className="bg-ink pb-10 pt-9 text-white sm:pb-12 sm:pt-11">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)] lg:items-end lg:gap-12">
           <div className="min-w-0">
-            <h1 className="display-title max-w-3xl text-[52px] leading-[0.88] sm:text-[76px] lg:text-[92px]">
+            <h1 className="display-title max-w-2xl text-[36px] leading-[0.94] sm:text-[46px] lg:text-[52px]">
               Turnamen karate,
               <br />
               <span className="text-white/40">langsung dari tatami.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-white/70">
+            <p className="mt-4 max-w-xl text-[13.5px] leading-relaxed text-white/70">
               Ikuti bagan, jadwal pertandingan, dan hasil setiap nomor secara langsung. Tidak perlu
               akun — cukup pilih turnamen di bawah.
             </p>
           </div>
 
-          <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-[14px] border border-white/12 bg-white/12 lg:grid-cols-1">
+          <dl className="grid grid-cols-3 border-t border-white/15 lg:grid-cols-1 lg:border-t-0 lg:border-l lg:border-white/15">
             {[
               { label: 'Sedang berlangsung', value: running },
               { label: 'Nomor pertandingan', value: totalEvents },
               { label: 'Atlet terdaftar', value: totalAthletes },
             ].map((item) => (
-              <div key={item.label} className="bg-ink px-4 py-4 lg:flex lg:items-baseline lg:justify-between lg:gap-4 lg:px-5">
-                <dt className="text-[10.5px] font-semibold uppercase leading-snug tracking-[0.1em] text-white/50">
+              <div
+                key={item.label}
+                className="flex flex-col gap-1.5 border-r border-white/10 px-3 py-3 last:border-r-0 sm:px-4 lg:flex-row lg:items-baseline lg:justify-between lg:gap-4 lg:border-r-0 lg:border-b lg:border-white/10 lg:px-0 lg:py-2.5 lg:pl-6"
+              >
+                <dt className="text-[11px] font-semibold uppercase leading-snug tracking-[0.1em] text-white/50">
                   {item.label}
                 </dt>
-                <dd className="mt-1.5 font-display text-[34px] font-semibold leading-none text-white tnum lg:mt-0 lg:text-[40px]">
+                <dd className="font-display text-[28px] font-semibold leading-none text-white tnum lg:text-[30px]">
                   {item.value}
                 </dd>
               </div>
@@ -78,13 +81,13 @@ export function LiveIndexPage() {
         </div>
       </section>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-10 sm:px-6 sm:pt-12">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-9 sm:px-6 sm:pt-11">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5 border-b border-line pb-3">
           <div className="min-w-0">
-            <h2 className="break-words font-display text-[32px] font-semibold uppercase leading-none tracking-[0.01em] text-fg sm:text-[38px]">
+            <h2 className="break-words font-display text-[24px] font-semibold uppercase leading-none tracking-[0.02em] text-fg sm:text-[27px]">
               Pilih kompetisi
             </h2>
-            <p className="mt-2 text-[13px] text-muted">
+            <p className="mt-1.5 text-[12px] text-muted tnum">
               {isLoading ? 'Memuat daftar turnamen…' : `${competitions.length} kompetisi terdaftar`}
             </p>
           </div>
@@ -105,34 +108,28 @@ export function LiveIndexPage() {
             description="Halaman live akan muncul setelah panitia menerbitkan bagan pertama."
           />
         ) : (
-          <ul className="overflow-hidden rounded-[16px] border border-line bg-surface">
+          <ul className="card-surface divide-y divide-line overflow-hidden">
             {competitions.map((competition, index) => (
-              <li key={competition.id} className="border-b border-line last:border-b-0">
+              <li key={competition.id}>
                 <Link
                   to={`/live/${competition.slug}`}
-                  className="group grid gap-4 px-4 py-5 transition-colors duration-150 hover:bg-surface-2 sm:px-6 sm:py-6 lg:grid-cols-[48px_minmax(0,1fr)_minmax(0,220px)_44px] lg:items-center"
+                  className="group grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-2 sm:px-6 sm:py-5 lg:grid-cols-[40px_minmax(0,1fr)_minmax(0,210px)_24px] lg:items-center lg:gap-5"
                 >
-                  <span className="hidden font-display text-[22px] font-semibold leading-none text-faint tnum lg:block">
+                  <span className="hidden font-display text-[20px] font-semibold leading-none text-faint tnum lg:block">
                     {String(index + 1).padStart(2, '0')}
                   </span>
 
                   <div className="min-w-0">
-                    <span
-                      className={
-                        competition.status === 'running'
-                          ? 'inline-flex items-center gap-1.5 rounded-full border border-jade-line bg-jade-soft px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-jade-ink'
-                          : 'inline-flex items-center rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-strong'
-                      }
-                    >
+                    <Badge tone={competition.status === 'running' ? 'green' : 'neutral'}>
                       {competition.status === 'running' ? (
-                        <Radio className="size-3" aria-hidden="true" />
+                        <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" />
                       ) : null}
                       {statusLabel(competition.status)}
-                    </span>
-                    <h3 className="mt-2.5 break-words font-display text-[30px] font-semibold uppercase leading-[1.02] text-fg sm:text-[34px]">
+                    </Badge>
+                    <h3 className="mt-2 break-words font-display text-[23px] font-semibold uppercase leading-[1.06] text-fg sm:text-[26px]">
                       {competition.name}
                     </h3>
-                    <div className="mt-2.5 grid gap-1.5 text-[12.5px] text-muted sm:grid-cols-2 sm:gap-x-6">
+                    <div className="mt-2 grid gap-1 text-[12px] leading-snug text-muted sm:grid-cols-2 sm:gap-x-6">
                       <p className="flex items-start gap-1.5">
                         <CalendarDays className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                         <span className="min-w-0 break-words">
@@ -152,29 +149,28 @@ export function LiveIndexPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-6 text-[12px] text-muted lg:justify-end">
+                  <div className="flex items-center gap-6 border-t border-line/70 pt-2.5 text-[12px] text-muted lg:justify-end lg:border-0 lg:pt-0">
                     <span className="inline-flex items-baseline gap-1.5">
-                      <strong className="font-display text-[26px] font-semibold leading-none text-fg tnum">
+                      <strong className="font-display text-[23px] font-semibold leading-none text-fg tnum">
                         {competition.eventCount}
                       </strong>
                       nomor
                     </span>
                     <span className="inline-flex items-baseline gap-1.5">
-                      <Users className="size-3.5 self-center" aria-hidden="true" />
-                      <strong className="font-display text-[26px] font-semibold leading-none text-fg tnum">
+                      <strong className="font-display text-[23px] font-semibold leading-none text-fg tnum">
                         {competition.athleteCount}
                       </strong>
                       atlet
                     </span>
+                    <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] font-semibold text-fg lg:hidden">
+                      Tonton <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </span>
                   </div>
 
-                  <span className="hidden size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-muted transition-colors duration-150 group-hover:border-ink group-hover:bg-ink group-hover:text-white lg:inline-flex">
-                    <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-fg lg:hidden">
-                    Tonton sekarang <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </span>
+                  <ArrowRight
+                    className="hidden size-4 text-faint transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-fg lg:block"
+                    aria-hidden="true"
+                  />
                 </Link>
               </li>
             ))}

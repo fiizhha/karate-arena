@@ -301,7 +301,7 @@ export function BracketSheetDialog({
                 </div>
               </Field>
 
-              <div className="flex items-start gap-2.5 rounded-[12px] border border-line bg-surface-2 p-3.5">
+              <div className="flex items-start gap-2.5 rounded-[5px] border border-line bg-surface-2 p-3.5">
                 <KeyRound className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
                 <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-muted">
                   Token dikirim ke Web App untuk mencegah orang lain menulis ke spreadsheet Anda.
@@ -346,7 +346,7 @@ export function BracketSheetDialog({
                 <strong className="text-fg">Apps Script</strong>.
               </li>
               <li>
-                Hapus isi <code className="rounded-[5px] border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-fg">Code.gs</code>, lalu tempel
+                Hapus isi <code className="rounded-[5px] border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[12px] text-fg">Code.gs</code>, lalu tempel
                 skrip di bawah.
               </li>
               <li>
@@ -371,10 +371,10 @@ export function BracketSheetDialog({
           </div>
 
           {isAdmin ? (
-            <div className="overflow-hidden rounded-[14px] border border-line bg-night-panel">
+            <div className="overflow-hidden rounded-[7px] border border-line bg-night-panel">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.08em] text-white/75">
+                  <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.08em] text-white/75">
                     Code.gs
                   </p>
                   <p className="mt-0.5 break-words text-[12px] text-white/65">
@@ -390,7 +390,7 @@ export function BracketSheetDialog({
                   Salin skrip
                 </Button>
               </div>
-              <pre className="max-h-[360px] overflow-auto p-4 font-mono text-[11.5px] leading-relaxed text-white/85">
+              <pre className="max-h-[360px] overflow-auto p-4 font-mono text-[12px] leading-relaxed text-white/85">
                 <code>{scriptWithToken}</code>
               </pre>
             </div>
@@ -416,7 +416,7 @@ export function BracketSheetDialog({
 
 function FileSheetMark() {
   return (
-    <span className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-jade-line bg-jade-soft text-jade-ink">
+    <span className="grid size-10 shrink-0 place-items-center rounded-[4px] border border-jade-line bg-jade-soft text-jade-ink">
       <Sheet className="size-5" aria-hidden="true" />
     </span>
   );

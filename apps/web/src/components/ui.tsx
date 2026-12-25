@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type InputHTMLAttributes,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -19,9 +20,9 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'aka' | 'ao'
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3 text-[12.5px]',
-  md: 'h-10 px-4 text-[13.5px]',
-  lg: 'h-11 px-5 text-sm',
+  sm: 'h-9 px-3 text-[12px]',
+  md: 'h-10 px-4 text-[13px]',
+  lg: 'h-11 px-5 text-[13.5px]',
 };
 
 export function buttonClass(
@@ -77,7 +78,7 @@ export function Card({
 type BadgeTone = 'neutral' | 'ink' | 'red' | 'blue' | 'green' | 'amber' | 'gold' | 'violet';
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: 'border-line bg-surface-3 text-muted-strong',
+  neutral: 'border-line bg-surface-2 text-muted-strong',
   ink: 'border-ink bg-ink text-white',
   red: 'border-aka-line bg-aka-soft text-aka-ink',
   blue: 'border-ao-line bg-ao-soft text-ao-ink',
@@ -99,7 +100,7 @@ export function Badge({
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold uppercase leading-[1.5] tracking-[0.06em]',
+        'inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-[1.45] tracking-[0.07em]',
         BADGE_TONES[tone],
         className,
       )}
@@ -450,12 +451,12 @@ export function Modal({
           <div className="min-w-0 flex-1">
             <h2
               id={titleId}
-              className="break-words font-display text-[26px] font-semibold uppercase leading-[1.05] text-fg sm:text-[30px]"
+              className="break-words font-display text-[23px] font-semibold uppercase leading-[1.05] tracking-[0.02em] text-fg sm:text-[26px]"
             >
               {title}
             </h2>
             {description ? (
-              <p id={descriptionId} className="mt-1.5 break-words text-[13px] leading-relaxed text-muted">
+              <p id={descriptionId} className="mt-1.5 break-words text-[12.5px] leading-relaxed text-muted">
                 {description}
               </p>
             ) : null}
@@ -469,9 +470,9 @@ export function Modal({
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5">{children}</div>
         {footer ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line bg-surface-2 px-5 py-4 sm:px-6">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line bg-surface-2 px-5 py-3.5 sm:px-6">
             {footer}
           </div>
         ) : null}
@@ -493,54 +494,76 @@ export function PageHeader({
   back?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+    <header className="flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
       <div className="min-w-0 max-w-3xl">
-        {back ? <div className="mb-3 min-w-0 break-words">{back}</div> : null}
-        <h1 className="display-title break-words text-[36px] text-fg sm:text-[46px] lg:text-[54px]">{title}</h1>
+        {back ? <div className="mb-2.5 min-w-0 break-words">{back}</div> : null}
+        <h1 className="display-title break-words text-[30px] text-fg sm:text-[34px] lg:text-[38px]">{title}</h1>
         {description ? (
-          <p className="measure mt-3 break-words text-[14px] leading-relaxed text-muted">{description}</p>
+          <p className="measure mt-2 break-words text-[13px] leading-relaxed text-muted">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
 
-export function StatCard({
+export function SectionHead({
+  title,
+  meta,
+  action,
+  className,
+}: {
+  title: ReactNode;
+  meta?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={clsx('section-head', className)}>
+      <div className="min-w-0">
+        <h2 className="section-title break-words">{title}</h2>
+        {meta ? <p className="section-meta mt-1.5 break-words">{meta}</p> : null}
+      </div>
+      {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Continuous ruled strip for headline numbers — never separate cards. */
+export function MetricStrip({
+  children,
+  cols = 4,
+  className,
+}: {
+  children: ReactNode;
+  cols?: 2 | 3 | 4;
+  className?: string;
+}) {
+  return (
+    <dl
+      className={clsx('metric-strip', className)}
+      style={{ '--metric-cols': cols } as CSSProperties}
+    >
+      {children}
+    </dl>
+  );
+}
+
+export function Metric({
   label,
   value,
   hint,
-  icon: Icon,
-  tone = 'ink',
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
-  icon?: LucideIcon;
-  tone?: 'ink' | 'aka' | 'ao' | 'gold' | 'green';
 }) {
-  const tones = {
-    ink: 'bg-surface-3 text-fg',
-    aka: 'bg-aka-soft text-aka-ink',
-    ao: 'bg-ao-soft text-ao-ink',
-    gold: 'bg-gold-soft text-gold-ink',
-    green: 'bg-jade-soft text-jade-ink',
-  };
   return (
-    <Card className="flex min-w-0 flex-col p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.1em] text-muted">
-          {label}
-        </p>
-        {Icon ? (
-          <span className={clsx('grid size-8 shrink-0 place-items-center rounded-[9px]', tones[tone])}>
-            <Icon className="size-4" aria-hidden="true" />
-          </span>
-        ) : null}
-      </div>
-      <p className="mt-3 break-words font-display text-[38px] font-semibold leading-none text-fg tnum">{value}</p>
-      {hint ? <p className="mt-2 break-words text-[12px] leading-snug text-muted">{hint}</p> : null}
-    </Card>
+    <div className="metric-cell">
+      <dt className="overline-label">{label}</dt>
+      <dd className="metric-value">{value}</dd>
+      {hint ? <p className="mt-1.5 break-words text-[12px] leading-snug text-muted">{hint}</p> : null}
+    </div>
   );
 }
 
@@ -566,7 +589,7 @@ export function InlineAlert({
   return (
     <div
       role={tone === 'danger' ? 'alert' : undefined}
-      className={clsx('flex items-start gap-2.5 rounded-[12px] border px-3.5 py-3 text-[12.5px] leading-relaxed', selected.box, className)}
+      className={clsx('flex items-start gap-2.5 rounded-[5px] border px-3 py-2.5 text-[12.5px] leading-relaxed', selected.box, className)}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1 break-words">
@@ -592,16 +615,14 @@ export function EmptyState({
 }) {
   return (
     <div className={clsx('empty-panel', className)}>
-      <span className="grid size-12 place-items-center rounded-[12px] border border-line bg-surface-2 text-muted">
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
-      <h3 className="mt-4 break-words font-display text-[28px] font-semibold uppercase leading-none text-fg">
+      {Icon ? <Icon className="size-5 text-faint" aria-hidden="true" /> : null}
+      <h3 className="mt-3 break-words font-display text-[22px] font-semibold uppercase leading-none tracking-[0.02em] text-fg">
         {title}
       </h3>
       {description ? (
         <p className="measure mt-2 break-words text-[13px] leading-relaxed text-muted">{description}</p>
       ) : null}
-      {action ? <div className="mt-5 flex flex-wrap justify-center gap-2.5">{action}</div> : null}
+      {action ? <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   );
 }
@@ -628,19 +649,25 @@ export function LoadingPanel({
   className?: string;
 }) {
   return (
-    <div role="status" aria-live="polite" className={clsx('gen-stage p-5', className)}>
+    <div role="status" aria-live="polite" className={clsx('gen-stage p-4 sm:p-5', className)}>
       <span className="sr-only">{label}</span>
-      <div className="relative z-[1] grid gap-3" aria-hidden="true">
-        <div className="gen-block h-9 w-2/5 max-w-[220px]" />
-        {Array.from({ length: rows }).map((_, index) => (
-          <div key={index} className="gen-block flex items-center gap-3 p-3">
-            <div className="h-8 w-8 shrink-0 rounded-md border border-dashed border-line-strong" />
-            <div className="grid min-w-0 flex-1 gap-2">
-              <div className="h-2.5 w-1/2 rounded-sm bg-line" />
-              <div className="h-2 w-1/3 rounded-sm bg-line/70" />
+      <div className="relative z-[1]" aria-hidden="true">
+        <div className="skeleton h-3 w-28" />
+        <div className="mt-4 border-t border-line">
+          {Array.from({ length: rows }).map((_, index) => (
+            <div
+              key={index}
+              className="flex items-center gap-3 border-b border-line py-3 last:border-b-0"
+            >
+              <div className="skeleton size-8 shrink-0" />
+              <div className="grid min-w-0 flex-1 gap-2">
+                <div className="skeleton h-2.5 w-1/2 max-w-[220px]" />
+                <div className="skeleton h-2 w-1/3 max-w-[140px]" />
+              </div>
+              <div className="skeleton hidden h-2.5 w-14 sm:block" />
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -666,7 +693,7 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
   return (
     <span
       className={clsx(
-        'grid shrink-0 place-items-center rounded-[10px] font-bold tnum',
+        'grid shrink-0 place-items-center rounded-[4px] font-bold tnum',
         palette[hash],
         sizes[size],
       )}
@@ -681,14 +708,14 @@ export function ProgressBar({ value, className }: { value: number; className?: s
   const safe = Math.max(0, Math.min(100, value));
   return (
     <div
-      className={clsx('h-1.5 overflow-hidden rounded-full bg-surface-3', className)}
+      className={clsx('h-1 overflow-hidden bg-surface-3', className)}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(safe)}
     >
       <div
-        className="h-full rounded-full bg-jade transition-[width] duration-500 ease-out"
+        className="h-full bg-jade transition-[width] duration-500 ease-out"
         style={{ width: `${safe}%` }}
       />
     </div>

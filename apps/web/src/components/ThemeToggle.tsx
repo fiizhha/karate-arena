@@ -24,9 +24,9 @@ export function ThemeToggle({
       aria-label={label}
       aria-pressed={theme === 'dark'}
       className={clsx(
-        'inline-grid size-10 shrink-0 place-items-center rounded-[10px] border transition-colors duration-150',
+        'inline-grid size-10 shrink-0 place-items-center rounded-[5px] border transition-colors duration-150',
         tone === 'onDark'
-          ? 'border-white/15 bg-white/[0.06] text-white/80 hover:border-white/30 hover:bg-white/10 hover:text-white'
+          ? 'border-white/15 bg-white/[0.05] text-white/80 hover:border-white/35 hover:bg-white/10 hover:text-white'
           : 'border-line bg-surface text-muted hover:border-line-strong hover:bg-surface-2 hover:text-fg',
         className,
       )}
