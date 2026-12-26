@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Radio,
   Trophy,
   Users,
   X,
@@ -18,14 +17,12 @@ import { useAuth } from '../lib/auth';
 import type { Competition } from '../lib/types';
 import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
-import { Avatar, buttonClass } from './ui';
+import { Avatar } from './ui';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/kompetisi', label: 'Kompetisi', icon: Trophy, end: false },
   { to: '/peserta', label: 'Database Atlet', icon: Users, end: false },
-  { to: '/akun', label: 'Akun & Password', icon: KeyRound, end: false },
-  { to: '/live', label: 'Live Publik', icon: Radio, end: false, external: true },
 ];
 
 function sectionLabel(pathname: string): string {
@@ -94,9 +91,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       aria-hidden="true"
                     />
                     <span className="flex-1">{item.label}</span>
-                    {item.external ? (
-                      <ChevronRight className="size-3.5 text-white/35" aria-hidden="true" />
-                    ) : null}
                   </>
                 )}
               </NavLink>
@@ -339,10 +333,6 @@ export function AppShell() {
 
           <div className="flex-1" />
 
-          <Link to="/live" className={buttonClass('secondary', 'sm', 'hidden sm:inline-flex')}>
-            <Radio className="size-3.5 text-aka-text" aria-hidden="true" />
-            Live publik
-          </Link>
           <span className="hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted md:inline-flex">
             <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" />
             Sistem aktif

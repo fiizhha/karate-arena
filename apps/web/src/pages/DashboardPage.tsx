@@ -217,17 +217,6 @@ export function DashboardPage() {
                       Buka workspace
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
-                    <Link
-                      to={`/kompetisi/${featured.id}/import`}
-                      className={buttonClass(
-                        'ghost',
-                        'md',
-                        'border-white/20 text-white/85 hover:border-white/40 hover:bg-white/10 hover:text-white',
-                      )}
-                    >
-                      <FileSpreadsheet className="size-4" aria-hidden="true" />
-                      Impor peserta
-                    </Link>
                   </div>
                 </div>
 

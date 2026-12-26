@@ -91,12 +91,6 @@ export function LiveIndexPage() {
               {isLoading ? 'Memuat daftar turnamen…' : `${competitions.length} kompetisi terdaftar`}
             </p>
           </div>
-          <Link
-            to="/login"
-            className="inline-flex min-h-10 items-center gap-1.5 text-[12.5px] font-semibold text-muted transition-colors hover:text-fg"
-          >
-            Masuk sebagai panitia <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
         </div>
 
         {isLoading ? (
