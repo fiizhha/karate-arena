@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { MoveHorizontal, Trophy } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { roundLabel } from '@karate/core';
 import type { MatchRow } from '../lib/types';
 import { MatchStatusBadge } from './StatusBadge';
@@ -10,6 +10,36 @@ const CARD_H = 112;
 const GAP_X = 58;
 const GAP_Y = 18;
 const HEADER_H = 34;
+const CHAMPION_ID = '__champion__';
+
+type HeightReporter = (id: string, height: number) => void;
+
+/** Reports a card's layout height so the bracket can stack cards that wrap. */
+function useHeightReporter<T extends HTMLElement>(onHeight?: (height: number) => void) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !onHeight) return;
+    const report = (height: number) => {
+      if (height > 0) onHeight(Math.ceil(height));
+    };
+    if (typeof ResizeObserver === 'undefined') {
+      report(element.offsetHeight);
+      return;
+    }
+    // ResizeObserver reports layout pixels even inside the zoomed canvas.
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      report(
+        entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height,
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onHeight]);
+  return ref;
+}
 
 function isByeMatch(match: MatchRow): boolean {
   return match.status === 'walkover' || match.status === 'empty';
@@ -58,11 +88,18 @@ function WaitingCard({
   match,
   bye = false,
   style,
+  onHeight,
 }: {
   match: MatchRow;
   bye?: boolean;
   style?: React.CSSProperties;
+  onHeight?: HeightReporter;
 }) {
+  const report = useCallback(
+    (height: number) => onHeight?.(match.id, height),
+    [onHeight, match.id],
+  );
+  const ref = useHeightReporter<HTMLDivElement>(onHeight ? report : undefined);
   // A first-round bye is an empty box labelled "Bye": the athlete who advances
   // without playing is listed directly in the next round instead. Bye cards in
   // later rounds are labelled "Bye"; other unready slots read "Menunggu".
@@ -71,8 +108,9 @@ function WaitingCard({
   const headerLabel = firstRoundBye ? null : bye ? 'Bye' : 'Menunggu';
   return (
     <div
-      style={style}
-      className="flex h-full w-full flex-col overflow-hidden rounded-[7px] border border-dashed border-bracket-dash bg-bracket-wait text-left"
+      ref={ref}
+      style={{ minHeight: CARD_H, ...style }}
+      className="flex w-full flex-col overflow-hidden rounded-[7px] border border-dashed border-bracket-dash bg-bracket-wait text-left"
     >
       {headerLabel ? (
         <div className="flex h-7 shrink-0 items-center justify-between border-b border-dashed border-bracket-dash px-2.5">
@@ -84,7 +122,7 @@ function WaitingCard({
       {athlete ? (
         <div
           className={clsx(
-            'flex min-h-0 flex-1 items-center gap-2 border-l-[3px] px-2 py-1',
+            'flex flex-1 items-center gap-2 border-l-[3px] px-2 py-1.5',
             match.a ? 'border-aka/40' : 'border-ao/40',
           )}
         >
@@ -101,7 +139,7 @@ function WaitingCard({
           </div>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 items-center justify-center px-3 text-center">
+        <div className="flex flex-1 items-center justify-center px-3 py-2 text-center">
           <p className="text-[11px] font-semibold text-muted">
             {firstRoundBye ? 'Bye' : 'Belum ada peserta'}
           </p>
@@ -128,7 +166,7 @@ function SideRow({
   return (
     <div
       className={clsx(
-        'flex min-h-0 flex-1 items-center gap-1.5 border-l-[3px] px-2 py-1',
+        'flex flex-1 items-center gap-1.5 border-l-[3px] px-2 py-1.5',
         isAka ? 'border-aka/60' : 'border-ao/60',
         !entry && 'opacity-60',
         winner
@@ -179,39 +217,42 @@ function SideRow({
   );
 }
 
-export function BracketMatchCard({
+function ActiveMatchCard({
   match,
   onClick,
   className,
   style,
-  bye = false,
+  onHeight,
 }: {
   match: MatchRow;
   onClick?: (match: MatchRow) => void;
   className?: string;
   style?: React.CSSProperties;
-  bye?: boolean;
+  onHeight?: HeightReporter;
 }) {
+  const report = useCallback(
+    (height: number) => onHeight?.(match.id, height),
+    [onHeight, match.id],
+  );
+  const contentRef = useHeightReporter<HTMLDivElement>(onHeight ? report : undefined);
   const live = match.status === 'live';
   const done = match.status === 'completed';
-  if (isByeMatch(match) || isWaitingMatch(match)) {
-    return <WaitingCard match={match} bye={bye} style={style} />;
-  }
   const akaWins = Boolean(match.winner && match.a && match.winner.entryId === match.a.entryId);
   const aoWins = Boolean(match.winner && match.b && match.winner.entryId === match.b.entryId);
   const akaLabel = match.a?.name ?? 'Menunggu';
   const aoLabel = match.b?.name ?? 'Menunggu';
   const content = (
     <div
+      ref={contentRef}
+      style={{ minHeight: CARD_H }}
       className={clsx(
-        'flex h-full w-full flex-col overflow-hidden rounded-[7px] border bg-bracket-card text-left transition-colors duration-150',
+        'flex w-full flex-col overflow-hidden rounded-[7px] border bg-bracket-card text-left transition-colors duration-150',
         live
           ? 'border-aka ring-2 ring-aka/25'
           : done
             ? 'border-bracket-line-strong'
             : 'border-bracket-line',
         onClick && 'cursor-pointer hover:border-bracket-line-strong',
-        className,
       )}
     >
       <div className="flex h-8 shrink-0 items-center justify-between border-b border-bracket-line bg-bracket-header px-2.5">
@@ -246,11 +287,67 @@ export function BracketMatchCard({
       type="button"
       onClick={() => onClick(match)}
       style={style}
-      className="group text-left"
+      className={clsx('group block text-left', className)}
       aria-label={`Pertandingan ${match.matchNo}: ${akaLabel} melawan ${aoLabel}`}
     >
       {content}
     </button>
+  );
+}
+
+export function BracketMatchCard({
+  match,
+  onClick,
+  className,
+  style,
+  bye = false,
+  onHeight,
+}: {
+  match: MatchRow;
+  onClick?: (match: MatchRow) => void;
+  className?: string;
+  style?: React.CSSProperties;
+  bye?: boolean;
+  onHeight?: HeightReporter;
+}) {
+  if (isByeMatch(match) || isWaitingMatch(match)) {
+    return <WaitingCard match={match} bye={bye} style={style} onHeight={onHeight} />;
+  }
+  return (
+    <ActiveMatchCard
+      match={match}
+      onClick={onClick}
+      className={className}
+      style={style}
+      onHeight={onHeight}
+    />
+  );
+}
+
+function ChampionCard({
+  champion,
+  style,
+  onHeight,
+}: {
+  champion: MatchRow['winner'];
+  style?: React.CSSProperties;
+  onHeight?: (height: number) => void;
+}) {
+  const ref = useHeightReporter<HTMLDivElement>(onHeight);
+  return (
+    <div
+      ref={ref}
+      style={{ minHeight: CARD_H, ...style }}
+      className="flex flex-col justify-center rounded-[5px] border border-gold-line bg-gold-soft px-2 py-2 text-center text-gold-ink"
+    >
+      <Trophy className="mx-auto size-4 shrink-0" aria-hidden="true" />
+      <p className="mt-1 break-words text-[12.5px] font-bold leading-tight">
+        {champion?.name ?? 'Menunggu juara'}
+      </p>
+      <p className="break-words text-[11px] uppercase leading-tight tracking-[0.04em] opacity-85">
+        {champion?.contingent ?? 'Final belum selesai'}
+      </p>
+    </div>
   );
 }
 
@@ -268,72 +365,119 @@ export function BracketView({
   championLabel?: string;
 }) {
   const cardW = dense ? 200 : CARD_W;
-  const cardH = CARD_H;
   const gapX = dense ? 48 : GAP_X;
   const gapY = dense ? 14 : GAP_Y;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [fitScale, setFitScale] = useState(1);
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const reportHeight = useCallback((id: string, height: number) => {
+    setHeights((current) => (current[id] === height ? current : { ...current, [id]: height }));
+  }, []);
+  const reportChampionHeight = useCallback(
+    (height: number) => reportHeight(CHAMPION_ID, height),
+    [reportHeight],
+  );
+
   const main = matches.filter((match) => !match.isBronze);
-  if (main.length === 0) {
-    return (
-      <div className="rounded-[7px] border border-dashed border-bracket-dash bg-bracket-panel px-6 py-12 text-center text-[13px] text-muted">
-        Bagan belum dibuat.
-      </div>
-    );
-  }
-  const rounds = Math.max(...main.map((match) => match.round)) + 1;
+  const rounds = main.length > 0 ? Math.max(...main.map((match) => match.round)) + 1 : 0;
   const firstRound = main.filter((match) => match.round === 0).sort((a, b) => a.index - b.index);
   const matchCount = (round: number) =>
     main.filter((match) => match.round === round && !isByeMatch(match)).length;
-  const positions: number[][] = [firstRound.map((_, index) => HEADER_H + index * (cardH + gapY))];
-  for (let round = 1; round < rounds; round += 1) {
-    const previous = positions[round - 1];
-    const count = Math.ceil(previous.length / 2);
-    positions[round] = Array.from(
-      { length: count },
-      (_, index) => (previous[index * 2] + previous[index * 2 + 1]) / 2,
-    );
+
+  const cardBySlot = new Map<string, MatchRow>();
+  for (const match of main) cardBySlot.set(`${match.round}:${match.index}`, match);
+
+  // Cards keep their natural height once a long name wraps, so heights are
+  // measured and the grid is rebuilt: round 0 stacks from the top, and every
+  // later card centres between its two feeders without touching the card above.
+  const heightAt = (round: number, index: number) => {
+    const match = cardBySlot.get(`${round}:${index}`);
+    return Math.max(CARD_H, match ? (heights[match.id] ?? CARD_H) : CARD_H);
+  };
+  const roundSizes: number[] = [];
+  if (rounds > 0) {
+    roundSizes[0] = firstRound.length;
+    for (let round = 1; round < rounds; round += 1) {
+      roundSizes[round] = Math.ceil(roundSizes[round - 1] / 2);
+    }
   }
-  const bracketHeight = Math.max(
-    ...positions.map((list) => Math.max(...list.map((top) => top + cardH))),
-    HEADER_H + cardH,
-  );
+  const positions: number[][] = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const tops: number[] = [];
+    for (let index = 0; index < roundSizes[round]; index += 1) {
+      if (round === 0) {
+        tops[index] =
+          index === 0 ? HEADER_H : tops[index - 1] + heightAt(0, index - 1) + gapY;
+        continue;
+      }
+      const firstTop = positions[round - 1]?.[index * 2];
+      const secondTop = positions[round - 1]?.[index * 2 + 1];
+      const firstCenter = firstTop == null ? null : firstTop + heightAt(round - 1, index * 2) / 2;
+      const secondCenter =
+        secondTop == null ? null : secondTop + heightAt(round - 1, index * 2 + 1) / 2;
+      const center =
+        firstCenter != null && secondCenter != null
+          ? (firstCenter + secondCenter) / 2
+          : (firstCenter ?? secondCenter ?? HEADER_H);
+      const afterPrevious =
+        index > 0 ? tops[index - 1] + heightAt(round, index - 1) + gapY : HEADER_H;
+      tops[index] = Math.max(HEADER_H, center - heightAt(round, index) / 2, afterPrevious);
+    }
+    positions[round] = tops;
+  }
+
+  const championId = CHAMPION_ID;
+  const championHeight = Math.max(CARD_H, heights[championId] ?? CARD_H);
+  const lastRound = rounds - 1;
+  const finalMatch = main.find((match) => match.round === lastRound && match.index === 0);
+  const champion = finalMatch?.winner ?? null;
+  const finalTop = rounds > 0 ? (positions[lastRound]?.[0] ?? HEADER_H) : HEADER_H;
+  const finalHeight = rounds > 0 ? heightAt(lastRound, 0) : CARD_H;
+  const finalCenter = finalTop + finalHeight / 2;
+  const championTop = rounds > 0 ? Math.max(HEADER_H, finalCenter - championHeight / 2) : HEADER_H;
+  const championCenter = championTop + championHeight / 2;
+
+  let bracketHeight = HEADER_H + CARD_H;
+  for (let round = 0; round < rounds; round += 1) {
+    for (let index = 0; index < roundSizes[round]; index += 1) {
+      bracketHeight = Math.max(
+        bracketHeight,
+        (positions[round]?.[index] ?? HEADER_H) + heightAt(round, index),
+      );
+    }
+  }
+  if (rounds > 0) bracketHeight = Math.max(bracketHeight, championTop + championHeight);
   const championX = rounds * (cardW + gapX);
   const totalWidth = championX + cardW + 12;
   const totalHeight = bracketHeight + 12;
-  const finalMatch = main.find((match) => match.round === rounds - 1 && match.index === 0);
-  const champion = finalMatch?.winner ?? null;
-
-  const cardByRound = new Map<string, MatchRow>();
-  for (const match of main) cardByRound.set(`${match.round}:${match.index}`, match);
 
   const connectors: Array<{ key: string; d: string }> = [];
   for (let round = 1; round < rounds; round += 1) {
     const targetX = round * (cardW + gapX);
-    const matchesInRound = positions[round].length;
-    for (let index = 0; index < matchesInRound; index += 1) {
-      const targetY = positions[round][index] + cardH / 2;
+    const midX = targetX - gapX / 2;
+    for (let index = 0; index < roundSizes[round]; index += 1) {
+      const targetY = (positions[round]?.[index] ?? HEADER_H) + heightAt(round, index) / 2;
       for (const feederIndex of [index * 2, index * 2 + 1]) {
-        const feederY = positions[round - 1][feederIndex];
-        if (feederY == null) continue;
+        if (feederIndex >= roundSizes[round - 1]) continue;
+        const feederY =
+          (positions[round - 1]?.[feederIndex] ?? HEADER_H) +
+          heightAt(round - 1, feederIndex) / 2;
         const sourceX = (round - 1) * (cardW + gapX) + cardW;
-        const midX = targetX - gapX / 2;
         connectors.push({
           key: `${round}-${index}-${feederIndex}`,
-          d: `M ${sourceX} ${feederY + cardH / 2} H ${midX} V ${targetY} H ${targetX}`,
+          d: `M ${sourceX} ${feederY} H ${midX} V ${targetY} H ${targetX}`,
         });
       }
     }
   }
-  const finalY = positions[rounds - 1][0];
-  connectors.push({
-    key: 'champion',
-    d: `M ${(rounds - 1) * (cardW + gapX) + cardW} ${finalY + cardH / 2} H ${
-      rounds * (cardW + gapX) - gapX / 2
-    } V ${finalY + cardH / 2} H ${championX}`,
-  });
-
-  const bronzeMatch = matches.find((match) => match.isBronze);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [fitScale, setFitScale] = useState(1);
+  if (rounds > 0) {
+    const sourceX = lastRound * (cardW + gapX) + cardW;
+    const midX = championX - gapX / 2;
+    connectors.push({
+      key: 'champion',
+      d: `M ${sourceX} ${finalCenter} H ${midX} V ${championCenter} H ${championX}`,
+    });
+  }
 
   useEffect(() => {
     const element = containerRef.current;
@@ -349,10 +493,21 @@ export function BracketView({
       setFitScale(Math.min(1, Math.max(floor, available / totalWidth)));
     };
     update();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
   }, [totalWidth]);
+
+  if (main.length === 0) {
+    return (
+      <div className="rounded-[7px] border border-dashed border-bracket-dash bg-bracket-panel px-6 py-12 text-center text-[13px] text-muted">
+        Bagan belum dibuat.
+      </div>
+    );
+  }
+
+  const bronzeMatch = matches.find((match) => match.isBronze);
 
   return (
     <div className={clsx('w-full', className)}>
@@ -413,29 +568,27 @@ export function BracketView({
                 match={match}
                 bye={isWaitingBye(match, main)}
                 onClick={onMatchClick}
+                onHeight={reportHeight}
                 style={{
                   position: 'absolute',
                   left: match.round * (cardW + gapX),
                   top,
                   width: cardW,
-                  height: cardH,
                 }}
               />
             );
           })}
 
-          <div
-            className="absolute flex flex-col justify-center rounded-[5px] border border-gold-line bg-gold-soft px-2 py-1 text-center text-gold-ink"
-            style={{ left: championX, top: finalY, width: cardW, height: cardH }}
-          >
-            <Trophy className="mx-auto size-4 shrink-0" aria-hidden="true" />
-            <p className="mt-1 break-words text-[12.5px] font-bold leading-tight">
-              {champion?.name ?? 'Menunggu juara'}
-            </p>
-            <p className="break-words text-[11px] uppercase leading-tight tracking-[0.04em] opacity-85">
-              {champion?.contingent ?? 'Final belum selesai'}
-            </p>
-          </div>
+          <ChampionCard
+            champion={champion}
+            onHeight={reportChampionHeight}
+            style={{
+              position: 'absolute',
+              left: championX,
+              top: championTop,
+              width: cardW,
+            }}
+          />
         </div>
       </div>
 
@@ -449,8 +602,13 @@ export function BracketView({
               {bronzeMatch.a?.name ?? 'Menunggu'} vs {bronzeMatch.b?.name ?? 'Menunggu'}
             </p>
           </div>
-          <div style={{ height: CARD_H, width: CARD_W }} className="shrink-0">
-            <BracketMatchCard match={bronzeMatch} onClick={onMatchClick} style={{ height: CARD_H }} />
+          <div style={{ minHeight: CARD_H, width: CARD_W }} className="shrink-0">
+            <BracketMatchCard
+              match={bronzeMatch}
+              onClick={onMatchClick}
+              onHeight={reportHeight}
+              style={{ width: '100%', minHeight: CARD_H }}
+            />
           </div>
           <MatchStatusBadge status={bronzeMatch.status} />
         </div>
@@ -641,7 +799,7 @@ export function BracketBoard({
               <BracketMatchCard
                 match={finalMatch}
                 onClick={onMatchClick}
-                style={{ width: '100%', maxWidth: cardW, height: cardH }}
+                style={{ width: '100%', maxWidth: cardW, minHeight: cardH }}
               />
             </div>
             {bronzeMatch ? (
@@ -652,7 +810,7 @@ export function BracketBoard({
                 <BracketMatchCard
                   match={bronzeMatch}
                   onClick={onMatchClick}
-                  style={{ width: '100%', maxWidth: cardW, height: cardH }}
+                  style={{ width: '100%', maxWidth: cardW, minHeight: cardH }}
                 />
               </div>
             ) : null}
