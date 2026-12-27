@@ -19,6 +19,7 @@ import {
 } from '@karate/core';
 import { getDb } from '../db';
 import { draws, drawSlots as drawSlotTable, events, matches, results } from '../db/schema';
+import { requireEventAccess } from '../lib/access';
 import { badRequest, conflict, notFound } from '../lib/http';
 import { newId } from '../lib/ids';
 import { loadEntries, toRef } from '../lib/bracket-service';
@@ -47,6 +48,7 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
   app.get('/events/:id/draw', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1);
     if (!event) notFound('Nomor pertandingan tidak ditemukan.');
     const draw = await latestDraw(db, id);
@@ -115,10 +117,11 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.post('/events/:id/draw', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/events/:id/draw', { preHandler: app.authenticate }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = drawSchema.parse(request.body ?? {});
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1);
     if (!event) notFound('Nomor pertandingan tidak ditemukan.');
 
@@ -266,9 +269,10 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.post('/events/:id/draw/publish', { preHandler: app.requireAdmin }, async (request) => {
+  app.post('/events/:id/draw/publish', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const draw = await latestDraw(db, id);
     if (!draw) notFound('Bagan belum dibuat.');
     const [updated] = await db
@@ -284,9 +288,10 @@ export async function drawRoutes(app: FastifyInstance): Promise<void> {
     return { draw: updated };
   });
 
-  app.delete('/events/:id/draw', { preHandler: app.requireAdmin }, async (request) => {
+  app.delete('/events/:id/draw', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const draw = await latestDraw(db, id);
     if (!draw) notFound('Bagan belum dibuat.');
     await db.delete(draws).where(eq(draws.id, draw.id));

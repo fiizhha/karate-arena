@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { BracketMatchSeed, DrawEntryInput } from '@karate/core';
 import { buildMatches, completeMatch, drawSlots as drawBracketSlots, settleMatches } from '@karate/core';
 import { env } from '../env';
@@ -282,8 +282,28 @@ export async function seedAdmin(handle: Db): Promise<void> {
     name: env.adminName,
     email: env.adminEmail,
     passwordHash: bcrypt.hashSync(env.adminPassword, 10),
-    role: 'admin',
+    role: 'super_admin',
   });
+}
+
+/**
+ * Ensure every competition has an owner. Competitions created before
+ * per-competition ownership existed (or seeded directly) fall back to the
+ * earliest super admin so nothing becomes inaccessible.
+ */
+export async function ensureCompetitionOwners(handle: Db): Promise<void> {
+  await handle.execute(sql`
+    INSERT INTO competition_members (competition_id, user_id, role)
+    SELECT c.id, u.id, 'owner'
+    FROM competitions c
+    CROSS JOIN LATERAL (
+      SELECT id FROM users WHERE role IN ('super_admin', 'admin') ORDER BY created_at ASC, id ASC LIMIT 1
+    ) AS u
+    WHERE NOT EXISTS (
+      SELECT 1 FROM competition_members m WHERE m.competition_id = c.id AND m.role = 'owner'
+    )
+    ON CONFLICT (competition_id, user_id) DO NOTHING
+  `);
 }
 
 export async function seedDemo(handle: Db): Promise<void> {
@@ -396,6 +416,7 @@ export async function seedDemo(handle: Db): Promise<void> {
     },
   ]);
 
+  await ensureCompetitionOwners(handle);
   console.log(`[seed] demo competition ready: /kompetisi/${SLUG}`);
 }
 
@@ -403,6 +424,7 @@ export async function seedAll(): Promise<void> {
   const handle = await getDb();
   await seedAdmin(handle);
   if (env.seedDemo) await seedDemo(handle);
+  await ensureCompetitionOwners(handle);
   const [demo] = await handle
     .select({ id: competitions.id })
     .from(competitions)

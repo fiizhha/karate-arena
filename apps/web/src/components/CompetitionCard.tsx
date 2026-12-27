@@ -29,7 +29,10 @@ export function CompetitionCard({ competition }: { competition: Competition; ind
       className="card-surface group flex min-w-0 flex-col p-4 transition-colors duration-150 hover:border-line-strong sm:p-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <Badge tone={status.tone}>{status.label}</Badge>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={status.tone}>{status.label}</Badge>
+          {competition.myRole === 'admin' ? <Badge tone="blue">Dibagikan</Badge> : null}
+        </span>
         <ArrowUpRight
           className="size-4 shrink-0 text-faint transition-colors duration-150 group-hover:text-fg"
           aria-hidden="true"

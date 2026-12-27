@@ -2,7 +2,12 @@ import { and, asc, count, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { getDb } from '../db';
-import { athletes, competitions, contingents, entries, events } from '../db/schema';
+import { athletes, contingents, entries, events } from '../db/schema';
+import {
+  requireAthleteAccess,
+  requireCompetitionAccess,
+  requireContingentAccess,
+} from '../lib/access';
 import { conflict, notFound } from '../lib/http';
 import { newId } from '../lib/ids';
 
@@ -60,6 +65,7 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const query = request.query as { search?: string; contingentId?: string };
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const filters = [eq(athletes.competitionId, id)];
     if (query.search?.trim()) {
       const term = `%${query.search.trim()}%`;
@@ -87,16 +93,11 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
     return { athletes: rows };
   });
 
-  app.post('/competitions/:id/athletes', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/competitions/:id/athletes', { preHandler: app.authenticate }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = athleteSchema.parse(request.body);
     const db = await getDb();
-    const [competition] = await db
-      .select({ id: competitions.id })
-      .from(competitions)
-      .where(eq(competitions.id, id))
-      .limit(1);
-    if (!competition) notFound('Kompetisi tidak ditemukan.');
+    await requireCompetitionAccess(db, request.user.sub, id);
     const contingentId = await resolveContingent(id, body.contingentId, body.contingentName);
     const athleteId = newId();
     const [row] = await db
@@ -116,10 +117,11 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
     return { athlete: row };
   });
 
-  app.patch('/athletes/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.patch('/athletes/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const body = athletePatchSchema.parse(request.body);
     const db = await getDb();
+    await requireAthleteAccess(db, request.user.sub, id);
     const [athlete] = await db.select().from(athletes).where(eq(athletes.id, id)).limit(1);
     if (!athlete) notFound('Atlet tidak ditemukan.');
     let contingentId = athlete.contingentId;
@@ -147,9 +149,10 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
     return { athlete: updated };
   });
 
-  app.delete('/athletes/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.delete('/athletes/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireAthleteAccess(db, request.user.sub, id);
     const drawn = await db
       .select({ eventId: entries.eventId, eventName: events.name })
       .from(entries)
@@ -167,6 +170,7 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
   app.get('/competitions/:id/contingents', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const rows = await db
       .select({
         id: contingents.id,
@@ -182,10 +186,11 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
     return { contingents: rows };
   });
 
-  app.post('/competitions/:id/contingents', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/competitions/:id/contingents', { preHandler: app.authenticate }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = contingentSchema.parse(request.body);
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const [existing] = await db
       .select({ id: contingents.id })
       .from(contingents)
@@ -208,10 +213,11 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
     return { contingent: row };
   });
 
-  app.patch('/contingents/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.patch('/contingents/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const body = contingentSchema.partial().parse(request.body);
     const db = await getDb();
+    await requireContingentAccess(db, request.user.sub, id);
     const [updated] = await db
       .update(contingents)
       .set({
@@ -226,9 +232,10 @@ export async function athleteRoutes(app: FastifyInstance): Promise<void> {
     return { contingent: updated };
   });
 
-  app.delete('/contingents/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.delete('/contingents/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireContingentAccess(db, request.user.sub, id);
     const deleted = await db
       .delete(contingents)
       .where(eq(contingents.id, id))

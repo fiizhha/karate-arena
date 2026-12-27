@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -14,7 +16,9 @@ export const users = pgTable('users', {
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
-  role: text('role').notNull().default('admin'),
+  // Global role: 'super_admin' (full access to every competition) or 'user'
+  // (access is granted per competition through competition_members).
+  role: text('role').notNull().default('user'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -245,8 +249,55 @@ export const devices = pgTable(
   }),
 );
 
+export const competitionMembers = pgTable(
+  'competition_members',
+  {
+    competitionId: text('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().default('admin'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.competitionId, table.userId] }),
+    userIdx: index('competition_members_user_idx').on(table.userId),
+    // Each competition has exactly one owner.
+    oneOwner: uniqueIndex('competition_members_one_owner_uq')
+      .on(table.competitionId)
+      .where(sql`role = 'owner'`),
+  }),
+);
+
+export const competitionInvitations = pgTable(
+  'competition_invitations',
+  {
+    id: text('id').primaryKey(),
+    competitionId: text('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    role: text('role').notNull().default('admin'),
+    tokenHash: text('token_hash').notNull(),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    acceptedBy: text('accepted_by').references(() => users.id, { onDelete: 'set null' }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    tokenUnique: uniqueIndex('competition_invitations_token_uq').on(table.tokenHash),
+    competitionIdx: index('competition_invitations_competition_idx').on(table.competitionId),
+  }),
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type CompetitionRow = typeof competitions.$inferSelect;
+export type CompetitionMemberRow = typeof competitionMembers.$inferSelect;
+export type CompetitionInvitationRow = typeof competitionInvitations.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 export type AthleteRow = typeof athletes.$inferSelect;
 export type ContingentRow = typeof contingents.$inferSelect;

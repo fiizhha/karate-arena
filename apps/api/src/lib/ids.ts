@@ -8,6 +8,11 @@ export function newToken(bytes = 32): string {
   return `dev_${randomBytes(bytes).toString('base64url')}`;
 }
 
+/** Secret token for competition invitation links (`/undangan/:token`). */
+export function newInvitationToken(): string {
+  return randomBytes(24).toString('base64url');
+}
+
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }

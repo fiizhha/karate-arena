@@ -3,8 +3,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { guessEventMeta, type ImportedEvent } from '@karate/core';
 import { getDb } from '../db';
-import { athletes, competitions, contingents, draws, entries, events } from '../db/schema';
-import { badRequest, conflict, notFound } from '../lib/http';
+import { athletes, contingents, draws, entries, events } from '../db/schema';
+import { requireCompetitionAccess } from '../lib/access';
+import { badRequest, conflict } from '../lib/http';
 import { newId } from '../lib/ids';
 import { buildImportTemplate } from '../lib/import-template';
 import { placeEventOnTatami } from '../lib/schedule-service';
@@ -120,15 +121,10 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.post('/import/commit', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/import/commit', { preHandler: app.authenticate }, async (request, reply) => {
     const body = commitSchema.parse(request.body);
     const db = await getDb();
-    const [competition] = await db
-      .select({ id: competitions.id })
-      .from(competitions)
-      .where(eq(competitions.id, body.competitionId))
-      .limit(1);
-    if (!competition) notFound('Kompetisi tidak ditemukan.');
+    await requireCompetitionAccess(db, request.user.sub, body.competitionId);
 
     // Refuse to mutate events that already have a published bracket.
     for (const input of body.events) {

@@ -16,6 +16,7 @@ import {
   Download,
   FileSpreadsheet,
   KeyRound,
+  Link2,
   MapPin,
   Medal as MedalIcon,
   MonitorSmartphone,
@@ -30,6 +31,7 @@ import {
   Swords,
   Trash2,
   Trophy,
+  UserPlus,
   Users,
   Wand2,
   Wifi,
@@ -46,9 +48,12 @@ import type {
   Athlete,
   BracketSheetConfig,
   Competition,
+  CompetitionInvitation,
+  CompetitionMember,
   Contingent,
   Device,
   EventSummary,
+  InvitationCreated,
   MedalRow,
   SheetExportAllResult,
 } from '../lib/types';
@@ -57,7 +62,13 @@ import { BracketSheetDialog } from '../components/BracketSheetDialog';
 import { CreateEventModal } from '../components/CreateEventModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FESTIVAL_STANDINGS_NOTE, FestivalMedalList } from '../components/FestivalMedalTable';
-import { DrawStatusBadge, DeviceStatusBadge, EventStatusBadge, MedalBadge } from '../components/StatusBadge';
+import {
+  CompetitionRoleBadge,
+  DrawStatusBadge,
+  DeviceStatusBadge,
+  EventStatusBadge,
+  MedalBadge,
+} from '../components/StatusBadge';
 import {
   Avatar,
   Badge,
@@ -66,6 +77,7 @@ import {
   Divider,
   EmptyState,
   Field,
+  InlineAlert,
   Input,
   LoadingPanel,
   Metric,
@@ -82,6 +94,32 @@ import {
 interface CompetitionResponse {
   competition: Competition;
   events: EventSummary[];
+}
+
+interface MembersResponse {
+  members: CompetitionMember[];
+  invitations: CompetitionInvitation[];
+  me: { role: string; canManage: boolean };
+}
+
+interface SharedInvite {
+  invitationId: string;
+  email: string;
+  url: string;
+  expiresAt: string;
+  mode: 'invited' | 'regenerated';
+}
+
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 interface ScheduleMatch {
@@ -151,6 +189,7 @@ const TAB_ITEMS = [
   { value: 'peserta', label: 'Peserta' },
   { value: 'jadwal', label: 'Jadwal' },
   { value: 'perangkat', label: 'Perangkat' },
+  { value: 'anggota', label: 'Anggota' },
   { value: 'pengaturan', label: 'Pengaturan' },
 ];
 
@@ -196,6 +235,10 @@ export function CompetitionPage() {
   const [sheetDialogOpen, setSheetDialogOpen] = useState(false);
   const [lastSheetExport, setLastSheetExport] = useState<SheetExportAllResult | null>(null);
   const [exportingEventId, setExportingEventId] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [shareInvite, setShareInvite] = useState<SharedInvite | null>(null);
+  const [removeMember, setRemoveMember] = useState<CompetitionMember | null>(null);
+  const [revokeInvite, setRevokeInvite] = useState<CompetitionInvitation | null>(null);
   const [settingsForm, setSettingsForm] = useState({
     name: '',
     venue: '',
@@ -260,6 +303,11 @@ export function CompetitionPage() {
     enabled: Boolean(competitionId) && tab === 'pengaturan',
   });
   const bracketSheetConfig = bracketSheetQuery.data?.config;
+  const membersQuery = useQuery({
+    queryKey: ['members', competitionId],
+    queryFn: () => api<MembersResponse>(`/competitions/${competitionId}/members`),
+    enabled: Boolean(competitionId) && tab === 'anggota',
+  });
 
   useEffect(() => {
     if (!competition) return;
@@ -509,6 +557,79 @@ export function CompetitionPage() {
     onError: (error) => toast(formatApiError(error), { tone: 'error' }),
   });
 
+  const inviteMutation = useMutation({
+    mutationFn: (email: string) =>
+      api<InvitationCreated>(`/competitions/${competitionId}/invitations`, {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    onSuccess: (result) => {
+      setShareInvite({
+        invitationId: result.invitation.id,
+        email: result.invitation.email,
+        url: `${window.location.origin}${result.path}`,
+        expiresAt: result.invitation.expiresAt,
+        mode: 'invited',
+      });
+      setInviteEmail('');
+      void queryClient.invalidateQueries({ queryKey: ['members', competitionId] });
+      toast('Tautan undangan dibuat. Salin dan kirimkan ke calon anggota.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const regenerateInviteMutation = useMutation({
+    mutationFn: (invitationId: string) =>
+      api<InvitationCreated>(
+        `/competitions/${competitionId}/invitations/${invitationId}/regenerate`,
+        { method: 'POST' },
+      ),
+    onSuccess: (result) => {
+      setShareInvite({
+        invitationId: result.invitation.id,
+        email: result.invitation.email,
+        url: `${window.location.origin}${result.path}`,
+        expiresAt: result.invitation.expiresAt,
+        mode: 'regenerated',
+      });
+      void queryClient.invalidateQueries({ queryKey: ['members', competitionId] });
+      toast('Tautan undangan baru dibuat. Tautan lama sudah tidak berlaku.', {
+        tone: 'success',
+      });
+    },
+    onError: (error) => {
+      toast(formatApiError(error), { tone: 'error' });
+      void queryClient.invalidateQueries({ queryKey: ['members', competitionId] });
+    },
+  });
+
+  const revokeInviteMutation = useMutation({
+    mutationFn: (invitationId: string) =>
+      api(`/competitions/${competitionId}/invitations/${invitationId}/revoke`, {
+        method: 'POST',
+      }),
+    onSuccess: (_data, invitationId) => {
+      setShareInvite((current) =>
+        current && current.invitationId === invitationId ? null : current,
+      );
+      setRevokeInvite(null);
+      void queryClient.invalidateQueries({ queryKey: ['members', competitionId] });
+      toast('Undangan dicabut.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
+  const removeMemberMutation = useMutation({
+    mutationFn: (userId: string) =>
+      api(`/competitions/${competitionId}/members/${userId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setRemoveMember(null);
+      void queryClient.invalidateQueries({ queryKey: ['members', competitionId] });
+      toast('Anggota dihapus dari kompetisi.', { tone: 'success' });
+    },
+    onError: (error) => toast(formatApiError(error), { tone: 'error' }),
+  });
+
   const placeEventMutation = useMutation({
     mutationFn: ({
       eventId,
@@ -660,6 +781,11 @@ export function CompetitionPage() {
   }
 
   const publicUrl = `${window.location.origin}/live/${competition.slug}`;
+  // Owner-only actions (members, Sheets setup, bulk reset, delete) follow the
+  // per-competition role; super admins always pass.
+  const canManage = Boolean(competition.canManage);
+  const members = membersQuery.data?.members ?? [];
+  const invitations = membersQuery.data?.invitations ?? [];
   const resetOptions = [
     {
       key: 'schedule' as const,
@@ -696,6 +822,7 @@ export function CompetitionPage() {
             </Link>
             <span className="h-4 w-px bg-line-strong" aria-hidden="true" />
             <EventStatusBadge status={competition.status} />
+            <CompetitionRoleBadge role={competition.myRole} />
           </div>
         }
         title={competition.name}
@@ -1885,6 +2012,266 @@ export function CompetitionPage() {
         </div>
       ) : null}
 
+      {tab === 'anggota' ? (
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <Card className="overflow-hidden">
+            <div className="border-b border-line p-5 sm:p-6">
+              <h2 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
+                Anggota kompetisi
+              </h2>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+                Pemilik mengelola seluruh kompetisi. Admin dapat menjalankan operasional turnamen,
+                perangkat, dan reset pertandingan.
+              </p>
+            </div>
+            {membersQuery.isLoading ? (
+              <div className="p-5 sm:p-6">
+                <LoadingPanel label="Memuat anggota kompetisi" rows={2} />
+              </div>
+            ) : membersQuery.isError ? (
+              <div className="p-5 sm:p-6">
+                <InlineAlert tone="danger" title="Daftar anggota gagal dimuat">
+                  <p className="break-words">{formatApiError(membersQuery.error)}</p>
+                  <button
+                    type="button"
+                    onClick={() => void membersQuery.refetch()}
+                    className="mt-1.5 font-semibold underline underline-offset-2"
+                  >
+                    Coba lagi
+                  </button>
+                </InlineAlert>
+              </div>
+            ) : (
+              <ul className="divide-y divide-line">
+                {members.map((member) => {
+                  const isSelf = user?.id === member.userId;
+                  return (
+                    <li
+                      key={member.userId}
+                      className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-3.5 sm:flex-nowrap sm:px-6"
+                    >
+                      <Avatar name={member.name} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="break-words text-[13.5px] font-semibold leading-snug text-fg">
+                            {member.name}
+                          </span>
+                          {isSelf ? (
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                              Anda
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="mt-0.5 break-all text-[12px] leading-snug text-muted">
+                          {member.email}
+                        </p>
+                      </div>
+                      <Badge tone={member.role === 'owner' ? 'ink' : 'blue'}>
+                        {member.role === 'owner' ? 'Pemilik' : 'Admin'}
+                      </Badge>
+                      {canManage && member.role !== 'owner' ? (
+                        <button
+                          type="button"
+                          onClick={() => setRemoveMember(member)}
+                          className="grid size-9 shrink-0 place-items-center rounded-[4px] border border-line bg-surface text-muted transition-colors hover:border-aka-line hover:bg-aka-soft hover:text-aka-ink"
+                          aria-label={`Hapus ${member.name} dari kompetisi`}
+                          title="Hapus anggota"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          <div className="space-y-5">
+            {canManage ? (
+              <Card className="p-5 sm:p-6">
+                <div className="min-w-0">
+                  <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
+                    Undang anggota
+                  </h2>
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+                    Anggota baru bergabung sebagai Admin. Tautan undangan berlaku 7 hari dan hanya
+                    bisa dipakai sekali — salin lalu kirim sendiri ke orang yang dituju.
+                  </p>
+                </div>
+                <form
+                  className="mt-4 space-y-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const email = inviteEmail.trim().toLowerCase();
+                    if (!email) return;
+                    inviteMutation.mutate(email);
+                  }}
+                >
+                  <Field label="Email calon anggota" htmlFor="invite-email">
+                    <Input
+                      id="invite-email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="off"
+                      placeholder="nama@klub.id"
+                      value={inviteEmail}
+                      onChange={(event) => setInviteEmail(event.target.value)}
+                      required
+                    />
+                  </Field>
+                  <Button
+                    type="submit"
+                    icon={UserPlus}
+                    loading={inviteMutation.isPending}
+                    disabled={!inviteEmail.trim()}
+                    className="w-full"
+                  >
+                    Buat tautan undangan
+                  </Button>
+                </form>
+
+                {shareInvite ? (
+                  <div className="mt-4 rounded-[5px] border border-ao-line bg-ao-soft p-3.5 text-ao-ink">
+                    <div className="flex items-start gap-2.5">
+                      <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12.5px] font-semibold leading-snug">
+                          {shareInvite.mode === 'regenerated'
+                            ? 'Tautan undangan baru'
+                            : 'Tautan undangan siap dibagikan'}
+                        </p>
+                        <p className="mt-0.5 break-words text-[12px] leading-relaxed opacity-90">
+                          Untuk <strong className="break-all">{shareInvite.email}</strong> · berlaku
+                          sampai {formatDateTime(shareInvite.expiresAt)}
+                        </p>
+                        <p className="mt-2 break-all rounded-[4px] border border-ao-line bg-surface px-2.5 py-2 font-mono text-[11.5px] leading-relaxed text-fg">
+                          {shareInvite.url}
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            icon={Copy}
+                            onClick={() => void copy(shareInvite.url, 'Tautan undangan')}
+                          >
+                            Salin tautan
+                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => setShareInvite(null)}
+                            className="inline-flex min-h-9 items-center px-2 text-[12px] font-semibold text-ao-ink/80 underline-offset-2 hover:underline"
+                          >
+                            Sembunyikan
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </Card>
+            ) : (
+              <Card className="p-5 sm:p-6">
+                <div className="flex items-start gap-3">
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
+                      Undangan &amp; akses
+                    </h2>
+                    <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+                      Hanya pemilik kompetisi yang dapat mengundang, mencabut tautan undangan, atau
+                      menghapus anggota. Anda tetap dapat melihat daftar anggota.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {canManage ? (
+              <Card className="overflow-hidden">
+                <div className="border-b border-line p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
+                      Undangan tertunda
+                    </h2>
+                    <Badge tone={invitations.length > 0 ? 'blue' : 'neutral'}>
+                      {invitations.length} aktif
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+                    Tautan yang belum diterima. Tautan asli hanya ditampilkan sekali saat dibuat
+                    atau dibuat ulang — di sini Anda dapat membuat tautan baru atau mencabutnya.
+                  </p>
+                </div>
+                {membersQuery.isLoading ? (
+                  <div className="p-5 sm:p-6">
+                    <LoadingPanel label="Memuat undangan tertunda" rows={2} />
+                  </div>
+                ) : membersQuery.isError ? null : invitations.length === 0 ? (
+                  <p className="m-5 rounded-[5px] border border-dashed border-line-strong bg-surface-2 px-3.5 py-3 text-[12px] leading-relaxed text-muted sm:m-6">
+                    Belum ada undangan tertunda. Buat tautan undangan di atas untuk menambah
+                    anggota.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-line">
+                    {invitations.map((invitation) => {
+                      const regenerating =
+                        regenerateInviteMutation.isPending &&
+                        regenerateInviteMutation.variables === invitation.id;
+                      const revoking =
+                        revokeInviteMutation.isPending &&
+                        revokeInviteMutation.variables === invitation.id;
+                      return (
+                        <li key={invitation.id} className="min-w-0 px-4 py-3.5 sm:px-5">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="break-all text-[13px] font-semibold leading-snug text-fg">
+                                {invitation.email}
+                              </p>
+                              <p className="mt-0.5 text-[12px] leading-snug text-muted">
+                                Admin · berlaku sampai {formatDateTime(invitation.expiresAt)}
+                              </p>
+                            </div>
+                            <Badge tone={invitation.expired ? 'amber' : 'neutral'}>
+                              {invitation.expired ? 'Kedaluwarsa' : 'Menunggu'}
+                            </Badge>
+                          </div>
+                          <div className="mt-2.5 flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              icon={RefreshCw}
+                              loading={regenerating}
+                              disabled={revoking}
+                              onClick={() => regenerateInviteMutation.mutate(invitation.id)}
+                            >
+                              Buat tautan baru
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              icon={Trash2}
+                              loading={revoking}
+                              disabled={regenerating}
+                              onClick={() => setRevokeInvite(invitation)}
+                            >
+                              Cabut
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Card>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {tab === 'pengaturan' ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="p-5 sm:p-6">
@@ -2028,11 +2415,11 @@ export function CompetitionPage() {
                 className="mt-4 w-full"
                 onClick={() => setSheetDialogOpen(true)}
               >
-                {user?.role === 'admin' ? 'Atur integrasi' : 'Lihat integrasi'}
+                {canManage ? 'Atur integrasi' : 'Lihat integrasi'}
               </Button>
             </Card>
 
-            {user?.role === 'admin' ? (
+            {canManage ? (
               <>
                 <Card className="border-gold-line p-5 sm:p-6">
                   <div className="min-w-0">
@@ -2177,6 +2564,36 @@ export function CompetitionPage() {
         confirmLabel="Hapus permanen"
       >
         Semua data kompetisi — nomor, peserta, bagan, jadwal, dan hasil — akan dihapus permanen.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(removeMember)}
+        onClose={() => {
+          if (!removeMemberMutation.isPending) setRemoveMember(null);
+        }}
+        onConfirm={() => removeMember && removeMemberMutation.mutate(removeMember.userId)}
+        loading={removeMemberMutation.isPending}
+        title="Hapus anggota?"
+        description={removeMember ? `${removeMember.name} · ${removeMember.email}` : undefined}
+        confirmLabel="Hapus anggota"
+      >
+        Anggota ini akan kehilangan akses ke kompetisi {competition.name} saat ini juga. Akun serta
+        kompetisi lain miliknya tidak terhapus.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(revokeInvite)}
+        onClose={() => {
+          if (!revokeInviteMutation.isPending) setRevokeInvite(null);
+        }}
+        onConfirm={() => revokeInvite && revokeInviteMutation.mutate(revokeInvite.id)}
+        loading={revokeInviteMutation.isPending}
+        title="Cabut undangan?"
+        description={revokeInvite ? revokeInvite.email : undefined}
+        confirmLabel="Cabut undangan"
+      >
+        Tautan undangan untuk email ini tidak bisa dipakai lagi. Anda dapat membuat undangan baru
+        kapan saja.
       </ConfirmDialog>
 
       <Modal

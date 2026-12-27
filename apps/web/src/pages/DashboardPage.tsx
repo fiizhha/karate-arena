@@ -185,6 +185,16 @@ export function DashboardPage() {
                         /
                       </span>
                       <span className="text-[12px] text-white/55">{todayLabel}</span>
+                      {featured.myRole === 'admin' ? (
+                        <>
+                          <span className="text-white/25" aria-hidden="true">
+                            /
+                          </span>
+                          <span className="inline-flex items-center rounded-[3px] border border-white/20 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/75">
+                            Dibagikan
+                          </span>
+                        </>
+                      ) : null}
                     </div>
 
                     <dl className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/12 pt-4 text-[12.5px] text-white/65">

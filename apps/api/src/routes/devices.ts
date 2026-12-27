@@ -15,6 +15,7 @@ import {
   matches,
   results,
 } from '../db/schema';
+import { requireCompetitionAccess, requireDeviceAccess } from '../lib/access';
 import { badRequest, notFound, unauthorized } from '../lib/http';
 import { hashToken, newId, newToken, pairingCode } from '../lib/ids';
 import { authenticateOperator } from '../lib/operator-auth';
@@ -34,6 +35,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
   app.get('/competitions/:id/devices', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const rows = await db
       .select({
         id: devices.id,
@@ -50,16 +52,11 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     return { devices: rows };
   });
 
-  app.post('/competitions/:id/devices', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/competitions/:id/devices', { preHandler: app.authenticate }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = createSchema.parse(request.body);
     const db = await getDb();
-    const [competition] = await db
-      .select({ id: competitions.id })
-      .from(competitions)
-      .where(eq(competitions.id, id))
-      .limit(1);
-    if (!competition) notFound('Kompetisi tidak ditemukan.');
+    await requireCompetitionAccess(db, request.user.sub, id);
     let code = pairingCode();
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const [existing] = await db
@@ -85,9 +82,10 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     return { device: row };
   });
 
-  app.post('/devices/:id/regenerate', { preHandler: app.requireAdmin }, async (request) => {
+  app.post('/devices/:id/regenerate', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireDeviceAccess(db, request.user.sub, id);
     const [updated] = await db
       .update(devices)
       .set({
@@ -102,9 +100,10 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     return { device: updated };
   });
 
-  app.delete('/devices/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.delete('/devices/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireDeviceAccess(db, request.user.sub, id);
     const deleted = await db.delete(devices).where(eq(devices.id, id)).returning({ id: devices.id });
     if (deleted.length === 0) notFound('Perangkat tidak ditemukan.');
     return { ok: true };

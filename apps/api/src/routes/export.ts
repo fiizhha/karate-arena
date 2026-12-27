@@ -15,6 +15,7 @@ import {
   type CompetitionRow,
   type EventRow,
 } from '../db/schema';
+import { requireCompetitionAccess, requireEventAccess } from '../lib/access';
 import { ApiError, badRequest, notFound } from '../lib/http';
 import { loadEntries, loadMatchRows, toRef } from '../lib/bracket-service';
 import {
@@ -262,6 +263,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
   app.get('/competitions/:id/bracket-sheet', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    const access = await requireCompetitionAccess(db, request.user.sub, id);
     const [competition] = await db
       .select({ id: competitions.id, settings: competitions.settings })
       .from(competitions)
@@ -272,17 +274,23 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     return {
       config: {
         ...config,
-        token: request.user.role === 'admin' ? config.token : null,
+        // The shared token is only exposed to the competition owner (or a super admin).
+        token: access.canManage ? config.token : null,
         hasToken: Boolean(config.token),
         configured: Boolean(config.webAppUrl),
       },
+      canManage: access.canManage,
     };
   });
 
-  app.put('/competitions/:id/bracket-sheet', { preHandler: app.requireAdmin }, async (request) => {
+  app.put('/competitions/:id/bracket-sheet', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const body = bracketSheetConfigSchema.parse(request.body ?? {});
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id, {
+      ownerOnly: true,
+      forbiddenMessage: 'Hanya pemilik kompetisi yang dapat mengatur integrasi Google Sheets.',
+    });
     const [competition] = await db
       .select({ id: competitions.id, settings: competitions.settings })
       .from(competitions)
@@ -315,15 +323,19 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
       .set({ settings })
       .where(eq(competitions.id, id))
       .returning({ settings: competitions.settings });
-    return { config: readBracketSheetConfig(updated.settings) };
+    return { config: readBracketSheetConfig(updated.settings), canManage: true };
   });
 
   app.post(
     '/competitions/:id/bracket-sheet/test',
-    { preHandler: app.requireAdmin },
+    { preHandler: app.authenticate },
     async (request) => {
       const { id } = request.params as { id: string };
       const db = await getDb();
+      await requireCompetitionAccess(db, request.user.sub, id, {
+        ownerOnly: true,
+        forbiddenMessage: 'Hanya pemilik kompetisi yang dapat menguji integrasi Google Sheets.',
+      });
       const [competition] = await db
         .select()
         .from(competitions)
@@ -348,6 +360,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
   app.post('/events/:id/export/sheets', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const [row] = await db
       .select({ event: events, competition: competitions })
       .from(events)
@@ -382,6 +395,7 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const { id } = request.params as { id: string };
       const db = await getDb();
+      await requireCompetitionAccess(db, request.user.sub, id);
       const [competition] = await db
         .select()
         .from(competitions)

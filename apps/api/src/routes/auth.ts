@@ -2,9 +2,9 @@ import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { issueSession, publicUser } from '../auth';
 import { getDb } from '../db';
 import { users } from '../db/schema';
-import { env } from '../env';
 import { badRequest, unauthorized } from '../lib/http';
 
 const loginSchema = z.object({
@@ -20,10 +20,6 @@ const changePasswordSchema = z.object({
     .max(72, 'Password baru maksimal 72 karakter.'),
 });
 
-function publicUser(user: typeof users.$inferSelect) {
-  return { id: user.id, name: user.name, email: user.email, role: user.role };
-}
-
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post('/auth/login', async (request, reply) => {
     const body = loginSchema.parse(request.body);
@@ -31,22 +27,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const [user] = await db
       .select()
       .from(users)
-      .where(eq(users.email, body.email.toLowerCase()))
+      .where(eq(users.email, body.email.trim().toLowerCase()))
       .limit(1);
     if (!user || !bcrypt.compareSync(body.password, user.passwordHash)) {
       unauthorized('Email atau password salah.');
     }
-    const token = app.jwt.sign(
-      { sub: user.id, email: user.email, name: user.name, role: user.role as 'admin' | 'operator' },
-      { expiresIn: '7d' },
-    );
-    reply.setCookie('tatami_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.isProduction,
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    const token = issueSession(app, reply, user);
     return { token, user: publicUser(user) };
   });
 

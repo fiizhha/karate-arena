@@ -1,7 +1,23 @@
-import type { Discipline, Gender } from './types';
+import type { CompetitionRole, Discipline, Gender } from './types';
 
 export function disciplineLabel(value: Discipline): string {
   return value === 'kata' ? 'Kata' : 'Kumite';
+}
+
+export function competitionRoleLabel(role: CompetitionRole | string | null | undefined): string {
+  if (role === 'owner') return 'Pemilik';
+  if (role === 'super_admin') return 'Super admin';
+  if (role === 'admin') return 'Admin';
+  return 'Panitia';
+}
+
+export function competitionRoleTone(
+  role: CompetitionRole | string | null | undefined,
+): 'ink' | 'blue' | 'gold' | 'neutral' {
+  if (role === 'owner') return 'ink';
+  if (role === 'super_admin') return 'gold';
+  if (role === 'admin') return 'blue';
+  return 'neutral';
 }
 
 export function genderLabel(value: Gender | string | null | undefined): string {

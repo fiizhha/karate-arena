@@ -9,6 +9,7 @@ import { CompetitionsPage } from './pages/CompetitionsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EventPage } from './pages/EventPage';
 import { ImportPage } from './pages/ImportPage';
+import { InvitationPage } from './pages/InvitationPage';
 import { LoginPage } from './pages/LoginPage';
 import { LiveCompetitionPage } from './pages/live/LiveCompetitionPage';
 import { LiveIndexPage } from './pages/live/LiveIndexPage';
@@ -43,6 +44,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/undangan/:token" element={<InvitationPage />} />
       <Route path="/live" element={<LiveIndexPage />} />
       <Route path="/live/:slug" element={<LiveCompetitionPage />} />
 

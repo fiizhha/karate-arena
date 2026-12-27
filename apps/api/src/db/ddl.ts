@@ -8,10 +8,14 @@ export const DDL: string[] = [
     name text NOT NULL,
     email text NOT NULL,
     password_hash text NOT NULL,
-    role text NOT NULL DEFAULT 'admin',
+    role text NOT NULL DEFAULT 'user',
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS users_email_uq ON users (email)`,
+  // Legacy global admins become super admins; new accounts default to 'user'
+  // and receive access per competition through competition_members.
+  `UPDATE users SET role = 'super_admin' WHERE role = 'admin'`,
+  `ALTER TABLE users ALTER COLUMN role SET DEFAULT 'user'`,
 
   `CREATE TABLE IF NOT EXISTS competitions (
     id text PRIMARY KEY,
@@ -174,4 +178,46 @@ export const DDL: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS audit_logs_competition_idx ON audit_logs (competition_id)`,
+
+  `CREATE TABLE IF NOT EXISTS competition_members (
+    competition_id text NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+    user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role text NOT NULL DEFAULT 'admin',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (competition_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS competition_members_user_idx ON competition_members (user_id)`,
+  // Exactly one owner per competition.
+  `CREATE UNIQUE INDEX IF NOT EXISTS competition_members_one_owner_uq ON competition_members (competition_id) WHERE role = 'owner'`,
+
+  `CREATE TABLE IF NOT EXISTS competition_invitations (
+    id text PRIMARY KEY,
+    competition_id text NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+    email text NOT NULL,
+    role text NOT NULL DEFAULT 'admin',
+    token_hash text NOT NULL,
+    created_by text REFERENCES users(id) ON DELETE SET NULL,
+    expires_at timestamptz NOT NULL,
+    accepted_at timestamptz,
+    accepted_by text REFERENCES users(id) ON DELETE SET NULL,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS competition_invitations_token_uq ON competition_invitations (token_hash)`,
+  `CREATE INDEX IF NOT EXISTS competition_invitations_competition_idx ON competition_invitations (competition_id)`,
+
+  // Backfill: competitions created before per-competition ownership existed are
+  // assigned to the earliest super admin (including legacy global admins, so
+  // this also works when run before the role UPDATE above). Idempotent: skips
+  // competitions that already have an owner.
+  `INSERT INTO competition_members (competition_id, user_id, role)
+   SELECT c.id, u.id, 'owner'
+   FROM competitions c
+   CROSS JOIN LATERAL (
+     SELECT id FROM users WHERE role IN ('super_admin', 'admin') ORDER BY created_at ASC, id ASC LIMIT 1
+   ) AS u
+   WHERE NOT EXISTS (
+     SELECT 1 FROM competition_members m WHERE m.competition_id = c.id AND m.role = 'owner'
+   )
+   ON CONFLICT (competition_id, user_id) DO NOTHING`,
 ];

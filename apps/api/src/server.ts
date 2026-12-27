@@ -20,9 +20,18 @@ import { drawRoutes } from './routes/draws';
 import { exportRoutes } from './routes/export';
 import { importRoutes } from './routes/imports';
 import { matchRoutes } from './routes/matches';
+import { memberRoutes } from './routes/members';
 import { publicRoutes } from './routes/public';
 
-export async function buildServer() {
+export interface BuildServerOptions {
+  /** Run startup migrations, seeding and bracket normalisation (default true). */
+  bootstrap?: boolean;
+  /** Open the Socket.IO server (default follows ENABLE_SOCKET_IO). */
+  socketIo?: boolean;
+}
+
+export async function buildServer(options: BuildServerOptions = {}) {
+  const bootstrap = options.bootstrap ?? true;
   // Vercel rejects request bodies above ~4.5 MB before they reach the function,
   // so keep multipart uploads comfortably below that limit when deployed there.
   const bodyLimit = (env.isServerless ? 4 : 10) * 1024 * 1024;
@@ -89,6 +98,7 @@ export async function buildServer() {
     async (api) => {
       await api.register(authRoutes);
       await api.register(competitionRoutes);
+      await api.register(memberRoutes);
       await api.register(athleteRoutes);
       await api.register(importRoutes);
       await api.register(drawRoutes);
@@ -100,7 +110,7 @@ export async function buildServer() {
     { prefix: '/api' },
   );
 
-  const io = env.enableSocketIo
+  const io = (options.socketIo ?? env.enableSocketIo)
     ? new SocketServer(app.server, {
         path: '/socket.io',
         cors: {
@@ -125,22 +135,24 @@ export async function buildServer() {
     });
   }
 
-  if (env.autoMigrate) await ensureSchema();
-  if (env.autoSeed) await seedAll();
-  try {
-    const db = await getDb();
-    const normalized = await normalizeByeBlueSides(db);
-    const reordered = await normalizeByeBottomOrder(db);
-    if (normalized.draws > 0 || reordered.draws > 0) {
-      app.log.info(
-        { normalized, reordered },
-        'Posisi bye pada bagan lama sudah dinormalkan ke sabuk biru dan babak bawah',
-      );
+  if (bootstrap) {
+    if (env.autoMigrate) await ensureSchema();
+    if (env.autoSeed) await seedAll();
+    try {
+      const db = await getDb();
+      const normalized = await normalizeByeBlueSides(db);
+      const reordered = await normalizeByeBottomOrder(db);
+      if (normalized.draws > 0 || reordered.draws > 0) {
+        app.log.info(
+          { normalized, reordered },
+          'Posisi bye pada bagan lama sudah dinormalkan ke sabuk biru dan babak bawah',
+        );
+      }
+    } catch (error) {
+      // Never block API startup (or a serverless cold start) when the schema is
+      // not ready yet or the database is unreachable; the fix runs next start.
+      app.log.warn(error, 'Gagal menormalkan posisi bye pada bagan lama');
     }
-  } catch (error) {
-    // Never block API startup (or a serverless cold start) when the schema is
-    // not ready yet or the database is unreachable; the fix runs next start.
-    app.log.warn(error, 'Gagal menormalkan posisi bye pada bagan lama');
   }
 
   app.addHook('onClose', async () => {

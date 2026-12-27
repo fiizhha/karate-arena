@@ -124,6 +124,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   </span>
                   <span className="mt-1 block text-[11px] tracking-[0.03em] text-white/60 tnum">
                     {competition.eventCount ?? 0} nomor · {competition.athleteCount ?? 0} atlet
+                    {competition.myRole === 'admin' ? ' · Dibagikan' : ''}
                   </span>
                 </Link>
               ))}
@@ -153,7 +154,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   {user.name}
                 </span>
                 <span className="mt-0.5 block text-[11px] uppercase tracking-[0.1em] text-white/60">
-                  {user.role === 'admin' ? 'Administrator' : 'Operator'}
+                  {user.isSuperAdmin ? 'Super admin' : 'Panitia'}
                 </span>
               </span>
             </Link>

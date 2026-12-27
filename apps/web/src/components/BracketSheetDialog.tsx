@@ -11,7 +11,6 @@ import {
   Wifi,
 } from 'lucide-react';
 import { api, formatApiError } from '../lib/api';
-import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
 import type { BracketSheetConfig } from '../lib/types';
 import {
@@ -52,10 +51,8 @@ export function BracketSheetDialog({
   competitionId,
   competitionName,
 }: BracketSheetDialogProps) {
-  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const isAdmin = user?.role === 'admin';
   const [tab, setTab] = useState('koneksi');
   const [form, setForm] = useState({ spreadsheetUrl: '', webAppUrl: '', token: '' });
   const [fallbackToken] = useState(() => randomToken());
@@ -64,9 +61,13 @@ export function BracketSheetDialog({
   const configQuery = useQuery({
     queryKey: ['bracket-sheet', competitionId],
     queryFn: () =>
-      api<{ config: BracketSheetConfig }>(`/competitions/${competitionId}/bracket-sheet`),
+      api<{ config: BracketSheetConfig; canManage: boolean }>(
+        `/competitions/${competitionId}/bracket-sheet`,
+      ),
     enabled: open && Boolean(competitionId),
   });
+  // Only the competition owner (or a super admin) may change the integration.
+  const canManage = configQuery.data?.canManage ?? false;
 
   useEffect(() => {
     if (!open) return;
@@ -75,10 +76,10 @@ export function BracketSheetDialog({
     setForm({
       spreadsheetUrl: config.spreadsheetUrl ?? '',
       webAppUrl: config.webAppUrl ?? '',
-      token: config.token ?? (isAdmin ? fallbackToken : ''),
+      token: config.token ?? (canManage ? fallbackToken : ''),
     });
     setTestResult(null);
-  }, [open, configQuery.data, isAdmin, fallbackToken]);
+  }, [open, configQuery.data, canManage, fallbackToken]);
 
   const saveConfig = async (): Promise<BracketSheetConfig> => {
     const response = await api<{ config: BracketSheetConfig }>(
@@ -176,7 +177,7 @@ export function BracketSheetDialog({
             variant="secondary"
             icon={Wifi}
             loading={testMutation.isPending}
-            disabled={!isAdmin || !form.webAppUrl.trim()}
+            disabled={!canManage || !form.webAppUrl.trim()}
             onClick={() => testMutation.mutate()}
           >
             Simpan & tes koneksi
@@ -184,7 +185,7 @@ export function BracketSheetDialog({
           <Button
             icon={Check}
             loading={saveMutation.isPending}
-            disabled={!isAdmin}
+            disabled={!canManage}
             onClick={() => saveMutation.mutate()}
           >
             Simpan
@@ -207,10 +208,10 @@ export function BracketSheetDialog({
         </Badge>
       </div>
 
-      {!isAdmin ? (
+      {configQuery.data && !canManage ? (
         <InlineAlert tone="warning" className="mt-4">
-          Hanya admin yang dapat mengubah integrasi Google Sheets. Hubungi admin untuk menyiapkan
-          koneksi ini.
+          Hanya pemilik kompetisi yang dapat mengubah integrasi Google Sheets. Hubungi pemilik
+          kompetisi untuk menyiapkan koneksi ini.
         </InlineAlert>
       ) : null}
 
@@ -255,7 +256,7 @@ export function BracketSheetDialog({
                     setForm({ ...form, spreadsheetUrl: event.target.value })
                   }
                   placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-                  disabled={!isAdmin}
+                  disabled={!canManage}
                 />
               </Field>
 
@@ -269,7 +270,7 @@ export function BracketSheetDialog({
                   value={form.webAppUrl}
                   onChange={(event) => setForm({ ...form, webAppUrl: event.target.value })}
                   placeholder="https://script.google.com/macros/s/.../exec"
-                  disabled={!isAdmin}
+                  disabled={!canManage}
                 />
               </Field>
 
@@ -285,7 +286,7 @@ export function BracketSheetDialog({
                       value={form.token}
                       onChange={(event) => setForm({ ...form, token: event.target.value })}
                       placeholder="Token acak"
-                      disabled={!isAdmin}
+                      disabled={!canManage}
                     />
                   </div>
                   <Button
@@ -294,7 +295,7 @@ export function BracketSheetDialog({
                     icon={RefreshCw}
                     className="shrink-0"
                     onClick={() => setForm({ ...form, token: randomToken() })}
-                    disabled={!isAdmin}
+                    disabled={!canManage}
                   >
                     Acak
                   </Button>
@@ -370,7 +371,7 @@ export function BracketSheetDialog({
             </InlineAlert>
           </div>
 
-          {isAdmin ? (
+          {canManage ? (
             <div className="overflow-hidden rounded-[7px] border border-line bg-night-panel">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
                 <div className="min-w-0">
@@ -397,8 +398,8 @@ export function BracketSheetDialog({
           ) : (
             <InlineAlert tone="warning">
               <ShieldCheck className="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />
-              Skrip Apps Script dan token hanya ditampilkan untuk admin. Minta admin memasang
-              integrasi ini sekali di spreadsheet panitia.
+              Skrip Apps Script dan token hanya ditampilkan untuk pemilik kompetisi. Minta pemilik
+              kompetisi memasang integrasi ini sekali di spreadsheet panitia.
             </InlineAlert>
           )}
         </div>

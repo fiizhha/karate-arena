@@ -113,6 +113,15 @@ export async function getDb(): Promise<Db> {
   return db;
 }
 
+/**
+ * Test helper: point the shared `getDb()` handle at an isolated database (for
+ * example an in-memory PGlite) so route tests never touch the dev data folder.
+ */
+export function useDbForTests(handle: Db, closeFn?: () => Promise<void>): void {
+  db = handle;
+  close = closeFn ?? null;
+}
+
 export async function ensureSchema(handle?: Db): Promise<void> {
   const database = handle ?? (await getDb());
   for (const statement of DDL) {

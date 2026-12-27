@@ -153,7 +153,7 @@ export function AccountPage() {
     }
   };
 
-  const roleLabel = user.role === 'admin' ? 'Administrator' : 'Operator';
+  const roleLabel = user.isSuperAdmin ? 'Super admin' : 'Panitia';
   const requirements = [
     { label: 'Minimal 6 karakter', met: form.newPassword.length >= 6 },
     {
@@ -202,6 +202,11 @@ export function AccountPage() {
               <div className="min-w-0 flex-1">
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Peran</dt>
                 <dd className="mt-1 text-[13.5px] font-semibold text-fg">{roleLabel}</dd>
+                <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                  {user.isSuperAdmin
+                    ? 'Dapat mengelola semua kompetisi di arena ini.'
+                    : 'Peran Pemilik atau Admin ditentukan per kompetisi di tab Anggota.'}
+                </p>
               </div>
             </div>
             <div className="flex items-start gap-3 px-5 py-4 sm:px-6">

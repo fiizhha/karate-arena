@@ -2,8 +2,23 @@ import { and, asc, count, desc, eq, getTableColumns, inArray, sql } from 'drizzl
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { getDb } from '../db';
-import { athletes, competitions, contingents, draws, entries, events } from '../db/schema';
-import { badRequest, conflict, notFound } from '../lib/http';
+import {
+  athletes,
+  competitionMembers,
+  competitions,
+  contingents,
+  draws,
+  entries,
+  events,
+  users,
+} from '../db/schema';
+import {
+  isSuperAdminRole,
+  requireCompetitionAccess,
+  requireEntryAccess,
+  requireEventAccess,
+} from '../lib/access';
+import { badRequest, conflict, notFound, unauthorized } from '../lib/http';
 import { newId } from '../lib/ids';
 import { emitCompetition, emitEvent } from '../realtime';
 import { placeEventOnTatami } from '../lib/schedule-service';
@@ -87,52 +102,116 @@ async function uniqueSlug(base: string): Promise<string> {
   }
 }
 
+const OWNER_NAME_SQL = sql<string | null>`(SELECT u.name FROM competition_members m INNER JOIN users u ON u.id = m.user_id WHERE m.competition_id = competitions.id AND m.role = 'owner' LIMIT 1)`;
+
 export async function competitionRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/competitions', { preHandler: app.authenticate }, async () => {
+  app.get('/competitions', { preHandler: app.authenticate }, async (request) => {
     const db = await getDb();
+    const [account] = await db
+      .select({ id: users.id, role: users.role })
+      .from(users)
+      .where(eq(users.id, request.user.sub))
+      .limit(1);
+    if (!account) unauthorized();
+    const superAdmin = isSuperAdminRole(account.role);
+
+    const baseColumns = {
+      ...getTableColumns(competitions),
+      eventCount: sql<number>`(SELECT COUNT(*)::int FROM events WHERE events.competition_id = competitions.id)`,
+      athleteCount: sql<number>`(SELECT COUNT(*)::int FROM athletes WHERE athletes.competition_id = competitions.id)`,
+      ownerName: OWNER_NAME_SQL,
+    };
+
+    if (superAdmin) {
+      const rows = await db
+        .select(baseColumns)
+        .from(competitions)
+        .orderBy(desc(competitions.createdAt));
+      return {
+        competitions: rows.map((row) => ({
+          ...row,
+          myRole: 'super_admin' as const,
+          canManage: true,
+        })),
+      };
+    }
+
     const rows = await db
-      .select({
-        ...getTableColumns(competitions),
-        eventCount: sql<number>`(SELECT COUNT(*)::int FROM events WHERE events.competition_id = competitions.id)`,
-        athleteCount: sql<number>`(SELECT COUNT(*)::int FROM athletes WHERE athletes.competition_id = competitions.id)`,
-      })
+      .select({ ...baseColumns, memberRole: competitionMembers.role })
       .from(competitions)
+      .innerJoin(
+        competitionMembers,
+        and(
+          eq(competitionMembers.competitionId, competitions.id),
+          eq(competitionMembers.userId, account.id),
+        ),
+      )
       .orderBy(desc(competitions.createdAt));
-    return { competitions: rows };
+    return {
+      competitions: rows.map(({ memberRole, ...row }) => ({
+        ...row,
+        myRole: memberRole === 'owner' ? ('owner' as const) : ('admin' as const),
+        canManage: memberRole === 'owner',
+      })),
+    };
   });
 
-  app.post('/competitions', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/competitions', { preHandler: app.authenticate }, async (request, reply) => {
     const body = competitionSchema.parse(request.body);
     const db = await getDb();
+    const [account] = await db
+      .select({ id: users.id, name: users.name, role: users.role })
+      .from(users)
+      .where(eq(users.id, request.user.sub))
+      .limit(1);
+    if (!account) unauthorized();
     const id = newId();
     const slug = await uniqueSlug(body.name);
-    const [row] = await db
-      .insert(competitions)
-      .values({
-        id,
-        slug,
-        name: body.name,
-        venue: body.venue ?? null,
-        city: body.city ?? null,
-        organizer: body.organizer ?? null,
-        startDate: body.startDate ?? null,
-        endDate: body.endDate ?? null,
-        logoUrl: body.logoUrl ?? null,
-        status: body.status ?? 'draft',
-      })
-      .returning();
+    const row = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(competitions)
+        .values({
+          id,
+          slug,
+          name: body.name,
+          venue: body.venue ?? null,
+          city: body.city ?? null,
+          organizer: body.organizer ?? null,
+          startDate: body.startDate ?? null,
+          endDate: body.endDate ?? null,
+          logoUrl: body.logoUrl ?? null,
+          status: body.status ?? 'draft',
+        })
+        .returning();
+      // The creator always becomes the competition owner.
+      await tx.insert(competitionMembers).values({
+        competitionId: id,
+        userId: account.id,
+        role: 'owner',
+      });
+      return created;
+    });
     reply.code(201);
-    return { competition: row };
+    return {
+      competition: {
+        ...row,
+        ownerName: account.name,
+        myRole: isSuperAdminRole(account.role) ? 'super_admin' : 'owner',
+        canManage: true,
+      },
+    };
   });
 
   app.get('/competitions/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    const access = await requireCompetitionAccess(db, request.user.sub, id);
     const [competition] = await db
       .select({
         ...getTableColumns(competitions),
         eventCount: sql<number>`(SELECT COUNT(*)::int FROM events WHERE events.competition_id = competitions.id)`,
         athleteCount: sql<number>`(SELECT COUNT(*)::int FROM athletes WHERE athletes.competition_id = competitions.id)`,
+        ownerName: OWNER_NAME_SQL,
       })
       .from(competitions)
       .where(eq(competitions.id, id))
@@ -149,13 +228,21 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
       .from(events)
       .where(eq(events.competitionId, id))
       .orderBy(asc(events.sortOrder), asc(events.createdAt));
-    return { competition, events: eventRows };
+    return {
+      competition: {
+        ...competition,
+        myRole: access.role,
+        canManage: access.canManage,
+      },
+      events: eventRows,
+    };
   });
 
-  app.patch('/competitions/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.patch('/competitions/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const body = competitionPatchSchema.parse(request.body);
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const [updated] = await db
       .update(competitions)
       .set({
@@ -174,10 +261,14 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     return { competition: updated };
   });
 
-  app.post('/competitions/:id/reset', { preHandler: app.requireAdmin }, async (request) => {
+  app.post('/competitions/:id/reset', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const body = competitionResetSchema.parse(request.body ?? {});
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id, {
+      ownerOnly: true,
+      forbiddenMessage: 'Hanya pemilik kompetisi yang dapat mereset kompetisi.',
+    });
     const outcome = await resetCompetition(db, id, body);
     if (body.schedule) {
       emitCompetition(outcome.slug, 'schedule:update', { competitionId: id, reset: true });
@@ -198,9 +289,13 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  app.delete('/competitions/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.delete('/competitions/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id, {
+      ownerOnly: true,
+      forbiddenMessage: 'Hanya pemilik kompetisi yang dapat menghapus kompetisi.',
+    });
     const deleted = await db.delete(competitions).where(eq(competitions.id, id)).returning({ id: competitions.id });
     if (deleted.length === 0) notFound('Kompetisi tidak ditemukan.');
     return { ok: true };
@@ -210,6 +305,7 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
   app.get('/competitions/:id/events', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const rows = await db
       .select({
         ...getTableColumns(events),
@@ -225,13 +321,14 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     return { events: rows };
   });
 
-  app.post('/competitions/:id/events', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/competitions/:id/events', { preHandler: app.authenticate }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = eventSchema.parse(request.body);
     if (body.bracketSize && (body.bracketSize & (body.bracketSize - 1)) !== 0) {
       badRequest('Ukuran bagan harus pangkat dua (2, 4, 8, 16, 32, 64, 128).');
     }
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const [competition] = await db
       .select({ id: competitions.id, slug: competitions.slug })
       .from(competitions)
@@ -275,6 +372,7 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
   app.get('/events/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const [row] = await db
       .select({
         ...getTableColumns(events),
@@ -305,13 +403,14 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     return { event: row, entries: entryRows };
   });
 
-  app.patch('/events/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.patch('/events/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const body = eventPatchSchema.parse(request.body);
     if (body.bracketSize && (body.bracketSize & (body.bracketSize - 1)) !== 0) {
       badRequest('Ukuran bagan harus pangkat dua (2, 4, 8, 16, 32, 64, 128).');
     }
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const [current] = await db
       .select({
         tatami: events.tatami,
@@ -363,18 +462,20 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     return { event: updated };
   });
 
-  app.delete('/events/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.delete('/events/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const deleted = await db.delete(events).where(eq(events.id, id)).returning({ id: events.id });
     if (deleted.length === 0) notFound('Nomor pertandingan tidak ditemukan.');
     return { ok: true };
   });
 
-  app.post('/events/:id/entries', { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post('/events/:id/entries', { preHandler: app.authenticate }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = entrySchema.parse(request.body);
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const [event] = await db
       .select({ id: events.id, competitionId: events.competitionId })
       .from(events)
@@ -407,21 +508,17 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     return { added: inserted.length, entryIds: inserted };
   });
 
-  app.patch('/entries/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.patch('/entries/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const body = entryPatchSchema.parse(request.body);
     const db = await getDb();
-    const [entry] = await db
-      .select({ id: entries.id, eventId: entries.eventId })
-      .from(entries)
-      .where(eq(entries.id, id))
-      .limit(1);
-    if (!entry) notFound('Peserta tidak ditemukan.');
+    const entry = await requireEntryAccess(db, request.user.sub, id);
+    const eventId = entry.eventId;
 
     const [published] = await db
       .select({ id: draws.id })
       .from(draws)
-      .where(and(eq(draws.eventId, entry.eventId), eq(draws.status, 'published')))
+      .where(and(eq(draws.eventId, eventId), eq(draws.status, 'published')))
       .limit(1);
     if (published) {
       conflict('Bagan sudah terbit. Reset bagan untuk mengubah unggulan.');
@@ -431,7 +528,7 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
       const [duplicate] = await db
         .select({ id: entries.id })
         .from(entries)
-        .where(and(eq(entries.eventId, entry.eventId), eq(entries.seed, body.seed)))
+        .where(and(eq(entries.eventId, eventId), eq(entries.seed, body.seed)))
         .limit(1);
       if (duplicate && duplicate.id !== id) {
         conflict(`Nomor unggulan #${body.seed} sudah dipakai peserta lain.`);
@@ -439,7 +536,7 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
       const [total] = await db
         .select({ value: count() })
         .from(entries)
-        .where(eq(entries.eventId, entry.eventId));
+        .where(eq(entries.eventId, eventId));
       if (body.seed > Number(total?.value ?? 0)) {
         badRequest(`Nomor unggulan tidak boleh melebihi jumlah peserta (${total?.value ?? 0}).`);
       }
@@ -449,9 +546,10 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, seed: body.seed };
   });
 
-  app.delete('/entries/:id', { preHandler: app.requireAdmin }, async (request) => {
+  app.delete('/entries/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEntryAccess(db, request.user.sub, id);
     const deleted = await db.delete(entries).where(eq(entries.id, id)).returning({ id: entries.id });
     if (deleted.length === 0) notFound('Peserta tidak ditemukan.');
     return { ok: true };

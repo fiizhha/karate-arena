@@ -1,4 +1,8 @@
-export type Role = 'admin' | 'operator';
+/** Global account role. `super_admin` (and legacy `admin`) can manage every competition. */
+export type Role = 'super_admin' | 'admin' | 'user' | 'operator';
+/** Effective role of the signed-in user for one competition. */
+export type CompetitionRole = 'owner' | 'admin' | 'super_admin';
+export type MemberRole = 'owner' | 'admin';
 export type Discipline = 'kata' | 'kumite';
 export type Gender = 'male' | 'female' | 'mixed';
 export type ThirdPlaceMode = 'two_bronze' | 'bronze_match';
@@ -11,7 +15,8 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: Role;
+  role: Role | string;
+  isSuperAdmin?: boolean;
 }
 
 export interface Competition {
@@ -29,6 +34,55 @@ export interface Competition {
   createdAt: string;
   eventCount?: number;
   athleteCount?: number;
+  /** Effective role of the signed-in user for this competition. */
+  myRole?: CompetitionRole;
+  /** True when the signed-in user may perform owner-only actions (delete, reset, members, Sheets setup). */
+  canManage?: boolean;
+  /** Name of the competition owner, when known. */
+  ownerName?: string | null;
+}
+
+export interface CompetitionMember {
+  userId: string;
+  name: string;
+  email: string;
+  role: MemberRole;
+  createdAt: string;
+}
+
+export interface CompetitionInvitation {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  createdAt: string;
+  expired: boolean;
+}
+
+export interface InvitationCreated {
+  invitation: CompetitionInvitation;
+  token: string;
+  path: string;
+}
+
+export interface InvitationPreview {
+  competitionId: string;
+  competitionName: string;
+  competitionSlug: string;
+  competitionVenue: string | null;
+  competitionCity: string | null;
+  competitionStatus: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  existingAccount: boolean;
+}
+
+export interface InvitationAcceptResult {
+  token: string;
+  user: User;
+  competition: { id: string; slug: string; name: string };
+  joined: boolean;
 }
 
 export interface EventSummary {

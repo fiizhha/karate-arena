@@ -151,8 +151,9 @@ export function CompetitionsPage() {
                     to={`/kompetisi/${competition.id}`}
                     className="group flex min-w-0 flex-col gap-2 px-4 py-3.5 transition-colors hover:bg-surface-2 sm:grid sm:grid-cols-[112px_minmax(0,1fr)_128px_18px] sm:items-center sm:gap-4 sm:px-5"
                   >
-                    <span className="flex items-center">
+                    <span className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={badge.tone}>{badge.label}</Badge>
+                      {competition.myRole === 'admin' ? <Badge tone="blue">Dibagikan</Badge> : null}
                     </span>
 
                     <span className="min-w-0">

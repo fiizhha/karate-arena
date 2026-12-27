@@ -15,6 +15,12 @@ import {
 } from '@karate/core';
 import { getDb, type Db } from '../db';
 import { competitions, draws, events, matches } from '../db/schema';
+import {
+  assertOperatorCompetitionMembership,
+  requireCompetitionAccess,
+  requireEventAccess,
+  requireMatchAccess,
+} from '../lib/access';
 import { badRequest, conflict, forbidden, notFound } from '../lib/http';
 import { isReferenceLayout } from '../lib/draw-layout';
 import {
@@ -148,6 +154,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
   app.get('/events/:id/matches', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireEventAccess(db, request.user.sub, id);
     const event = await getEventOrThrow(db, id);
     const draw = await latestDraw(db, id);
     if (!draw) return { event, matches: [], format: 'regular' };
@@ -174,6 +181,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
   app.get('/matches/:id', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireMatchAccess(db, request.user.sub, id);
     const bundle = await matchBundle(db, id);
     const displayNumbers = displayMatchNumberMap(bundle.rows.map((info) => info.row));
     return {
@@ -195,6 +203,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     if (!assertDeviceScope(request, bundle.event.competitionId)) {
       forbidden('Perangkat tidak terdaftar pada kompetisi ini.');
     }
+    await assertOperatorCompetitionMembership(db, request, bundle.event.competitionId, 'Pertandingan tidak ditemukan.');
     const row = bundle.info.row;
     if (isTerminalStatus(row.status as MatchStatus)) {
       conflict('Pertandingan sudah selesai. Reset terlebih dahulu untuk mengulang.');
@@ -235,6 +244,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     if (!assertDeviceScope(request, bundle.event.competitionId)) {
       badRequest('Perangkat tidak terdaftar pada kompetisi ini.');
     }
+    await assertOperatorCompetitionMembership(db, request, bundle.event.competitionId, 'Pertandingan tidak ditemukan.');
     const row = bundle.info.row;
     if (!row.entryAId || !row.entryBId) {
       badRequest('Pertandingan belum memiliki dua peserta.');
@@ -326,6 +336,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     if (!assertDeviceScope(request, event.competitionId)) {
       badRequest('Perangkat tidak terdaftar pada kompetisi ini.');
     }
+    await assertOperatorCompetitionMembership(db, request, event.competitionId, 'Pertandingan tidak ditemukan.');
     if (isTerminalStatus(row.status as MatchStatus)) {
       return { ok: true, ignored: true };
     }
@@ -370,6 +381,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     if (!assertDeviceScope(request, bundle.event.competitionId)) {
       forbidden('Perangkat tidak terdaftar pada kompetisi ini.');
     }
+    await assertOperatorCompetitionMembership(db, request, bundle.event.competitionId, 'Pertandingan tidak ditemukan.');
     const row = bundle.info.row;
     if (isTerminalStatus(row.status as MatchStatus)) {
       conflict('Pertandingan sudah selesai. Minta admin mereset hasilnya.');
@@ -403,9 +415,10 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, matchId: id, status: nextStatus };
   });
 
-  app.post('/matches/:id/reset', { preHandler: app.requireAdmin }, async (request) => {
+  app.post('/matches/:id/reset', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireMatchAccess(db, request.user.sub, id);
     const bundle = await matchBundle(db, id);
     const seeds = bundle.rows.map((info) => info.seed);
     const target = seeds.find((seed) => seed.matchNo === bundle.info.row.matchNo);
@@ -441,6 +454,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
   app.get('/competitions/:id/schedule', { preHandler: app.authenticate }, async (request) => {
     const { id } = request.params as { id: string };
     const db = await getDb();
+    await requireCompetitionAccess(db, request.user.sub, id);
     const [competition] = await db
       .select({ id: competitions.id, name: competitions.name })
       .from(competitions)
@@ -453,7 +467,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
 
   app.put(
     '/competitions/:id/schedule/:tatami',
-    { preHandler: app.requireAdmin },
+    { preHandler: app.authenticate },
     async (request) => {
       const { id, tatami } = request.params as { id: string; tatami: string };
       const body = reorderSchema.parse(request.body);
@@ -462,6 +476,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
         badRequest('Nomor tatami tidak valid.');
       }
       const db = await getDb();
+      await requireCompetitionAccess(db, request.user.sub, id);
       const [competition] = await db
         .select({ id: competitions.id, slug: competitions.slug })
         .from(competitions)
@@ -479,7 +494,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
 
   app.post(
     '/competitions/:id/schedule/:tatami/auto',
-    { preHandler: app.requireAdmin },
+    { preHandler: app.authenticate },
     async (request) => {
       const { id, tatami } = request.params as { id: string; tatami: string };
       const number = Number.parseInt(tatami, 10);
@@ -487,6 +502,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
         badRequest('Nomor tatami tidak valid.');
       }
       const db = await getDb();
+      await requireCompetitionAccess(db, request.user.sub, id);
       const [competition] = await db
         .select({ id: competitions.id, slug: competitions.slug })
         .from(competitions)

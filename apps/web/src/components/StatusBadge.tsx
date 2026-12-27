@@ -1,6 +1,16 @@
 import { CircleDot, Medal as MedalIcon } from 'lucide-react';
 import { Badge } from './ui';
-import type { EventStatus, MatchStatus, Medal } from '../lib/types';
+import { competitionRoleLabel, competitionRoleTone } from '../lib/labels';
+import type { CompetitionRole, EventStatus, MatchStatus, Medal } from '../lib/types';
+
+export function CompetitionRoleBadge({
+  role,
+}: {
+  role: CompetitionRole | string | null | undefined;
+}) {
+  if (!role) return null;
+  return <Badge tone={competitionRoleTone(role)}>{competitionRoleLabel(role)}</Badge>;
+}
 
 export function EventStatusBadge({ status }: { status: EventStatus | string }) {
   const map: Record<string, { label: string; tone: 'neutral' | 'blue' | 'green' | 'amber' | 'ink' }> = {
