@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api, formatApiError } from '../lib/api';
 import { useToast } from '../lib/toast';
-import type { Competition } from '../lib/types';
+import type { Competition, CompetitionListResponse } from '../lib/types';
 import { Button, Field, Input, Modal } from './ui';
 
 const EMPTY = {
@@ -30,6 +30,13 @@ export function CreateCompetitionButton({
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
+  const { data } = useQuery({
+    queryKey: ['competitions'],
+    queryFn: () => api<CompetitionListResponse>('/competitions'),
+    staleTime: 30_000,
+  });
+  // Admins (`user`) and Owners who already own a competition never see the CTA.
+  const canCreateCompetition = data?.canCreateCompetition ?? false;
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -54,6 +61,8 @@ export function CreateCompetitionButton({
     },
     onError: (error) => toast(formatApiError(error), { tone: 'error' }),
   });
+
+  if (!canCreateCompetition) return null;
 
   return (
     <>

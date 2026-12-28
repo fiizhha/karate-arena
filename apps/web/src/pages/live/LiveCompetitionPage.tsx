@@ -33,6 +33,8 @@ import type {
   PublicResultRow,
 } from '../../lib/types';
 import { Brand } from '../../components/Brand';
+import { BottomNav, BottomNavItem } from '../../components/BottomNav';
+import { PullToRefresh } from '../../components/PullToRefresh';
 import { BracketBoard } from '../../components/Bracket';
 import { FestivalBoard } from '../../components/FestivalBoard';
 import {
@@ -468,8 +470,12 @@ export function LiveCompetitionPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-ink text-white">
+    <div className="flex min-h-dvh flex-col bg-canvas pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+      <PullToRefresh onRefresh={() => queryClient.refetchQueries({ type: 'active' })} />
+      <header
+        className="sticky top-0 z-40 border-b border-white/10 bg-ink text-white"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/live" aria-label="Tatami Arena" className="shrink-0 rounded-[4px]">
             <Brand compact />
@@ -577,32 +583,6 @@ export function LiveCompetitionPage() {
               );
             })}
           </dl>
-
-          <nav
-            aria-label="Bagian turnamen live"
-            className="mt-5 grid grid-cols-4 gap-1 rounded-[5px] border border-white/10 bg-white/[0.04] p-1 md:hidden"
-          >
-            {TABS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setTab(item.value)}
-                  aria-current={tab === item.value ? 'page' : undefined}
-                  className={clsx(
-                    'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[3px] px-1 py-1.5 text-[11px] font-semibold transition-colors duration-150',
-                    tab === item.value
-                      ? 'bg-paper text-ink'
-                      : 'text-white/60 hover:bg-white/10 hover:text-white',
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  <span className="leading-none">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
         </div>
       </section>
 
@@ -1396,6 +1376,19 @@ export function LiveCompetitionPage() {
           <span className="min-w-0 break-words">{competition.name} • diperbarui otomatis</span>
         </div>
       </footer>
+
+      <BottomNav label="Tab turnamen live" className="md:hidden">
+        {TABS.map((item) => (
+          <BottomNavItem
+            key={item.value}
+            icon={item.icon}
+            label={item.label}
+            active={tab === item.value}
+            ariaCurrent="page"
+            onClick={() => setTab(item.value)}
+          />
+        ))}
+      </BottomNav>
     </div>
   );
 }

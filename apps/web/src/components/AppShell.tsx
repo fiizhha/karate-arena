@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronRight,
   KeyRound,
@@ -14,15 +14,18 @@ import clsx from 'clsx';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import type { Competition } from '../lib/types';
+import { NO_COMPETITION_ACCESS_MESSAGE, accountRoleLabel } from '../lib/labels';
+import type { CompetitionListResponse } from '../lib/types';
 import { Brand } from './Brand';
+import { BottomNav, BottomNavItem } from './BottomNav';
+import { PullToRefresh } from './PullToRefresh';
 import { ThemeToggle } from './ThemeToggle';
 import { Avatar } from './ui';
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/kompetisi', label: 'Kompetisi', icon: Trophy, end: false },
-  { to: '/peserta', label: 'Database Atlet', icon: Users, end: false },
+  { to: '/', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/kompetisi', label: 'Kompetisi', shortLabel: 'Kompetisi', icon: Trophy, end: false },
+  { to: '/peserta', label: 'Database Atlet', shortLabel: 'Atlet', icon: Users, end: false },
 ];
 
 function sectionLabel(pathname: string): string {
@@ -41,10 +44,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const navigate = useNavigate();
   const { data } = useQuery({
     queryKey: ['competitions'],
-    queryFn: () => api<{ competitions: Competition[] }>('/competitions'),
+    queryFn: () => api<CompetitionListResponse>('/competitions'),
     staleTime: 30_000,
   });
   const competitions = data?.competitions?.slice(0, 4) ?? [];
+  const canCreateCompetition = data?.canCreateCompetition ?? false;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -107,7 +111,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </p>
         {competitions.length === 0 ? (
           <p className="px-3 py-1 text-[12px] leading-relaxed text-white/55">
-            Belum ada kompetisi. Buat kompetisi pertama Anda.
+            {canCreateCompetition
+              ? 'Belum ada kompetisi. Buat kompetisi pertama Anda.'
+              : NO_COMPETITION_ACCESS_MESSAGE}
           </p>
         ) : (
           <div>
@@ -154,7 +160,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   {user.name}
                 </span>
                 <span className="mt-0.5 block text-[11px] uppercase tracking-[0.1em] text-white/60">
-                  {user.isSuperAdmin ? 'Super admin' : 'Panitia'}
+                  {accountRoleLabel(user)}
                 </span>
               </span>
             </Link>
@@ -192,8 +198,19 @@ export function AppShell() {
   const drawerRef = useRef<HTMLElement>(null);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const section = sectionLabel(location.pathname);
+  const refreshWorkspace = useCallback(
+    async () => {
+      await queryClient.refetchQueries({ type: 'active' });
+    },
+    [queryClient],
+  );
+  const isNavActive = (to: string, end?: boolean) =>
+    end
+      ? location.pathname === to
+      : location.pathname === to || location.pathname.startsWith(`${to}/`);
 
   const openDrawer = () => {
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
@@ -266,6 +283,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh bg-canvas">
+      <PullToRefresh onRefresh={refreshWorkspace} />
       <a
         href="#main-content"
         className="sr-only z-[60] bg-surface text-sm font-semibold text-fg focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:border focus:border-line-strong focus:px-4 focus:py-2"
@@ -312,8 +330,34 @@ export function AppShell() {
         </div>
       ) : null}
 
+      <BottomNav label="Navigasi bawah" className="lg:hidden">
+        {NAV.map((item) => {
+          const Icon = item.icon;
+          return (
+            <BottomNavItem
+              key={item.to}
+              to={item.to}
+              icon={Icon}
+              label={item.shortLabel}
+              active={isNavActive(item.to, item.end)}
+            />
+          );
+        })}
+        <BottomNavItem
+          icon={Menu}
+          label="Menu"
+          onClick={openDrawer}
+          ariaLabel="Buka menu"
+          ariaHaspopup="dialog"
+          ariaExpanded={drawerMounted && drawerState === 'open'}
+        />
+      </BottomNav>
+
       <div className="min-w-0 lg:pl-[264px]">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-canvas px-4 sm:px-6 lg:px-8">
+        <header
+          className="sticky top-0 z-30 flex min-h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-line bg-canvas px-4 pb-0 sm:px-6 lg:px-8"
+          style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+        >
           <button
             type="button"
             onClick={openDrawer}
@@ -349,7 +393,10 @@ export function AppShell() {
           </Link>
         </header>
 
-        <main id="main-content" className="mx-auto w-full max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-[1480px] px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:py-8"
+        >
           <div key={location.pathname} className="page-enter">
             <Outlet />
           </div>

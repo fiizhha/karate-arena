@@ -5,13 +5,16 @@ import { z } from 'zod';
 import { issueSession, publicUser } from '../auth';
 import { getDb, type Db } from '../db';
 import {
+  accountInvitations,
   competitionInvitations,
   competitionMembers,
   competitions,
   users,
+  type AccountInvitationRow,
   type CompetitionInvitationRow,
+  type CompetitionRow,
 } from '../db/schema';
-import { requireCompetitionAccess } from '../lib/access';
+import { isSuperAdminRole, requireCompetitionAccess, requireSuperAdmin } from '../lib/access';
 import { ApiError, conflict, notFound } from '../lib/http';
 import { hashToken, newId, newInvitationToken } from '../lib/ids';
 
@@ -38,12 +41,27 @@ const newAccountSchema = z.object({
     .max(72, 'Password maksimal 72 karakter.'),
 });
 
+function toDate(value: Date | string): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
 function serializeInvitation(row: CompetitionInvitationRow) {
-  const expiresAt = row.expiresAt instanceof Date ? row.expiresAt : new Date(row.expiresAt);
+  const expiresAt = toDate(row.expiresAt);
   return {
     id: row.id,
     email: row.email,
     role: row.role,
+    expiresAt,
+    createdAt: row.createdAt,
+    expired: expiresAt.getTime() <= Date.now(),
+  };
+}
+
+function serializeAccountInvitation(row: AccountInvitationRow) {
+  const expiresAt = toDate(row.expiresAt);
+  return {
+    id: row.id,
+    email: row.email,
     expiresAt,
     createdAt: row.createdAt,
     expired: expiresAt.getTime() <= Date.now(),
@@ -55,7 +73,32 @@ function isUniqueViolation(error: unknown): boolean {
   return candidate?.code === '23505' || candidate?.cause?.code === '23505';
 }
 
-async function loadInvitationByToken(db: Db, token: string) {
+/**
+ * A token can point to either a competition invitation (join one competition
+ * as Admin) or an account invitation (become an Owner who may create one
+ * competition). Competition invitations are checked first; both tables keep
+ * tokens hashed and unique.
+ */
+type ResolvedInvitation =
+  | {
+      kind: 'competition';
+      invitation: CompetitionInvitationRow;
+      competition: Pick<CompetitionRow, 'id' | 'slug' | 'name' | 'venue' | 'city' | 'status'>;
+    }
+  | { kind: 'owner'; invitation: AccountInvitationRow };
+
+function invitationGoneMessage(kind: ResolvedInvitation['kind'], state: 'revoked' | 'expired'): string {
+  if (kind === 'owner') {
+    return state === 'revoked'
+      ? 'Undangan ini sudah dicabut oleh super admin.'
+      : 'Undangan ini sudah kedaluwarsa. Minta super admin membuat tautan baru.';
+  }
+  return state === 'revoked'
+    ? 'Undangan ini sudah dicabut oleh pemilik kompetisi.'
+    : 'Undangan ini sudah kedaluwarsa. Minta pemilik kompetisi membuat tautan baru.';
+}
+
+async function resolveInvitationByToken(db: Db, token: string): Promise<ResolvedInvitation> {
   const hash = hashToken(token);
   const [row] = await db
     .select({
@@ -71,60 +114,139 @@ async function loadInvitationByToken(db: Db, token: string) {
     .innerJoin(competitions, eq(competitionInvitations.competitionId, competitions.id))
     .where(eq(competitionInvitations.tokenHash, hash))
     .limit(1);
-  if (!row) {
-    throw new ApiError(404, 'Undangan tidak ditemukan. Periksa kembali tautan yang Anda terima.', 'invitation_not_found');
+
+  if (row) {
+    const invitation = row.invitation;
+    if (invitation.revokedAt) {
+      throw new ApiError(410, invitationGoneMessage('competition', 'revoked'), 'invitation_revoked');
+    }
+    if (invitation.acceptedAt) {
+      throw new ApiError(410, 'Undangan ini sudah pernah digunakan.', 'invitation_accepted');
+    }
+    if (toDate(invitation.expiresAt).getTime() <= Date.now()) {
+      throw new ApiError(410, invitationGoneMessage('competition', 'expired'), 'invitation_expired');
+    }
+    return {
+      kind: 'competition',
+      invitation,
+      competition: {
+        id: row.competitionId,
+        slug: row.competitionSlug,
+        name: row.competitionName,
+        venue: row.competitionVenue,
+        city: row.competitionCity,
+        status: row.competitionStatus,
+      },
+    };
   }
-  const invitation = row.invitation;
-  if (invitation.revokedAt) {
-    throw new ApiError(410, 'Undangan ini sudah dicabut oleh pemilik kompetisi.', 'invitation_revoked');
+
+  const [accountInvite] = await db
+    .select()
+    .from(accountInvitations)
+    .where(eq(accountInvitations.tokenHash, hash))
+    .limit(1);
+  if (accountInvite) {
+    if (accountInvite.revokedAt) {
+      throw new ApiError(410, invitationGoneMessage('owner', 'revoked'), 'invitation_revoked');
+    }
+    if (accountInvite.acceptedAt) {
+      throw new ApiError(410, 'Undangan ini sudah pernah digunakan.', 'invitation_accepted');
+    }
+    if (toDate(accountInvite.expiresAt).getTime() <= Date.now()) {
+      throw new ApiError(410, invitationGoneMessage('owner', 'expired'), 'invitation_expired');
+    }
+    return { kind: 'owner', invitation: accountInvite };
   }
-  if (invitation.acceptedAt) {
-    throw new ApiError(410, 'Undangan ini sudah pernah digunakan.', 'invitation_accepted');
-  }
-  const expiresAt = invitation.expiresAt instanceof Date ? invitation.expiresAt : new Date(invitation.expiresAt);
-  if (expiresAt.getTime() <= Date.now()) {
-    throw new ApiError(
-      410,
-      'Undangan ini sudah kedaluwarsa. Minta pemilik kompetisi membuat tautan baru.',
-      'invitation_expired',
-    );
-  }
-  return { ...row, invitation };
+
+  throw new ApiError(
+    404,
+    'Undangan tidak ditemukan. Periksa kembali tautan yang Anda terima.',
+    'invitation_not_found',
+  );
 }
 
 /** Atomically consume an invitation; false when another request got there first. */
-async function claimInvitation(db: Db, invitationId: string): Promise<boolean> {
+async function claimResolvedInvitation(db: Db, resolved: ResolvedInvitation): Promise<boolean> {
+  const now = new Date();
+  if (resolved.kind === 'competition') {
+    const claimed = await db
+      .update(competitionInvitations)
+      .set({ acceptedAt: now })
+      .where(
+        and(
+          eq(competitionInvitations.id, resolved.invitation.id),
+          isNull(competitionInvitations.acceptedAt),
+          isNull(competitionInvitations.revokedAt),
+          gt(competitionInvitations.expiresAt, now),
+        ),
+      )
+      .returning({ id: competitionInvitations.id });
+    return claimed.length > 0;
+  }
   const claimed = await db
-    .update(competitionInvitations)
-    .set({ acceptedAt: new Date() })
+    .update(accountInvitations)
+    .set({ acceptedAt: now })
     .where(
       and(
-        eq(competitionInvitations.id, invitationId),
-        isNull(competitionInvitations.acceptedAt),
-        isNull(competitionInvitations.revokedAt),
-        gt(competitionInvitations.expiresAt, new Date()),
+        eq(accountInvitations.id, resolved.invitation.id),
+        isNull(accountInvitations.acceptedAt),
+        isNull(accountInvitations.revokedAt),
+        gt(accountInvitations.expiresAt, now),
       ),
     )
-    .returning({ id: competitionInvitations.id });
+    .returning({ id: accountInvitations.id });
   return claimed.length > 0;
 }
 
+async function markInvitationAccepted(
+  db: Db,
+  resolved: ResolvedInvitation,
+  userId: string,
+): Promise<void> {
+  if (resolved.kind === 'competition') {
+    await db
+      .update(competitionInvitations)
+      .set({ acceptedBy: userId })
+      .where(eq(competitionInvitations.id, resolved.invitation.id));
+    return;
+  }
+  await db
+    .update(accountInvitations)
+    .set({ acceptedBy: userId })
+    .where(eq(accountInvitations.id, resolved.invitation.id));
+}
+
+/** Revoke every other pending invitation of the same kind for this email. */
 async function revokeOtherInvitations(
   db: Db,
-  competitionId: string,
+  resolved: ResolvedInvitation,
   email: string,
-  keepId: string,
 ): Promise<void> {
+  const now = new Date();
+  if (resolved.kind === 'competition') {
+    await db
+      .update(competitionInvitations)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(competitionInvitations.competitionId, resolved.invitation.competitionId),
+          eq(competitionInvitations.email, email),
+          isNull(competitionInvitations.acceptedAt),
+          isNull(competitionInvitations.revokedAt),
+          ne(competitionInvitations.id, resolved.invitation.id),
+        ),
+      );
+    return;
+  }
   await db
-    .update(competitionInvitations)
-    .set({ revokedAt: new Date() })
+    .update(accountInvitations)
+    .set({ revokedAt: now })
     .where(
       and(
-        eq(competitionInvitations.competitionId, competitionId),
-        eq(competitionInvitations.email, email),
-        isNull(competitionInvitations.acceptedAt),
-        isNull(competitionInvitations.revokedAt),
-        ne(competitionInvitations.id, keepId),
+        eq(accountInvitations.email, email),
+        isNull(accountInvitations.acceptedAt),
+        isNull(accountInvitations.revokedAt),
+        ne(accountInvitations.id, resolved.invitation.id),
       ),
     );
 }
@@ -339,29 +461,157 @@ export async function memberRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
+  // ------------------------------------------- owner invitations (super admin)
+  app.get('/account-invitations', { preHandler: app.authenticate }, async (request) => {
+    const db = await getDb();
+    await requireSuperAdmin(db, request.user.sub);
+    const rows = await db
+      .select()
+      .from(accountInvitations)
+      .where(and(isNull(accountInvitations.acceptedAt), isNull(accountInvitations.revokedAt)))
+      .orderBy(desc(accountInvitations.createdAt));
+    return { invitations: rows.map(serializeAccountInvitation) };
+  });
+
+  app.post('/account-invitations', { preHandler: app.authenticate }, async (request, reply) => {
+    const body = inviteSchema.parse(request.body ?? {});
+    const db = await getDb();
+    await requireSuperAdmin(db, request.user.sub);
+    const email = body.email;
+
+    const [existing] = await db
+      .select({ id: users.id, role: users.role })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`)
+      .limit(1);
+    if (existing) {
+      if (isSuperAdminRole(existing.role)) {
+        conflict('Email ini sudah terdaftar sebagai super admin.');
+      }
+      if (existing.role === 'owner') {
+        conflict('Email ini sudah terdaftar sebagai pemilik kompetisi.');
+      }
+    }
+
+    const now = new Date();
+    // Only the freshest link for an email should work.
+    await db
+      .update(accountInvitations)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(accountInvitations.email, email),
+          isNull(accountInvitations.acceptedAt),
+          isNull(accountInvitations.revokedAt),
+        ),
+      );
+
+    const token = newInvitationToken();
+    const [created] = await db
+      .insert(accountInvitations)
+      .values({
+        id: newId(),
+        email,
+        tokenHash: hashToken(token),
+        createdBy: request.user.sub,
+        expiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
+        createdAt: now,
+      })
+      .returning();
+    reply.code(201);
+    return {
+      invitation: serializeAccountInvitation(created),
+      token,
+      path: invitationUrl(token),
+    };
+  });
+
+  app.post(
+    '/account-invitations/:invitationId/revoke',
+    { preHandler: app.authenticate },
+    async (request) => {
+      const { invitationId } = request.params as { invitationId: string };
+      const db = await getDb();
+      await requireSuperAdmin(db, request.user.sub);
+      const [invitation] = await db
+        .select()
+        .from(accountInvitations)
+        .where(eq(accountInvitations.id, invitationId))
+        .limit(1);
+      if (!invitation) notFound('Undangan tidak ditemukan.');
+      if (invitation.acceptedAt) conflict('Undangan sudah diterima dan tidak dapat dicabut.');
+      if (!invitation.revokedAt) {
+        await db
+          .update(accountInvitations)
+          .set({ revokedAt: new Date() })
+          .where(eq(accountInvitations.id, invitationId));
+      }
+      return { ok: true };
+    },
+  );
+
+  app.post(
+    '/account-invitations/:invitationId/regenerate',
+    { preHandler: app.authenticate },
+    async (request) => {
+      const { invitationId } = request.params as { invitationId: string };
+      const db = await getDb();
+      await requireSuperAdmin(db, request.user.sub);
+      const [invitation] = await db
+        .select()
+        .from(accountInvitations)
+        .where(eq(accountInvitations.id, invitationId))
+        .limit(1);
+      if (!invitation) notFound('Undangan tidak ditemukan.');
+      if (invitation.acceptedAt) conflict('Undangan sudah diterima dan tidak dapat diperbarui.');
+      if (invitation.revokedAt) {
+        conflict('Undangan sudah dicabut. Buat undangan baru untuk email ini.');
+      }
+      const token = newInvitationToken();
+      const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
+      const [updated] = await db
+        .update(accountInvitations)
+        .set({ tokenHash: hashToken(token), expiresAt })
+        .where(eq(accountInvitations.id, invitationId))
+        .returning();
+      return {
+        invitation: serializeAccountInvitation(updated),
+        token,
+        path: invitationUrl(token),
+      };
+    },
+  );
+
   // ------------------------------------------------- public invitation flow
   app.get('/invitations/:token', async (request) => {
     const { token } = request.params as { token: string };
     const db = await getDb();
-    const row = await loadInvitationByToken(db, token);
-    const email = row.invitation.email.trim().toLowerCase();
+    const resolved = await resolveInvitationByToken(db, token);
+    const email = resolved.invitation.email.trim().toLowerCase();
     const [account] = await db
       .select({ id: users.id })
       .from(users)
       .where(sql`lower(${users.email}) = ${email}`)
       .limit(1);
+    const common = {
+      email,
+      role: resolved.kind === 'owner' ? 'owner' : resolved.invitation.role,
+      expiresAt: resolved.invitation.expiresAt,
+      existingAccount: Boolean(account),
+    };
+    if (resolved.kind === 'owner') {
+      return { invitation: { kind: 'owner' as const, ...common } };
+    }
     return {
       invitation: {
-        competitionId: row.competitionId,
-        competitionName: row.competitionName,
-        competitionSlug: row.competitionSlug,
-        competitionVenue: row.competitionVenue,
-        competitionCity: row.competitionCity,
-        competitionStatus: row.competitionStatus,
-        email,
-        role: row.invitation.role,
-        expiresAt: row.invitation.expiresAt,
-        existingAccount: Boolean(account),
+        kind: 'competition' as const,
+        competitionId: resolved.competition.id,
+        competitionName: resolved.competition.name,
+        competitionSlug: resolved.competition.slug,
+        competitionVenue: resolved.competition.venue,
+        competitionCity: resolved.competition.city,
+        competitionStatus: resolved.competition.status,
+        ...common,
       },
     };
   });
@@ -370,14 +620,13 @@ export async function memberRoutes(app: FastifyInstance): Promise<void> {
     const { token } = request.params as { token: string };
     const body = acceptSchema.parse(request.body ?? {});
     const db = await getDb();
-    const row = await loadInvitationByToken(db, token);
-    const invitation = row.invitation;
+    const resolved = await resolveInvitationByToken(db, token);
+    const invitation = resolved.invitation;
     const email = invitation.email.trim().toLowerCase();
-    const competition = {
-      id: row.competitionId,
-      slug: row.competitionSlug,
-      name: row.competitionName,
-    };
+    const goneMessage =
+      resolved.kind === 'owner'
+        ? 'Undangan ini sudah tidak berlaku. Minta tautan baru dari super admin.'
+        : 'Undangan ini sudah tidak berlaku. Minta tautan baru dari pemilik kompetisi.';
 
     // Who is currently signed in, if anyone?
     let sessionUserId: string | null = null;
@@ -436,13 +685,9 @@ export async function memberRoutes(app: FastifyInstance): Promise<void> {
         let created: typeof users.$inferSelect | null = null;
         try {
           created = await db.transaction(async (tx) => {
-            const claimed = await claimInvitation(tx, invitation.id);
+            const claimed = await claimResolvedInvitation(tx, resolved);
             if (!claimed) {
-              throw new ApiError(
-                410,
-                'Undangan ini sudah tidak berlaku. Minta tautan baru dari pemilik kompetisi.',
-                'invitation_unavailable',
-              );
+              throw new ApiError(410, goneMessage, 'invitation_unavailable');
             }
             const [inserted] = await tx
               .insert(users)
@@ -451,19 +696,20 @@ export async function memberRoutes(app: FastifyInstance): Promise<void> {
                 name: parsed.data.name,
                 email,
                 passwordHash,
-                role: 'user',
+                // Account invitations create Owners; competition invitations
+                // create regular Admin accounts.
+                role: resolved.kind === 'owner' ? 'owner' : 'user',
               })
               .returning();
-            await tx.insert(competitionMembers).values({
-              competitionId: invitation.competitionId,
-              userId,
-              role: 'admin',
-            });
-            await tx
-              .update(competitionInvitations)
-              .set({ acceptedBy: userId })
-              .where(eq(competitionInvitations.id, invitation.id));
-            await revokeOtherInvitations(tx, invitation.competitionId, email, invitation.id);
+            if (resolved.kind === 'competition') {
+              await tx.insert(competitionMembers).values({
+                competitionId: resolved.invitation.competitionId,
+                userId,
+                role: 'admin',
+              });
+            }
+            await markInvitationAccepted(tx, resolved, userId);
+            await revokeOtherInvitations(tx, resolved, email);
             return inserted;
           });
         } catch (error) {
@@ -481,35 +727,56 @@ export async function memberRoutes(app: FastifyInstance): Promise<void> {
           throw new ApiError(500, 'Gagal membuat akun.');
         }
         const loginToken = issueSession(app, reply, created);
-        return { token: loginToken, user: publicUser(created), competition, joined: true };
+        if (resolved.kind === 'owner') {
+          return { kind: 'owner' as const, token: loginToken, user: publicUser(created) };
+        }
+        return {
+          kind: 'competition' as const,
+          token: loginToken,
+          user: publicUser(created),
+          competition: resolved.competition,
+          joined: true,
+        };
       }
     }
 
     const userId = user.id;
     let joined = false;
+    let updatedUser = user;
     await db.transaction(async (tx) => {
-      const claimed = await claimInvitation(tx, invitation.id);
+      const claimed = await claimResolvedInvitation(tx, resolved);
       if (!claimed) {
-        throw new ApiError(
-          410,
-          'Undangan ini sudah tidak berlaku. Minta tautan baru dari pemilik kompetisi.',
-          'invitation_unavailable',
-        );
+        throw new ApiError(410, goneMessage, 'invitation_unavailable');
       }
-      const inserted = await tx
-        .insert(competitionMembers)
-        .values({ competitionId: invitation.competitionId, userId, role: 'admin' })
-        .onConflictDoNothing()
-        .returning({ userId: competitionMembers.userId });
-      joined = inserted.length > 0;
-      await tx
-        .update(competitionInvitations)
-        .set({ acceptedBy: userId })
-        .where(eq(competitionInvitations.id, invitation.id));
-      await revokeOtherInvitations(tx, invitation.competitionId, email, invitation.id);
+      if (resolved.kind === 'competition') {
+        const inserted = await tx
+          .insert(competitionMembers)
+          .values({ competitionId: resolved.invitation.competitionId, userId, role: 'admin' })
+          .onConflictDoNothing()
+          .returning({ userId: competitionMembers.userId });
+        joined = inserted.length > 0;
+      } else if (!isSuperAdminRole(user.role) && user.role !== 'owner') {
+        const [promoted] = await tx
+          .update(users)
+          .set({ role: 'owner' })
+          .where(eq(users.id, userId))
+          .returning();
+        if (promoted) updatedUser = promoted;
+      }
+      await markInvitationAccepted(tx, resolved, userId);
+      await revokeOtherInvitations(tx, resolved, email);
     });
 
-    const loginToken = issueSession(app, reply, user);
-    return { token: loginToken, user: publicUser(user), competition, joined };
+    const loginToken = issueSession(app, reply, updatedUser);
+    if (resolved.kind === 'owner') {
+      return { kind: 'owner' as const, token: loginToken, user: publicUser(updatedUser) };
+    }
+    return {
+      kind: 'competition' as const,
+      token: loginToken,
+      user: publicUser(updatedUser),
+      competition: resolved.competition,
+      joined,
+    };
   });
 }

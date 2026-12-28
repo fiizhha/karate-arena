@@ -4,7 +4,8 @@ import { ArrowLeft, ArrowRight, Search, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDate } from '@karate/core';
 import { api } from '../lib/api';
-import type { Competition } from '../lib/types';
+import { NO_COMPETITION_ACCESS_MESSAGE } from '../lib/labels';
+import type { Competition, CompetitionListResponse } from '../lib/types';
 import { Badge, Button, EmptyState, Input, LoadingPanel, PageHeader, Select } from '../components/ui';
 import { CreateCompetitionButton } from '../components/CreateCompetitionButton';
 
@@ -37,10 +38,11 @@ export function CompetitionsPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['competitions'],
-    queryFn: () => api<{ competitions: Competition[] }>('/competitions'),
+    queryFn: () => api<CompetitionListResponse>('/competitions'),
   });
 
   const competitions = data?.competitions ?? [];
+  const canCreateCompetition = data?.canCreateCompetition ?? false;
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -74,7 +76,7 @@ export function CompetitionsPage() {
         }
         title="Daftar kompetisi"
         description="Semua turnamen yang dikelola di arena ini. Buka workspace untuk mengatur nomor, peserta, bagan, dan hasil."
-        actions={<CreateCompetitionButton />}
+        actions={canCreateCompetition ? <CreateCompetitionButton /> : undefined}
       />
 
       <div className="filter-bar">
@@ -110,12 +112,16 @@ export function CompetitionsPage() {
           title={competitions.length === 0 ? 'Belum ada kompetisi' : 'Tidak ada hasil'}
           description={
             competitions.length === 0
-              ? 'Buat kompetisi pertama, lalu impor peserta dari Google Sheets atau Excel.'
+              ? canCreateCompetition
+                ? 'Buat kompetisi pertama, lalu impor peserta dari Google Sheets atau Excel.'
+                : NO_COMPETITION_ACCESS_MESSAGE
               : 'Coba kata kunci lain atau ubah filter status.'
           }
           action={
             competitions.length === 0 ? (
-              <CreateCompetitionButton />
+              canCreateCompetition ? (
+                <CreateCompetitionButton />
+              ) : undefined
             ) : (
               <Button variant="secondary" onClick={resetFilters}>
                 Bersihkan filter

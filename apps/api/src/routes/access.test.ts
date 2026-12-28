@@ -42,10 +42,30 @@ interface InvitationCreatedJson {
 }
 
 interface AcceptJson {
+  kind: 'competition' | 'owner';
   token: string;
   user: { id: string; name: string; email: string; role: string; isSuperAdmin: boolean };
-  competition: { id: string; slug: string; name: string };
-  joined: boolean;
+  competition?: { id: string; slug: string; name: string };
+  joined?: boolean;
+}
+
+interface AccountInvitationJson {
+  id: string;
+  email: string;
+  expiresAt: string;
+  createdAt: string;
+  expired: boolean;
+}
+
+interface AccountInvitationCreatedJson {
+  invitation: AccountInvitationJson;
+  token: string;
+  path: string;
+}
+
+interface CompetitionListJson {
+  competitions: CompetitionJson[];
+  canCreateCompetition: boolean;
 }
 
 interface MembersJson {
@@ -92,7 +112,7 @@ function uniqueEmail(prefix: string): string {
 
 async function createAccount(
   name: string,
-  role: 'user' | 'admin' | 'super_admin' = 'user',
+  role: 'user' | 'owner' | 'admin' | 'super_admin' = 'user',
   email?: string,
 ) {
   const id = newId();
@@ -190,7 +210,7 @@ afterAll(async () => {
 
 describe('competition ownership & isolation', () => {
   it('makes the creator the owner and lists it with owner metadata', async () => {
-    const owner = await createAccount('Pemilik Satu');
+    const owner = await createAccount('Pemilik Satu', 'owner');
     const outsider = await createAccount('Orang Luar');
     const ownerToken = await login(owner.email);
     const outsiderToken = await login(outsider.email);
@@ -232,10 +252,10 @@ describe('competition ownership & isolation', () => {
   });
 
   it('enforces exactly one owner per competition through the partial unique index', async () => {
-    const owner = await createAccount('Pemilik Tunggal');
+    const owner = await createAccount('Pemilik Tunggal', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Pemilik Tunggal');
-    const second = await createAccount('Pemilik Kedua');
+    const second = await createAccount('Pemilik Kedua', 'owner');
 
     await expect(
       db.insert(schema.competitionMembers).values({
@@ -254,7 +274,7 @@ describe('competition ownership & isolation', () => {
   });
 
   it('hides a competition and its resources from non-members with 404', async () => {
-    const owner = await createAccount('Pemilik Rahasia');
+    const owner = await createAccount('Pemilik Rahasia', 'owner');
     const outsider = await createAccount('Bukan Anggota');
     const ownerToken = await login(owner.email);
     const outsiderToken = await login(outsider.email);
@@ -301,8 +321,8 @@ describe('competition ownership & isolation', () => {
   });
 
   it('keeps the Admin of one competition out of another competition', async () => {
-    const ownerA = await createAccount('Pemilik A');
-    const ownerB = await createAccount('Pemilik B');
+    const ownerA = await createAccount('Pemilik A', 'owner');
+    const ownerB = await createAccount('Pemilik B', 'owner');
     const tokenA = await login(ownerA.email);
     const tokenB = await login(ownerB.email);
     const compA = await createCompetition(tokenA, 'Kompetisi A');
@@ -321,7 +341,7 @@ describe('competition ownership & isolation', () => {
 
 describe('per-competition roles', () => {
   it('lets an Admin run operations and manage devices but blocks owner-only actions', async () => {
-    const owner = await createAccount('Pemilik Peran');
+    const owner = await createAccount('Pemilik Peran', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Peran');
     const admin = await addAdmin(ownerToken, comp.id, 'Admin Peran');
@@ -417,7 +437,7 @@ describe('per-competition roles', () => {
   });
 
   it('exposes the Sheets token only to the Owner and blocks Admin configuration', async () => {
-    const owner = await createAccount('Pemilik Sheets');
+    const owner = await createAccount('Pemilik Sheets', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Sheets');
     const admin = await addAdmin(ownerToken, comp.id, 'Admin Sheets');
@@ -476,10 +496,12 @@ describe('per-competition roles', () => {
   });
 
   it('lets a legacy global admin act as super admin on every competition', async () => {
-    const owner = await createAccount('Pemilik Super');
+    const owner = await createAccount('Pemilik Super', 'owner');
     const ownerToken = await login(owner.email);
     const compA = await createCompetition(ownerToken, 'Kompetisi Super A');
-    const compB = await createCompetition(ownerToken, 'Kompetisi Super B');
+    const otherOwner = await createAccount('Pemilik Super Lain', 'owner');
+    const otherOwnerToken = await login(otherOwner.email);
+    const compB = await createCompetition(otherOwnerToken, 'Kompetisi Super B');
     const legacy = await createAccount('Admin Lama', 'admin');
     const legacyToken = await login(legacy.email);
 
@@ -568,7 +590,7 @@ describe('per-competition roles', () => {
   });
 
   it('treats the canonical super_admin role the same way', async () => {
-    const owner = await createAccount('Pemilik Kanonik');
+    const owner = await createAccount('Pemilik Kanonik', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Kanonik');
     const superAdmin = await createAccount('Super Admin Kanonik', 'super_admin');
@@ -598,7 +620,7 @@ describe('per-competition roles', () => {
   });
 
   it('applies member removal and global role changes immediately to existing tokens', async () => {
-    const owner = await createAccount('Pemilik Segera');
+    const owner = await createAccount('Pemilik Segera', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Segera');
     const admin = await addAdmin(ownerToken, comp.id, 'Admin Segera');
@@ -663,7 +685,7 @@ describe('per-competition roles', () => {
   });
 
   it('keeps paired-device operator tokens working and scopes web operators to members', async () => {
-    const owner = await createAccount('Pemilik Perangkat');
+    const owner = await createAccount('Pemilik Perangkat', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Perangkat');
     const admin = await addAdmin(ownerToken, comp.id, 'Admin Perangkat');
@@ -701,7 +723,7 @@ describe('per-competition roles', () => {
   });
 
   it('guards the import commit by the target competition', async () => {
-    const owner = await createAccount('Pemilik Impor');
+    const owner = await createAccount('Pemilik Impor', 'owner');
     const outsider = await createAccount('Orang Luar Impor');
     const ownerToken = await login(owner.email);
     const outsiderToken = await login(outsider.email);
@@ -738,7 +760,7 @@ describe('per-competition roles', () => {
 
 describe('invitation lifecycle', () => {
   it('creates a hashed, 7-day, single-use invitation and accepts it with a new account', async () => {
-    const owner = await createAccount('Pemilik Undangan');
+    const owner = await createAccount('Pemilik Undangan', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Undangan Baru');
     const email = 'Anggota.Baru@Contoh.ID';
@@ -840,7 +862,7 @@ describe('invitation lifecycle', () => {
   });
 
   it('accepts an invitation with an existing account after checking its password', async () => {
-    const owner = await createAccount('Pemilik Undangan Lama');
+    const owner = await createAccount('Pemilik Undangan Lama', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Akun Lama');
     const existing = await createAccount('Akun Sudah Ada');
@@ -885,7 +907,7 @@ describe('invitation lifecycle', () => {
   });
 
   it('joins a matching signed-in account without a password and rejects a different account', async () => {
-    const owner = await createAccount('Pemilik Sesi');
+    const owner = await createAccount('Pemilik Sesi', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Sesi');
     const member = await createAccount('Anggota Sesi');
@@ -898,10 +920,12 @@ describe('invitation lifecycle', () => {
     expect(result.user.id).toBe(member.id);
 
     // Another signed-in account cannot accept, even with the right password.
-    const comp2 = await createCompetition(ownerToken, 'Kompetisi Sesi Dua');
+    const owner2 = await createAccount('Pemilik Sesi Dua', 'owner');
+    const owner2Token = await login(owner2.email);
+    const comp2 = await createCompetition(owner2Token, 'Kompetisi Sesi Dua');
     const other = await createAccount('Orang Lain Lagi');
     const otherToken = await login(other.email);
-    const created2 = await invite(ownerToken, comp2.id, other.email);
+    const created2 = await invite(owner2Token, comp2.id, other.email);
     const mismatch = await expectStatus(
       'POST',
       `/api/invitations/${created2.token}/accept`,
@@ -917,7 +941,7 @@ describe('invitation lifecycle', () => {
   });
 
   it('lists pending invitations only for the Owner and revokes older links for the same email', async () => {
-    const owner = await createAccount('Pemilik Daftar Undangan');
+    const owner = await createAccount('Pemilik Daftar Undangan', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Daftar Undangan');
     const admin = await addAdmin(ownerToken, comp.id, 'Admin Daftar');
@@ -961,7 +985,7 @@ describe('invitation lifecycle', () => {
   });
 
   it('regenerates a pending link, invalidating the previous token and refreshing expiry', async () => {
-    const owner = await createAccount('Pemilik Regenerasi');
+    const owner = await createAccount('Pemilik Regenerasi', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Regenerasi');
     const email = uniqueEmail('regenerasi');
@@ -1024,10 +1048,12 @@ describe('invitation lifecycle', () => {
   });
 
   it('revokes a pending link idempotently and rejects revoked links', async () => {
-    const owner = await createAccount('Pemilik Cabut');
+    const owner = await createAccount('Pemilik Cabut', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Cabut');
-    const otherComp = await createCompetition(ownerToken, 'Kompetisi Cabut Lain');
+    const otherOwner = await createAccount('Pemilik Cabut Lain', 'owner');
+    const otherOwnerToken = await login(otherOwner.email);
+    const otherComp = await createCompetition(otherOwnerToken, 'Kompetisi Cabut Lain');
     const created = await invite(ownerToken, comp.id, uniqueEmail('cabut'));
     const admin = await addAdmin(ownerToken, comp.id, 'Admin Cabut');
 
@@ -1097,7 +1123,7 @@ describe('invitation lifecycle', () => {
   });
 
   it('rejects expired links with invitation_expired and flags them in the pending list', async () => {
-    const owner = await createAccount('Pemilik Kedaluwarsa');
+    const owner = await createAccount('Pemilik Kedaluwarsa', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Kedaluwarsa');
     const created = await invite(ownerToken, comp.id, uniqueEmail('kedaluwarsa'));
@@ -1124,7 +1150,7 @@ describe('invitation lifecycle', () => {
   });
 
   it('removes memberships and invitations when a competition is deleted', async () => {
-    const owner = await createAccount('Pemilik Hapus');
+    const owner = await createAccount('Pemilik Hapus', 'owner');
     const ownerToken = await login(owner.email);
     const comp = await createCompetition(ownerToken, 'Kompetisi Akan Dihapus');
     const admin = await addAdmin(ownerToken, comp.id, 'Admin Akan Dihapus');
@@ -1286,7 +1312,9 @@ describe('schema migration & owner backfill', () => {
       const usersAfter = await legacyDb.select().from(schema.users);
       expect(usersAfter.find((row) => row.id === 'legacy-early')?.role).toBe('super_admin');
       expect(usersAfter.find((row) => row.id === 'legacy-late')?.role).toBe('super_admin');
-      expect(usersAfter.find((row) => row.id === 'plain-user')?.role).toBe('user');
+      // An account that already owns a competition is promoted to Owner so it
+      // keeps the right to manage (and replace) its competition.
+      expect(usersAfter.find((row) => row.id === 'plain-user')?.role).toBe('owner');
 
       const ownedMembers = await legacyDb
         .select()
@@ -1312,8 +1340,463 @@ describe('schema migration & owner backfill', () => {
         .from(schema.users)
         .where(eq(schema.users.id, 'fresh-user'));
       expect(fresh?.role).toBe('user');
+
+      // An existing Admin who does not own a competition is not promoted.
+      const [existingAdmin] = await legacyDb
+        .insert(schema.users)
+        .values({
+          id: 'existing-admin',
+          name: 'Admin Biasa',
+          email: 'admin@lama.id',
+          passwordHash: 'x',
+        })
+        .returning();
+      expect(existingAdmin?.role).toBe('user');
+      await ensureSchema(legacyDb);
+      const [stillAdmin] = await legacyDb
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.id, 'existing-admin'));
+      expect(stillAdmin?.role).toBe('user');
     } finally {
       await legacyClient.close();
     }
+  });
+});
+
+describe('competition creation rules', () => {
+  async function listCompetitions(token: string): Promise<CompetitionListJson> {
+    return (await expectStatus('GET', '/api/competitions', token, 200)).json() as CompetitionListJson;
+  }
+
+  it('lets an Owner create exactly one competition, and replace it after deleting it', async () => {
+    const owner = await createAccount('Pemilik Satu Kompetisi', 'owner');
+    const token = await login(owner.email);
+
+    const before = await listCompetitions(token);
+    expect(before.competitions).toEqual([]);
+    expect(before.canCreateCompetition).toBe(true);
+
+    const comp = await createCompetition(token, 'Kompetisi Pertama Pemilik');
+    const after = await listCompetitions(token);
+    expect(after.canCreateCompetition).toBe(false);
+    expect(after.competitions.map((row) => row.id)).toEqual([comp.id]);
+
+    const blocked = await expectStatus('POST', '/api/competitions', token, 409, {
+      name: 'Kompetisi Kedua Pemilik',
+    });
+    expect(blocked.json()).toMatchObject({
+      code: 'conflict',
+      error: 'Setiap pemilik hanya dapat memiliki satu kompetisi.',
+    });
+    expect((await listCompetitions(token)).competitions).toHaveLength(1);
+
+    // Deleting the competition frees the Owner to create a replacement.
+    await expectStatus('DELETE', `/api/competitions/${comp.id}`, token, 200);
+    const freed = await listCompetitions(token);
+    expect(freed.competitions).toEqual([]);
+    expect(freed.canCreateCompetition).toBe(true);
+    const replacement = await createCompetition(token, 'Kompetisi Pengganti Pemilik');
+    expect(replacement.id).not.toBe(comp.id);
+    expect((await listCompetitions(token)).canCreateCompetition).toBe(false);
+  });
+
+  it('still counts a competition owned by the Owner even when they are only an Admin elsewhere', async () => {
+    const otherOwner = await createAccount('Pemilik Lain Untuk Admin', 'owner');
+    const otherToken = await login(otherOwner.email);
+    const otherComp = await createCompetition(otherToken, 'Kompetisi Milik Orang Lain');
+    const admin = await addAdmin(otherToken, otherComp.id, 'Admin Yang Jadi Pemilik');
+
+    const adminToken = await login(admin.email, PASSWORD);
+    // Initially a regular Admin: cannot create, sees only the competition they joined.
+    const asAdmin = await listCompetitions(adminToken);
+    expect(asAdmin.canCreateCompetition).toBe(false);
+    expect(asAdmin.competitions.map((row) => row.id)).toEqual([otherComp.id]);
+
+    await db.update(schema.users).set({ role: 'owner' }).where(eq(schema.users.id, admin.id));
+    const promoted = await listCompetitions(adminToken);
+    expect(promoted.canCreateCompetition).toBe(true);
+    expect(promoted.competitions.map((row) => row.id)).toEqual([otherComp.id]);
+
+    const own = await createCompetition(adminToken, 'Kompetisi Milik Admin Baru');
+    const withOwn = await listCompetitions(adminToken);
+    expect(withOwn.canCreateCompetition).toBe(false);
+    expect(withOwn.competitions.find((row) => row.id === own.id)).toMatchObject({
+      myRole: 'owner',
+      canManage: true,
+    });
+    expect(withOwn.competitions.find((row) => row.id === otherComp.id)).toMatchObject({
+      myRole: 'admin',
+      canManage: false,
+    });
+    await expectStatus('POST', '/api/competitions', adminToken, 409, {
+      name: 'Kompetisi Ketiga',
+    });
+  });
+
+  it('blocks Admin accounts from creating competitions', async () => {
+    const owner = await createAccount('Pemilik Untuk Admin', 'owner');
+    const ownerToken = await login(owner.email);
+    const comp = await createCompetition(ownerToken, 'Kompetisi Untuk Admin');
+    const admin = await addAdmin(ownerToken, comp.id, 'Admin Tanpa Hak Buat');
+
+    const denied = await expectStatus('POST', '/api/competitions', admin.token, 403, {
+      name: 'Kompetisi Buatan Admin',
+    });
+    expect(denied.json()).toMatchObject({
+      code: 'forbidden',
+      error: 'Hanya Pemilik dan Super admin yang dapat membuat kompetisi.',
+    });
+
+    const plain = await createAccount('Akun Tanpa Peran');
+    const plainToken = await login(plain.email);
+    const plainDenied = await expectStatus('POST', '/api/competitions', plainToken, 403, {
+      name: 'Kompetisi Akun Biasa',
+    });
+    expect(plainDenied.json().code).toBe('forbidden');
+    const plainList = await listCompetitions(plainToken);
+    expect(plainList).toEqual({ competitions: [], canCreateCompetition: false });
+    const adminList = await listCompetitions(admin.token);
+    expect(adminList.canCreateCompetition).toBe(false);
+
+    const all = await db.select().from(schema.competitions);
+    expect(all.some((row) => row.name === 'Kompetisi Buatan Admin')).toBe(false);
+    expect(all.some((row) => row.name === 'Kompetisi Akun Biasa')).toBe(false);
+  });
+
+  it('lets super admins create unlimited competitions and always allows creating more', async () => {
+    const superAdmin = await createAccount('Super Admin Pembuat', 'super_admin');
+    const token = await login(superAdmin.email);
+    const legacy = await createAccount('Admin Lama Pembuat', 'admin');
+    const legacyToken = await login(legacy.email);
+
+    const first = await createCompetition(token, 'Kompetisi Super Pertama');
+    const second = await createCompetition(token, 'Kompetisi Super Kedua');
+    const third = await createCompetition(legacyToken, 'Kompetisi Admin Lama');
+
+    const list = await listCompetitions(token);
+    expect(list.canCreateCompetition).toBe(true);
+    const listedIds = list.competitions.map((row) => row.id);
+    for (const created of [first, second, third]) {
+      expect(listedIds).toContain(created.id);
+    }
+    const legacyList = await listCompetitions(legacyToken);
+    expect(legacyList.canCreateCompetition).toBe(true);
+  });
+});
+
+describe('owner account invitations', () => {
+  async function inviteOwner(superToken: string, email: string): Promise<AccountInvitationCreatedJson> {
+    const res = await expectStatus('POST', '/api/account-invitations', superToken, 201, { email });
+    return res.json() as AccountInvitationCreatedJson;
+  }
+
+  async function listAccountInvitations(superToken: string) {
+    const res = await expectStatus('GET', '/api/account-invitations', superToken, 200);
+    return (res.json() as { invitations: AccountInvitationJson[] }).invitations;
+  }
+
+  it('creates a hashed, 7-day, single-use Owner invitation and accepts it with a new account', async () => {
+    const superAdmin = await createAccount('Super Admin Undang', 'super_admin');
+    const superToken = await login(superAdmin.email);
+    const email = 'Pemilik.Baru@Contoh.ID';
+    const created = await inviteOwner(superToken, email);
+
+    expect(created.path).toBe(`/undangan/${created.token}`);
+    expect(created.invitation.email).toBe('pemilik.baru@contoh.id');
+    expect(created.invitation.expired).toBe(false);
+    const ttlMs = new Date(created.invitation.expiresAt).getTime() - Date.now();
+    expect(ttlMs).toBeGreaterThan(6.9 * 24 * 60 * 60 * 1000);
+    expect(ttlMs).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000 + 1000);
+
+    const [stored] = await db
+      .select()
+      .from(schema.accountInvitations)
+      .where(eq(schema.accountInvitations.id, created.invitation.id));
+    expect(stored?.tokenHash).toBe(hashToken(created.token));
+    expect(stored?.tokenHash).not.toBe(created.token);
+    expect(stored?.createdBy).toBe(superAdmin.id);
+    expect(stored?.acceptedAt).toBeNull();
+
+    const pending = await listAccountInvitations(superToken);
+    expect(pending.map((row) => row.id)).toContain(created.invitation.id);
+
+    // Public preview identifies the owner kind and has no competition.
+    const preview = (await expectStatus('GET', `/api/invitations/${created.token}`, null, 200)).json() as {
+      invitation: Record<string, unknown>;
+    };
+    expect(preview.invitation).toMatchObject({
+      kind: 'owner',
+      email: 'pemilik.baru@contoh.id',
+      role: 'owner',
+      existingAccount: false,
+    });
+    expect(preview.invitation).not.toHaveProperty('competitionId');
+    expect(preview.invitation).not.toHaveProperty('competitionName');
+
+    const missing = await expectStatus('POST', `/api/invitations/${created.token}/accept`, null, 400, {});
+    expect(missing.json().code).toBe('validation_error');
+
+    const accepted = await expectStatus('POST', `/api/invitations/${created.token}/accept`, null, 200, {
+      name: 'Pemilik Baru',
+      password: PASSWORD,
+    });
+    const result = accepted.json() as AcceptJson;
+    expect(result.kind).toBe('owner');
+    expect(result).not.toHaveProperty('competition');
+    expect(result.user).toMatchObject({
+      name: 'Pemilik Baru',
+      email: 'pemilik.baru@contoh.id',
+      role: 'owner',
+      isSuperAdmin: false,
+    });
+    expect(result.token).toBeTruthy();
+    expect(String(accepted.headers['set-cookie'])).toContain('tatami_token=');
+
+    // New Owner owns nothing yet, has no memberships, and may create one competition.
+    expect(
+      await db
+        .select()
+        .from(schema.competitionMembers)
+        .where(eq(schema.competitionMembers.userId, result.user.id)),
+    ).toHaveLength(0);
+    const before = (await expectStatus('GET', '/api/competitions', result.token, 200)).json() as CompetitionListJson;
+    expect(before).toEqual({ competitions: [], canCreateCompetition: true });
+    const comp = await createCompetition(result.token, 'Kompetisi Pemilik Baru');
+    expect(comp).toMatchObject({ myRole: 'owner', canManage: true, ownerName: 'Pemilik Baru' });
+    await expectStatus('POST', '/api/competitions', result.token, 409, { name: 'Kompetisi Lain Lagi' });
+
+    // Single-use and removed from the pending list.
+    const second = await expectStatus('POST', `/api/invitations/${created.token}/accept`, null, 410, {
+      name: 'Orang Lain',
+      password: PASSWORD,
+    });
+    expect(second.json().code).toBe('invitation_accepted');
+    await expectStatus('GET', `/api/invitations/${created.token}`, null, 410);
+    const after = await listAccountInvitations(superToken);
+    expect(after.some((row) => row.id === created.invitation.id)).toBe(false);
+    const [acceptedRow] = await db
+      .select()
+      .from(schema.accountInvitations)
+      .where(eq(schema.accountInvitations.id, created.invitation.id));
+    expect(acceptedRow?.acceptedBy).toBe(result.user.id);
+    expect(acceptedRow?.acceptedAt).toBeTruthy();
+  });
+
+  it('promotes an existing Admin account to Owner on acceptance without touching memberships', async () => {
+    const superAdmin = await createAccount('Super Admin Promosi', 'super_admin');
+    const superToken = await login(superAdmin.email);
+    const owner = await createAccount('Pemilik Promosi', 'owner');
+    const ownerToken = await login(owner.email);
+    const comp = await createCompetition(ownerToken, 'Kompetisi Promosi');
+    const admin = await addAdmin(ownerToken, comp.id, 'Admin Jadi Pemilik');
+
+    // Inviting an existing Admin is allowed.
+    const created = await inviteOwner(superToken, admin.email.toUpperCase());
+    const preview = (await expectStatus('GET', `/api/invitations/${created.token}`, null, 200)).json() as {
+      invitation: { existingAccount: boolean; kind: string; email: string };
+    };
+    expect(preview.invitation).toMatchObject({
+      kind: 'owner',
+      email: admin.email,
+      existingAccount: true,
+    });
+
+    // Signed in as another account: rejected without consuming the link.
+    const mismatch = await expectStatus(
+      'POST',
+      `/api/invitations/${created.token}/accept`,
+      ownerToken,
+      409,
+      {},
+    );
+    expect(mismatch.json().code).toBe('account_mismatch');
+
+    const accepted = await expectStatus('POST', `/api/invitations/${created.token}/accept`, null, 200, {
+      password: PASSWORD,
+    });
+    const result = accepted.json() as AcceptJson;
+    expect(result.kind).toBe('owner');
+    expect(result).not.toHaveProperty('competition');
+    expect(result.user).toMatchObject({ id: admin.id, role: 'owner', isSuperAdmin: false });
+
+    const [row] = await db.select().from(schema.users).where(eq(schema.users.id, admin.id));
+    expect(row?.role).toBe('owner');
+    const members = await db
+      .select()
+      .from(schema.competitionMembers)
+      .where(eq(schema.competitionMembers.userId, admin.id));
+    expect(members).toHaveLength(1);
+    expect(members[0]).toMatchObject({ competitionId: comp.id, role: 'admin' });
+
+    const list = (await expectStatus('GET', '/api/competitions', result.token, 200)).json() as CompetitionListJson;
+    expect(list.canCreateCompetition).toBe(true);
+    expect(list.competitions.map((item) => item.id)).toEqual([comp.id]);
+    const own = await createCompetition(result.token, 'Kompetisi Milik Mantan Admin');
+    expect(own.myRole).toBe('owner');
+    expect(
+      (await expectStatus('GET', '/api/competitions', result.token, 200)).json() as CompetitionListJson,
+    ).toMatchObject({ canCreateCompetition: false });
+  });
+
+  it('accepts an owner invitation from an already signed-in matching account without a password', async () => {
+    const superAdmin = await createAccount('Super Admin Sesi Pemilik', 'super_admin');
+    const superToken = await login(superAdmin.email);
+    const existing = await createAccount('Akun Sesi Pemilik');
+    const existingToken = await login(existing.email);
+    const created = await inviteOwner(superToken, existing.email);
+
+    const accepted = await expectStatus(
+      'POST',
+      `/api/invitations/${created.token}/accept`,
+      existingToken,
+      200,
+      {},
+    );
+    const result = accepted.json() as AcceptJson;
+    expect(result.kind).toBe('owner');
+    expect(result.user).toMatchObject({ id: existing.id, role: 'owner' });
+    const [row] = await db.select().from(schema.users).where(eq(schema.users.id, existing.id));
+    expect(row?.role).toBe('owner');
+  });
+
+  it('restricts owner invitations to super admins and rejects existing super admins and owners', async () => {
+    const superAdmin = await createAccount('Super Admin Pengelola', 'super_admin');
+    const superToken = await login(superAdmin.email);
+    const owner = await createAccount('Pemilik Pengelola', 'owner');
+    const ownerToken = await login(owner.email);
+    const ownerComp = await createCompetition(ownerToken, 'Kompetisi Pengelola');
+    const admin = await addAdmin(ownerToken, ownerComp.id, 'Admin Pengelola');
+    const created = await inviteOwner(superToken, uniqueEmail('dikelola'));
+
+    const denied: Array<[Method, string, unknown?]> = [
+      ['GET', '/api/account-invitations'],
+      ['POST', '/api/account-invitations', { email: uniqueEmail('tolak') }],
+      ['POST', `/api/account-invitations/${created.invitation.id}/revoke`],
+      ['POST', `/api/account-invitations/${created.invitation.id}/regenerate`],
+    ];
+    for (const token of [ownerToken, admin.token]) {
+      for (const [method, url, payload] of denied) {
+        const res = await expectStatus(method, url, token, 403, payload);
+        expect(res.json().code, `${method} ${url}`).toBe('forbidden');
+      }
+    }
+    const unauthenticated = await expectStatus('GET', '/api/account-invitations', null, 401);
+    expect(unauthenticated.json().code).toBe('unauthorized');
+
+    const superAdminEmail = await createAccount('Super Lain', 'super_admin');
+    const superInvite = await expectStatus('POST', '/api/account-invitations', superToken, 409, {
+      email: superAdminEmail.email,
+    });
+    expect(superInvite.json().error).toContain('super admin');
+    const ownerInvite = await expectStatus('POST', '/api/account-invitations', superToken, 409, {
+      email: owner.email,
+    });
+    expect(ownerInvite.json().error).toContain('pemilik');
+    const legacyAdmin = await createAccount('Admin Lama Pengelola', 'admin');
+    const legacyInvite = await expectStatus('POST', '/api/account-invitations', superToken, 409, {
+      email: legacyAdmin.email,
+    });
+    expect(legacyInvite.json().code).toBe('conflict');
+
+    const invalid = await expectStatus('POST', '/api/account-invitations', superToken, 400, {
+      email: 'bukan-email',
+    });
+    expect(invalid.json().code).toBe('validation_error');
+
+    // The pending invite from before is still valid and listed.
+    expect((await listAccountInvitations(superToken)).map((row) => row.id)).toContain(created.invitation.id);
+  });
+
+  it('keeps only the freshest owner link, regenerates, revokes, and expires links', async () => {
+    const superAdmin = await createAccount('Super Admin Siklus', 'super_admin');
+    const superToken = await login(superAdmin.email);
+    const targetEmail = uniqueEmail('siklus-pemilik');
+
+    const first = await inviteOwner(superToken, targetEmail);
+    const second = await inviteOwner(superToken, targetEmail);
+    const oldLink = await expectStatus('GET', `/api/invitations/${first.token}`, null, 410);
+    expect(oldLink.json().code).toBe('invitation_revoked');
+    await expectStatus('GET', `/api/invitations/${second.token}`, null, 200);
+    const listed = (await listAccountInvitations(superToken)).filter((row) => row.email === targetEmail);
+    expect(listed.map((row) => row.id)).toEqual([second.invitation.id]);
+
+    // Regenerate invalidates the previous token and refreshes expiry.
+    await db
+      .update(schema.accountInvitations)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(schema.accountInvitations.id, second.invitation.id));
+    const expired = await expectStatus('GET', `/api/invitations/${second.token}`, null, 410);
+    expect(expired.json().code).toBe('invitation_expired');
+    const expiredAccept = await expectStatus('POST', `/api/invitations/${second.token}/accept`, null, 410, {
+      name: 'Kedaluwarsa',
+      password: PASSWORD,
+    });
+    expect(expiredAccept.json().code).toBe('invitation_expired');
+
+    const regenerated = (
+      await expectStatus(
+        'POST',
+        `/api/account-invitations/${second.invitation.id}/regenerate`,
+        superToken,
+        200,
+      )
+    ).json() as AccountInvitationCreatedJson;
+    expect(regenerated.token).not.toBe(second.token);
+    expect(regenerated.invitation.id).toBe(second.invitation.id);
+    expect(regenerated.invitation.expired).toBe(false);
+    const oldToken = await expectStatus('GET', `/api/invitations/${second.token}`, null, 404);
+    expect(oldToken.json().code).toBe('invitation_not_found');
+    await expectStatus('GET', `/api/invitations/${regenerated.token}`, null, 200);
+    await expectStatus(
+      'POST',
+      `/api/account-invitations/${newId()}/regenerate`,
+      superToken,
+      404,
+    );
+
+    // Revoke is idempotent, hides the invitation and rejects the link.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const revoked = await expectStatus(
+        'POST',
+        `/api/account-invitations/${second.invitation.id}/revoke`,
+        superToken,
+        200,
+      );
+      expect(revoked.json()).toEqual({ ok: true });
+    }
+    const revokedPreview = await expectStatus('GET', `/api/invitations/${regenerated.token}`, null, 410);
+    expect(revokedPreview.json().code).toBe('invitation_revoked');
+    expect((await listAccountInvitations(superToken)).some((row) => row.id === second.invitation.id)).toBe(false);
+    const regenRevoked = await expectStatus(
+      'POST',
+      `/api/account-invitations/${second.invitation.id}/regenerate`,
+      superToken,
+      409,
+    );
+    expect(regenRevoked.json().error).toContain('sudah dicabut');
+    await expectStatus('POST', `/api/account-invitations/${newId()}/revoke`, superToken, 404);
+
+    // Accepted invitations cannot be regenerated or revoked.
+    const accepted = await inviteOwner(superToken, uniqueEmail('siklus-terima'));
+    const acceptedRes = await expectStatus('POST', `/api/invitations/${accepted.token}/accept`, null, 200, {
+      name: 'Pemilik Siklus',
+      password: PASSWORD,
+    });
+    expect((acceptedRes.json() as AcceptJson).kind).toBe('owner');
+    const regenAccepted = await expectStatus(
+      'POST',
+      `/api/account-invitations/${accepted.invitation.id}/regenerate`,
+      superToken,
+      409,
+    );
+    expect(regenAccepted.json().error).toContain('sudah diterima');
+    const revokeAccepted = await expectStatus(
+      'POST',
+      `/api/account-invitations/${accepted.invitation.id}/revoke`,
+      superToken,
+      409,
+    );
+    expect(revokeAccepted.json().error).toContain('sudah diterima');
   });
 });

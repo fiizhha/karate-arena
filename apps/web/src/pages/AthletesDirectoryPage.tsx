@@ -4,7 +4,8 @@ import { ArrowLeft, ChevronRight, Search, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDate } from '@karate/core';
 import { api } from '../lib/api';
-import type { Competition } from '../lib/types';
+import { NO_COMPETITION_ACCESS_MESSAGE } from '../lib/labels';
+import type { CompetitionListResponse } from '../lib/types';
 import { EmptyState, Input, LoadingPanel, PageHeader } from '../components/ui';
 import { EventStatusBadge } from '../components/StatusBadge';
 
@@ -12,9 +13,10 @@ export function AthletesDirectoryPage() {
   const [search, setSearch] = useState('');
   const { data, isLoading } = useQuery({
     queryKey: ['competitions'],
-    queryFn: () => api<{ competitions: Competition[] }>('/competitions'),
+    queryFn: () => api<CompetitionListResponse>('/competitions'),
   });
   const competitions = data?.competitions ?? [];
+  const canCreateCompetition = data?.canCreateCompetition ?? false;
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -76,7 +78,9 @@ export function AthletesDirectoryPage() {
           title={competitions.length === 0 ? 'Belum ada kompetisi' : 'Kompetisi tidak ditemukan'}
           description={
             competitions.length === 0
-              ? 'Buat kompetisi terlebih dahulu, lalu tambahkan atau impor atlet.'
+              ? canCreateCompetition
+                ? 'Buat kompetisi terlebih dahulu, lalu tambahkan atau impor atlet.'
+                : NO_COMPETITION_ACCESS_MESSAGE
               : 'Coba kata kunci lain untuk menemukan kompetisi.'
           }
         />

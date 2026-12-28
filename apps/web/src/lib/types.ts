@@ -1,5 +1,9 @@
-/** Global account role. `super_admin` (and legacy `admin`) can manage every competition. */
-export type Role = 'super_admin' | 'admin' | 'user' | 'operator';
+/**
+ * Global account role. `super_admin` (and legacy `admin`) can manage every
+ * competition, `owner` (Pemilik) may create one competition of their own, and
+ * `user` is a competition Admin/panitia who cannot create competitions.
+ */
+export type Role = 'super_admin' | 'admin' | 'owner' | 'user' | 'operator';
 /** Effective role of the signed-in user for one competition. */
 export type CompetitionRole = 'owner' | 'admin' | 'super_admin';
 export type MemberRole = 'owner' | 'admin';
@@ -65,13 +69,39 @@ export interface InvitationCreated {
   path: string;
 }
 
+export interface CompetitionListResponse {
+  competitions: Competition[];
+  /** True when the signed-in account may create a competition right now. */
+  canCreateCompetition: boolean;
+}
+
+/** Account-level invitation that creates (or promotes) an Owner account. */
+export interface AccountInvitation {
+  id: string;
+  email: string;
+  expiresAt: string;
+  createdAt: string;
+  expired: boolean;
+}
+
+export interface AccountInvitationCreated {
+  invitation: AccountInvitation;
+  token: string;
+  path: string;
+}
+
+/**
+ * A public invitation can either join a competition as Admin (`competition`)
+ * or become an Owner who may create one competition (`owner`).
+ */
 export interface InvitationPreview {
-  competitionId: string;
-  competitionName: string;
-  competitionSlug: string;
-  competitionVenue: string | null;
-  competitionCity: string | null;
-  competitionStatus: string;
+  kind: 'competition' | 'owner';
+  competitionId?: string;
+  competitionName?: string;
+  competitionSlug?: string;
+  competitionVenue?: string | null;
+  competitionCity?: string | null;
+  competitionStatus?: string;
   email: string;
   role: string;
   expiresAt: string;
@@ -79,10 +109,11 @@ export interface InvitationPreview {
 }
 
 export interface InvitationAcceptResult {
+  kind: 'competition' | 'owner';
   token: string;
   user: User;
-  competition: { id: string; slug: string; name: string };
-  joined: boolean;
+  competition?: { id: string; slug: string; name: string };
+  joined?: boolean;
 }
 
 export interface EventSummary {

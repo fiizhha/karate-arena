@@ -46,9 +46,11 @@ function formatExpiry(value: string): string {
 }
 
 /**
- * Public invitation landing page (`/undangan/:token`). Lets an invited person
- * create an account or sign in with the invited email, then joins them to the
- * competition as Admin and opens its workspace.
+ * Public invitation landing page (`/undangan/:token`). Handles both kinds of
+ * invitation:
+ * - `competition`: create/sign in and join one competition as Admin.
+ * - `owner`: create/sign in (or promote the existing Admin account) into an
+ *   Owner that may create one competition of their own.
  */
 export function InvitationPage() {
   const { token = '' } = useParams();
@@ -81,7 +83,11 @@ export function InvitationPage() {
       }),
     onSuccess: (result) => {
       adoptSession(result.token, result.user);
-      navigate(`/kompetisi/${result.competition.id}`, { replace: true });
+      if (result.kind === 'owner' || !result.competition) {
+        navigate('/', { replace: true });
+      } else {
+        navigate(`/kompetisi/${result.competition.id}`, { replace: true });
+      }
     },
     onError: (error) => {
       const code = error instanceof ApiError ? error.code : undefined;
@@ -96,6 +102,11 @@ export function InvitationPage() {
   const accountMatches = Boolean(user && email && signedInEmail === email);
   const accountMismatch = Boolean(user && email && signedInEmail !== email);
   const existingAccount = Boolean(preview?.existingAccount);
+  const isOwnerInvite = preview?.kind === 'owner';
+  const inviteNoun = isOwnerInvite ? 'Pemilik' : 'Admin';
+  const acceptLabel = isOwnerInvite ? 'Terima undangan & mulai' : 'Terima undangan & bergabung';
+  const existingAcceptLabel = isOwnerInvite ? 'Masuk & mulai' : 'Masuk & bergabung';
+  const newAccountLabel = isOwnerInvite ? 'Buat akun & mulai' : 'Buat akun & bergabung';
   const errorMessage = formError ?? (acceptMutation.error ? formatApiError(acceptMutation.error) : null);
 
   const onField =
@@ -180,7 +191,7 @@ export function InvitationPage() {
         </div>
         <div className="flex flex-col gap-2 border-t border-line bg-surface-2 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="text-[12px] leading-relaxed text-muted">
-            Minta tautan baru kepada pemilik kompetisi.
+            Minta tautan baru kepada pihak yang mengundang Anda.
           </p>
           <Link to="/login" className={buttonClass('secondary', 'sm')}>
             Ke halaman masuk
@@ -221,7 +232,7 @@ export function InvitationPage() {
           </InlineAlert>
           {errorMessage ? <InlineAlert tone="danger">{errorMessage}</InlineAlert> : null}
           <Button type="submit" size="lg" className="w-full" loading={acceptMutation.isPending}>
-            Terima undangan &amp; bergabung
+            {acceptLabel}
             {!acceptMutation.isPending ? <ArrowRight className="size-4" aria-hidden="true" /> : null}
           </Button>
         </form>
@@ -232,7 +243,9 @@ export function InvitationPage() {
           <div>
             <p className="text-[13px] font-semibold text-fg">Sudah punya akun Tatami Arena?</p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-              Email ini sudah terdaftar. Masukkan password untuk masuk dan bergabung ke kompetisi.
+              {isOwnerInvite
+                ? 'Email ini sudah terdaftar. Masukkan password untuk masuk dan mengaktifkan peran Pemilik di akun Anda.'
+                : 'Email ini sudah terdaftar. Masukkan password untuk masuk dan bergabung ke kompetisi.'}
             </p>
           </div>
           <Field label="Email" htmlFor="invite-email">
@@ -258,7 +271,7 @@ export function InvitationPage() {
           </Field>
           {errorMessage ? <InlineAlert tone="danger">{errorMessage}</InlineAlert> : null}
           <Button type="submit" size="lg" className="w-full" loading={acceptMutation.isPending}>
-            Masuk &amp; bergabung
+            {existingAcceptLabel}
             {!acceptMutation.isPending ? <ArrowRight className="size-4" aria-hidden="true" /> : null}
           </Button>
         </form>
@@ -267,10 +280,13 @@ export function InvitationPage() {
       action = (
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <p className="text-[13px] font-semibold text-fg">Buat akun untuk bergabung</p>
+            <p className="text-[13px] font-semibold text-fg">
+              {isOwnerInvite ? 'Buat akun pemilik' : 'Buat akun untuk bergabung'}
+            </p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-              Email ini belum terdaftar. Tentukan nama dan password — akun langsung aktif dan masuk
-              ke kompetisi.
+              {isOwnerInvite
+                ? 'Email ini belum terdaftar. Tentukan nama dan password — akun langsung aktif sebagai Pemilik dan siap membuat kompetisi pertama Anda.'
+                : 'Email ini belum terdaftar. Tentukan nama dan password — akun langsung aktif dan masuk ke kompetisi.'}
             </p>
           </div>
           <Field label="Nama lengkap" htmlFor="invite-name">
@@ -307,7 +323,7 @@ export function InvitationPage() {
           </Field>
           {errorMessage ? <InlineAlert tone="danger">{errorMessage}</InlineAlert> : null}
           <Button type="submit" size="lg" className="w-full" loading={acceptMutation.isPending}>
-            Buat akun &amp; bergabung
+            {newAccountLabel}
             {!acceptMutation.isPending ? <ArrowRight className="size-4" aria-hidden="true" /> : null}
           </Button>
         </form>
@@ -318,16 +334,29 @@ export function InvitationPage() {
       <Card className="overflow-hidden">
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="blue">Undangan</Badge>
-            <Badge tone="neutral">Admin</Badge>
+            <Badge tone={isOwnerInvite ? 'ink' : 'blue'}>
+              {isOwnerInvite ? 'Undangan pemilik' : 'Undangan'}
+            </Badge>
+            <Badge tone={isOwnerInvite ? 'gold' : 'neutral'}>{inviteNoun}</Badge>
           </div>
           <h2 className="mt-3 break-words font-display text-[30px] font-semibold uppercase leading-[0.98] text-fg">
-            {preview.competitionName}
+            {isOwnerInvite ? 'Pimpin kompetisi Anda sendiri.' : preview.competitionName}
           </h2>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
-            Anda diundang bergabung sebagai{' '}
-            <strong className="font-semibold text-fg">Admin</strong> untuk membantu mengelola
-            kompetisi ini.
+            {isOwnerInvite ? (
+              <>
+                Anda diundang menjadi{' '}
+                <strong className="font-semibold text-fg">Pemilik</strong> di Tatami Arena. Sebagai
+                Pemilik, Anda dapat membuat satu kompetisi lalu mengundang Admin lewat tab Anggota
+                untuk membantu mengelolanya.
+              </>
+            ) : (
+              <>
+                Anda diundang bergabung sebagai{' '}
+                <strong className="font-semibold text-fg">Admin</strong> untuk membantu mengelola
+                kompetisi ini.
+              </>
+            )}
           </p>
 
           <dl className="mt-5 divide-y divide-line border-y border-line text-[12.5px]">
@@ -336,11 +365,13 @@ export function InvitationPage() {
               <dt className="w-[96px] shrink-0 text-muted">Email diundang</dt>
               <dd className="min-w-0 flex-1 break-all font-semibold text-fg">{preview.email}</dd>
             </div>
-            <div className="flex items-start gap-3 py-2.5">
-              <MapPin className="mt-0.5 size-3.5 shrink-0 text-faint" aria-hidden="true" />
-              <dt className="w-[96px] shrink-0 text-muted">Lokasi</dt>
-              <dd className="min-w-0 flex-1 break-words text-fg">{location}</dd>
-            </div>
+            {!isOwnerInvite ? (
+              <div className="flex items-start gap-3 py-2.5">
+                <MapPin className="mt-0.5 size-3.5 shrink-0 text-faint" aria-hidden="true" />
+                <dt className="w-[96px] shrink-0 text-muted">Lokasi</dt>
+                <dd className="min-w-0 flex-1 break-words text-fg">{location}</dd>
+              </div>
+            ) : null}
             <div className="flex items-start gap-3 py-2.5">
               <Clock className="mt-0.5 size-3.5 shrink-0 text-faint" aria-hidden="true" />
               <dt className="w-[96px] shrink-0 text-muted">Berlaku sampai</dt>
@@ -356,8 +387,9 @@ export function InvitationPage() {
     );
   }
 
+  const previewIsOwner = preview?.kind === 'owner';
   const location =
-    preview && [preview.competitionVenue, preview.competitionCity].filter(Boolean).length > 0
+    preview && !previewIsOwner && [preview.competitionVenue, preview.competitionCity].filter(Boolean).length > 0
       ? [preview.competitionVenue, preview.competitionCity].filter(Boolean).join(', ')
       : null;
 
@@ -370,14 +402,20 @@ export function InvitationPage() {
 
         <div className="relative z-10 my-auto max-w-[560px] py-10">
           <p className="font-display text-[12px] font-semibold uppercase tracking-[0.16em] text-aka-bright">
-            Undangan kompetisi
+            {previewIsOwner ? 'Undangan pemilik' : 'Undangan kompetisi'}
           </p>
           <h1 className="display-title mt-3 break-words text-[50px] leading-[0.94] xl:text-[60px]">
-            {preview ? preview.competitionName : 'Bergabung ke arena.'}
+            {preview
+              ? previewIsOwner
+                ? 'Pimpin kompetisi Anda sendiri.'
+                : preview.competitionName
+              : 'Bergabung ke arena.'}
           </h1>
           <p className="mt-5 max-w-md text-[14px] leading-relaxed text-white/70">
             {preview
-              ? 'Anda diundang untuk membantu mengelola kompetisi ini sebagai Admin. Setelah bergabung, Anda dapat mengatur nomor, peserta, bagan, jadwal, perangkat, dan hasil pertandingan.'
+              ? previewIsOwner
+                ? 'Anda diundang menjadi Pemilik di Tatami Arena. Buat satu kompetisi milik Anda, lalu undang Admin untuk membantu operasional turnamen.'
+                : 'Anda diundang untuk membantu mengelola kompetisi ini sebagai Admin. Setelah bergabung, Anda dapat mengatur nomor, peserta, bagan, jadwal, perangkat, dan hasil pertandingan.'
               : 'Tautan undangan ini menghubungkan akun Anda ke satu kompetisi di Tatami Arena.'}
           </p>
           {preview ? (
@@ -390,7 +428,7 @@ export function InvitationPage() {
               ) : null}
               <span className="inline-flex items-center gap-2">
                 <ShieldCheck className="size-3.5 text-jade-bright" aria-hidden="true" />
-                Peran: Admin kompetisi
+                Peran: {previewIsOwner ? 'Pemilik kompetisi' : 'Admin kompetisi'}
               </span>
             </div>
           ) : null}

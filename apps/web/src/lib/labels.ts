@@ -4,6 +4,20 @@ export function disciplineLabel(value: Discipline): string {
   return value === 'kata' ? 'Kata' : 'Kumite';
 }
 
+/** Empty-state copy for signed-in accounts that cannot see or create any competition yet. */
+export const NO_COMPETITION_ACCESS_MESSAGE =
+  'Akun Anda belum terhubung ke kompetisi mana pun. Minta tautan undangan dari pemilik kompetisi.';
+
+/** Label for the global account role shown in the shell and account page. */
+export function accountRoleLabel(user: {
+  isSuperAdmin?: boolean;
+  role?: string | null;
+}): string {
+  if (user.isSuperAdmin || user.role === 'super_admin' || user.role === 'admin') return 'Super admin';
+  if (user.role === 'owner') return 'Pemilik';
+  return 'Panitia';
+}
+
 export function competitionRoleLabel(role: CompetitionRole | string | null | undefined): string {
   if (role === 'owner') return 'Pemilik';
   if (role === 'super_admin') return 'Super admin';

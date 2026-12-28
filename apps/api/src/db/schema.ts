@@ -16,8 +16,9 @@ export const users = pgTable('users', {
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
-  // Global role: 'super_admin' (full access to every competition) or 'user'
-  // (access is granted per competition through competition_members).
+  // Global role: 'super_admin' (full access to every competition), 'owner'
+  // (may create one competition of their own), or 'user' (competition Admin;
+  // access is granted per competition through competition_members).
   role: text('role').notNull().default('user'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -294,10 +295,35 @@ export const competitionInvitations = pgTable(
   }),
 );
 
+/**
+ * Account-level invitations that create (or promote) an Owner account. Unlike
+ * competition_invitations these are not tied to a competition: the invited
+ * person gets the right to create one competition of their own.
+ */
+export const accountInvitations = pgTable(
+  'account_invitations',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    acceptedBy: text('accepted_by').references(() => users.id, { onDelete: 'set null' }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    tokenUnique: uniqueIndex('account_invitations_token_uq').on(table.tokenHash),
+    emailIdx: index('account_invitations_email_idx').on(table.email),
+  }),
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type CompetitionRow = typeof competitions.$inferSelect;
 export type CompetitionMemberRow = typeof competitionMembers.$inferSelect;
 export type CompetitionInvitationRow = typeof competitionInvitations.$inferSelect;
+export type AccountInvitationRow = typeof accountInvitations.$inferSelect;
 export type EventRow = typeof events.$inferSelect;
 export type AthleteRow = typeof athletes.$inferSelect;
 export type ContingentRow = typeof contingents.$inferSelect;

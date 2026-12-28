@@ -20,6 +20,16 @@ const queryClient = new QueryClient({
   },
 });
 
+// Register the app-shell service worker in production builds only so Vite's
+// dev server and HMR stay untouched.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Installability is a progressive enhancement; the app works without it.
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

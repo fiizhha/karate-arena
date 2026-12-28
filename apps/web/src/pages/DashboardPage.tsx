@@ -14,9 +14,12 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, formatApiError } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { NO_COMPETITION_ACCESS_MESSAGE } from '../lib/labels';
 import { useToast } from '../lib/toast';
-import type { Competition } from '../lib/types';
+import type { Competition, CompetitionListResponse } from '../lib/types';
 import { CompetitionCard } from '../components/CompetitionCard';
+import { OwnerInvitationsPanel } from '../components/OwnerInvitationsPanel';
 import {
   Button,
   EmptyState,
@@ -41,6 +44,7 @@ const todayLabel = new Intl.DateTimeFormat('id-ID', {
 export function DashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({
@@ -54,9 +58,13 @@ export function DashboardPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['competitions'],
-    queryFn: () => api<{ competitions: Competition[] }>('/competitions'),
+    queryFn: () => api<CompetitionListResponse>('/competitions'),
   });
   const competitions = data?.competitions ?? [];
+  // Owners may create one competition; Admins cannot create any and super
+  // admins can always create another. The API is the source of truth.
+  const canCreateCompetition = data?.canCreateCompetition ?? false;
+  const isSuperAdmin = Boolean(user?.isSuperAdmin);
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -141,9 +149,11 @@ export function DashboardPage() {
               <Radio className="size-4 text-aka-text" aria-hidden="true" />
               Live publik
             </Link>
-            <Button icon={Plus} onClick={() => setCreateOpen(true)}>
-              Buat kompetisi
-            </Button>
+            {canCreateCompetition ? (
+              <Button icon={Plus} onClick={() => setCreateOpen(true)}>
+                Buat kompetisi
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -154,11 +164,17 @@ export function DashboardPage() {
         <EmptyState
           icon={Trophy}
           title="Belum ada kompetisi"
-          description="Mulai dengan membuat kompetisi, lalu impor peserta dari Google Sheets atau Excel. Bagan bisa langsung diundi setelah data masuk."
+          description={
+            canCreateCompetition
+              ? 'Mulai dengan membuat kompetisi, lalu impor peserta dari Google Sheets atau Excel. Bagan bisa langsung diundi setelah data masuk.'
+              : NO_COMPETITION_ACCESS_MESSAGE
+          }
           action={
-            <Button icon={Plus} onClick={() => setCreateOpen(true)}>
-              Buat kompetisi pertama
-            </Button>
+            canCreateCompetition ? (
+              <Button icon={Plus} onClick={() => setCreateOpen(true)}>
+                Buat kompetisi pertama
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -338,6 +354,9 @@ export function DashboardPage() {
         </>
       )}
 
+      {isSuperAdmin ? <OwnerInvitationsPanel /> : null}
+
+      {canCreateCompetition ? (
       <Modal
         open={createOpen}
         onClose={closeCreate}
@@ -414,6 +433,7 @@ export function DashboardPage() {
           </div>
         </div>
       </Modal>
+      ) : null}
     </div>
   );
 }

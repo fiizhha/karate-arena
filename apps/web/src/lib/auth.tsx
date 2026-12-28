@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, formatApiError, setToken } from './api';
 import type { User } from './types';
 
@@ -15,6 +16,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -53,17 +55,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
+      // Never show the previous account's cached competitions or roles.
+      queryClient.clear();
       setToken(data.token);
       setUser(data.user);
     } catch (error) {
       throw new Error(formatApiError(error));
     }
-  }, []);
+  }, [queryClient]);
 
   const adoptSession = useCallback((token: string, nextUser: User) => {
+    queryClient.clear();
     setToken(token);
     setUser(nextUser);
-  }, []);
+  }, [queryClient]);
 
   const logout = useCallback(async () => {
     try {
@@ -71,9 +76,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore network failures on logout
     }
+    queryClient.clear();
     setToken(null);
     setUser(null);
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo(
     () => ({ user, loading, login, adoptSession, logout, refresh }),

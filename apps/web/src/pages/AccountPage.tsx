@@ -14,6 +14,7 @@ import clsx from 'clsx';
 import { Link } from 'react-router-dom';
 import { api, formatApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { accountRoleLabel } from '../lib/labels';
 import { useToast } from '../lib/toast';
 import {
   Avatar,
@@ -153,7 +154,12 @@ export function AccountPage() {
     }
   };
 
-  const roleLabel = user.isSuperAdmin ? 'Super admin' : 'Panitia';
+  const roleLabel = accountRoleLabel(user);
+  const roleDescription = user.isSuperAdmin
+    ? 'Dapat mengelola semua kompetisi di arena ini dan mengundang Pemilik baru.'
+    : user.role === 'owner'
+      ? 'Pemilik dapat membuat satu kompetisi miliknya sendiri lalu mengundang Admin lewat tab Anggota.'
+      : 'Peran Admin/Pemilik pada kompetisi diatur oleh pemilik kompetisi di tab Anggota.';
   const requirements = [
     { label: 'Minimal 6 karakter', met: form.newPassword.length >= 6 },
     {
@@ -202,11 +208,7 @@ export function AccountPage() {
               <div className="min-w-0 flex-1">
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Peran</dt>
                 <dd className="mt-1 text-[13.5px] font-semibold text-fg">{roleLabel}</dd>
-                <p className="mt-1 text-[12px] leading-relaxed text-muted">
-                  {user.isSuperAdmin
-                    ? 'Dapat mengelola semua kompetisi di arena ini.'
-                    : 'Peran Pemilik atau Admin ditentukan per kompetisi di tab Anggota.'}
-                </p>
+                <p className="mt-1 text-[12px] leading-relaxed text-muted">{roleDescription}</p>
               </div>
             </div>
             <div className="flex items-start gap-3 px-5 py-4 sm:px-6">

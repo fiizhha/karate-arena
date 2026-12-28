@@ -220,4 +220,28 @@ export const DDL: string[] = [
      SELECT 1 FROM competition_members m WHERE m.competition_id = c.id AND m.role = 'owner'
    )
    ON CONFLICT (competition_id, user_id) DO NOTHING`,
+
+  // Account-level invitations: accepting one creates (or promotes) an Owner
+  // account that may create one competition of its own.
+  `CREATE TABLE IF NOT EXISTS account_invitations (
+    id text PRIMARY KEY,
+    email text NOT NULL,
+    token_hash text NOT NULL,
+    created_by text REFERENCES users(id) ON DELETE SET NULL,
+    expires_at timestamptz NOT NULL,
+    accepted_at timestamptz,
+    accepted_by text REFERENCES users(id) ON DELETE SET NULL,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS account_invitations_token_uq ON account_invitations (token_hash)`,
+  `CREATE INDEX IF NOT EXISTS account_invitations_email_idx ON account_invitations (email)`,
+
+  // Backfill: accounts that already own a competition keep the right to create
+  // one after the Owner role is introduced. Idempotent.
+  `UPDATE users SET role = 'owner'
+   WHERE role = 'user'
+     AND EXISTS (
+       SELECT 1 FROM competition_members m WHERE m.user_id = users.id AND m.role = 'owner'
+     )`,
 ];

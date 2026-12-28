@@ -252,6 +252,9 @@ html[data-theme='dark'] {
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    /* Keep the browser's own pull-to-refresh and overscroll glow out of the
+       way; the app provides its own pull-to-refresh gesture. */
+    overscroll-behavior-y: contain;
   }
 
   body {
@@ -266,6 +269,19 @@ html[data-theme='dark'] {
     text-rendering: optimizeLegibility;
     caret-color: var(--t-aka);
     overflow-x: clip;
+    overscroll-behavior-y: contain;
+    /* App-like chrome: UI labels are not selectable, but text the user types
+       or edits stays selectable. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   h1,

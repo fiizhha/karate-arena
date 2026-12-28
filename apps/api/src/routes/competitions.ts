@@ -18,7 +18,7 @@ import {
   requireEntryAccess,
   requireEventAccess,
 } from '../lib/access';
-import { badRequest, conflict, notFound, unauthorized } from '../lib/http';
+import { badRequest, conflict, forbidden, notFound, unauthorized } from '../lib/http';
 import { newId } from '../lib/ids';
 import { emitCompetition, emitEvent } from '../realtime';
 import { placeEventOnTatami } from '../lib/schedule-service';
@@ -133,6 +133,7 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
           myRole: 'super_admin' as const,
           canManage: true,
         })),
+        canCreateCompetition: true,
       };
     }
 
@@ -147,12 +148,15 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
         ),
       )
       .orderBy(desc(competitions.createdAt));
+    const ownsCompetition = rows.some((row) => row.memberRole === 'owner');
     return {
       competitions: rows.map(({ memberRole, ...row }) => ({
         ...row,
         myRole: memberRole === 'owner' ? ('owner' as const) : ('admin' as const),
         canManage: memberRole === 'owner',
       })),
+      // Owners may create one competition; Admins (global role 'user') may not.
+      canCreateCompetition: account.role === 'owner' && !ownsCompetition,
     };
   });
 
@@ -165,9 +169,28 @@ export async function competitionRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(users.id, request.user.sub))
       .limit(1);
     if (!account) unauthorized();
+    const superAdmin = isSuperAdminRole(account.role);
+    if (!superAdmin && account.role !== 'owner') {
+      forbidden('Hanya Pemilik dan Super admin yang dapat membuat kompetisi.');
+    }
     const id = newId();
     const slug = await uniqueSlug(body.name);
     const row = await db.transaction(async (tx) => {
+      if (!superAdmin) {
+        // Serialize creation per Owner so concurrent requests cannot both pass
+        // the one-competition limit. Super admins are exempt.
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, account.id)).for('update');
+        const [owned] = await tx
+          .select({ competitionId: competitionMembers.competitionId })
+          .from(competitionMembers)
+          .where(
+            and(eq(competitionMembers.userId, account.id), eq(competitionMembers.role, 'owner')),
+          )
+          .limit(1);
+        if (owned) {
+          conflict('Setiap pemilik hanya dapat memiliki satu kompetisi.');
+        }
+      }
       const [created] = await tx
         .insert(competitions)
         .values({
