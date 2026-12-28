@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { ensureSchema } from './db';
 import { buildServer } from './server';
 
 type ServerPromise = ReturnType<typeof buildServer>;
@@ -21,6 +22,28 @@ export default async function handler(
   if (url.searchParams.has('path')) {
     url.searchParams.delete('path');
     request.url = `${url.pathname}${url.search}`;
+  }
+
+  // TEMP: one-off production schema sync; reverted in the next commit.
+  if (url.pathname.endsWith('/__schema-sync')) {
+    if (request.headers['x-schema-sync'] !== 's2H9vQ4mX7pL1zR8tK5wB3nF6cJ0dY') {
+      response.statusCode = 404;
+      response.end();
+      return;
+    }
+    try {
+      await ensureSchema();
+      response.statusCode = 200;
+      response.setHeader('content-type', 'application/json');
+      response.end('{"ok":true}');
+    } catch (error) {
+      response.statusCode = 500;
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify({ ok: false, error: error instanceof Error ? error.message : 'unknown' }),
+      );
+    }
+    return;
   }
 
   if (!cached) cached = buildServer();
