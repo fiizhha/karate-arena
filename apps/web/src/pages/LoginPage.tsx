@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Brand } from '../components/Brand';
 import { Button, Field, InlineAlert, Input } from '../components/ui';
@@ -91,9 +91,9 @@ export function LoginPage() {
 
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5">
           <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">Tatami Arena © 2026</p>
-          <Link to="/live" className="text-[12px] font-semibold text-white/70 transition-colors hover:text-white">
+          <a href="/live/" className="text-[12px] font-semibold text-white/70 transition-colors hover:text-white">
             Buka halaman live publik →
-          </Link>
+          </a>
         </div>
       </section>
 
@@ -101,12 +101,12 @@ export function LoginPage() {
         <div className="w-full max-w-[420px]">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-3 lg:hidden">
             <Brand tone="dark" />
-            <Link
-              to="/live"
+            <a
+              href="/live/"
               className="inline-flex min-h-10 items-center px-2 text-[12px] font-semibold text-muted transition-colors hover:text-fg"
             >
               Live publik
-            </Link>
+            </a>
           </div>
 
           <div className="mb-5">
@@ -170,9 +170,9 @@ export function LoginPage() {
           </form>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[12px] text-muted">
-            <Link to="/live" className="inline-flex min-h-10 items-center font-semibold text-fg transition-colors hover:text-aka-text">
+            <a href="/live/" className="inline-flex min-h-10 items-center font-semibold text-fg transition-colors hover:text-aka-text">
               Lihat halaman live →
-            </Link>
+            </a>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="size-3.5 text-jade-text" aria-hidden="true" />
               Sesi aman

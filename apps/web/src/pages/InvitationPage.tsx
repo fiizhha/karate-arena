@@ -436,12 +436,12 @@ export function InvitationPage() {
 
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5">
           <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">Tatami Arena © 2026</p>
-          <Link
-            to="/live"
+          <a
+            href="/live/"
             className="text-[12px] font-semibold text-white/70 transition-colors hover:text-white"
           >
             Buka halaman live publik →
-          </Link>
+          </a>
         </div>
       </section>
 
@@ -449,12 +449,12 @@ export function InvitationPage() {
         <div className="w-full max-w-[460px]">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-3 lg:hidden">
             <Brand tone="dark" />
-            <Link
-              to="/live"
+            <a
+              href="/live/"
               className="inline-flex min-h-10 items-center px-2 text-[12px] font-semibold text-muted transition-colors hover:text-fg"
             >
               Live publik
-            </Link>
+            </a>
           </div>
 
           {body}

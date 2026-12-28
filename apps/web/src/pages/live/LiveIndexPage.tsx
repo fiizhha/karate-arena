@@ -1,20 +1,11 @@
+import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowRight,
-  CalendarDays,
-  MapPin,
-  Moon,
-  Radio,
-  Sun,
-  Trophy,
-} from 'lucide-react';
+import { ArrowRight, CalendarDays, MapPin, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDate } from '@karate/core';
 import { api } from '../../lib/api';
-import { toggleTheme, useTheme } from '../../lib/theme';
 import type { PublicCompetition } from '../../lib/types';
 import { Brand } from '../../components/Brand';
-import { BottomNav, BottomNavItem } from '../../components/BottomNav';
 import { PullToRefresh } from '../../components/PullToRefresh';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { Badge, EmptyState, LoadingPanel } from '../../components/ui';
@@ -27,7 +18,6 @@ function statusLabel(status: string): string {
 
 export function LiveIndexPage() {
   const queryClient = useQueryClient();
-  const theme = useTheme();
   const { data, isLoading } = useQuery({
     queryKey: ['public-competitions'],
     queryFn: () => api<{ competitions: PublicCompetition[] }>('/public/competitions'),
@@ -38,15 +28,19 @@ export function LiveIndexPage() {
   const totalEvents = competitions.reduce((sum, competition) => sum + competition.eventCount, 0);
   const totalAthletes = competitions.reduce((sum, competition) => sum + competition.athleteCount, 0);
 
+  useEffect(() => {
+    document.title = 'Live — Tatami Arena';
+  }, []);
+
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="flex min-h-dvh flex-col bg-canvas">
       <PullToRefresh onRefresh={() => queryClient.refetchQueries({ type: 'active' })} />
       <header
         className="border-b border-white/10 bg-ink text-white"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/live" aria-label="Tatami Arena" className="rounded-[4px] focus-visible:outline-white">
+          <Link to="/live/" aria-label="Tatami Arena" className="rounded-[4px] focus-visible:outline-white">
             <Brand compact />
           </Link>
           <div className="flex items-center gap-3">
@@ -197,25 +191,6 @@ export function LiveIndexPage() {
           <span>Papan skor & manajemen turnamen karate</span>
         </div>
       </footer>
-
-      <BottomNav label="Navigasi live" className="md:hidden">
-        <BottomNavItem to="/live" icon={Radio} label="Live" active ariaCurrent="page" />
-        <BottomNavItem
-          icon={Trophy}
-          label="Turnamen"
-          onClick={() =>
-            document
-              .getElementById('daftar-turnamen')
-              ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-        />
-        <BottomNavItem
-          icon={theme === 'dark' ? Sun : Moon}
-          label={theme === 'dark' ? 'Terang' : 'Gelap'}
-          onClick={toggleTheme}
-          ariaLabel={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
-        />
-      </BottomNav>
     </div>
   );
 }

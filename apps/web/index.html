@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0d1218" />
-    <meta name="application-name" content="Tatami Arena" />
+    <meta name="application-name" content="Tatami Admin" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Tatami Arena" />
+    <meta name="apple-mobile-web-app-title" content="Tatami Admin" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
     <script>
@@ -22,17 +22,52 @@
     </script>
     <meta
       name="description"
-      content="Tatami Arena — undian bagan, papan skor, dan hasil live turnamen karate."
+      content="Tatami Arena Admin — undian bagan, peserta, jadwal, dan hasil turnamen karate."
     />
-    <title>Tatami Arena — Turnamen Karate</title>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/icon-192x192.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192x192.png" />
+    <title>Tatami Arena Admin — Turnamen Karate</title>
+    <link id="app-manifest" rel="manifest" href="/manifest.webmanifest" />
+    <link id="app-touch-icon" rel="apple-touch-icon" href="/icon-192x192.png" />
+    <link id="app-icon" rel="icon" type="image/png" sizes="192x192" href="/icon-192x192.png" />
     <link
       rel="icon"
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%230d1218'/%3E%3Cpath d='M9 9h12v12H9z' fill='%23d93a2b'/%3E%3Cpath d='M27 9h12v12H27z' fill='%23f2ede2'/%3E%3Cpath d='M9 27h12v12H9z' fill='%23f2ede2'/%3E%3Cpath d='M27 27h12v12H27z' fill='%232d55c8'/%3E%3C/svg%3E"
     />
+    <script>
+      // The public live pages are their own installable PWA: point them at the
+      // live manifest, icons, and iOS labels before the app bundle loads.
+      (function () {
+        var path = window.location.pathname;
+        var isLive = path === '/live' || path.indexOf('/live/') === 0;
+        if (!isLive) return;
+        if (path === '/live') {
+          try {
+            window.history.replaceState(
+              window.history.state,
+              '',
+              '/live/' + window.location.search + window.location.hash,
+            );
+          } catch (error) {
+            // Keep the current URL if the history API is unavailable.
+          }
+        }
+        document.documentElement.dataset.app = 'live';
+        document.getElementById('app-manifest').setAttribute('href', '/live/manifest.webmanifest');
+        document.getElementById('app-touch-icon').setAttribute('href', '/live/icon-192x192.png');
+        document.getElementById('app-icon').setAttribute('href', '/live/icon-192x192.png');
+        var setMeta = function (name, content) {
+          var meta = document.querySelector('meta[name="' + name + '"]');
+          if (meta) meta.setAttribute('content', content);
+        };
+        setMeta('application-name', 'Tatami Live');
+        setMeta('apple-mobile-web-app-title', 'Tatami Live');
+        setMeta(
+          'description',
+          'Tatami Arena Live — bagan, jadwal, skor, dan hasil live turnamen karate.',
+        );
+        document.title = 'Live — Tatami Arena';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

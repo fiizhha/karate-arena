@@ -1,17 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronRight,
   KeyRound,
   LayoutDashboard,
-  LogOut,
-  Menu,
   Trophy,
+  UserRound,
   Users,
-  X,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { NO_COMPETITION_ACCESS_MESSAGE, accountRoleLabel } from '../lib/labels';
@@ -39,9 +37,8 @@ function sectionLabel(pathname: string): string {
   return 'Ruang kerja';
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+function SidebarContent() {
+  const { user } = useAuth();
   const { data } = useQuery({
     queryKey: ['competitions'],
     queryFn: () => api<CompetitionListResponse>('/competitions'),
@@ -55,7 +52,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex min-h-16 shrink-0 items-center border-b border-white/10 px-5 py-4">
         <Link
           to="/"
-          onClick={onNavigate}
           aria-label="Tatami Arena"
           className="rounded-[4px] focus-visible:outline-white"
         >
@@ -75,7 +71,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                onClick={onNavigate}
                 className={({ isActive }) =>
                   clsx(
                     'group flex min-h-11 items-center gap-3 rounded-[4px] px-3 text-[13px] font-semibold transition-colors duration-150',
@@ -122,7 +117,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 <Link
                   key={competition.id}
                   to={`/kompetisi/${competition.id}`}
-                  onClick={onNavigate}
                   className="group block px-3 py-2.5 text-white/70 transition-colors duration-150 hover:bg-white/[0.04] hover:text-white"
                 >
                   <span className="block break-words text-[12px] font-semibold leading-snug">
@@ -137,7 +131,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </div>
             <Link
               to="/kompetisi"
-              onClick={onNavigate}
               className="mt-1.5 inline-flex min-h-9 items-center gap-1.5 rounded-[4px] px-3 text-[12px] font-semibold text-white/55 transition-colors hover:text-white"
             >
               Semua kompetisi <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -151,7 +144,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div className="flex items-center gap-1.5">
             <Link
               to="/akun"
-              onClick={onNavigate}
               className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[4px] px-2 py-2 transition-colors hover:bg-white/[0.05]"
             >
               <Avatar name={user.name} size="sm" />
@@ -166,24 +158,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </Link>
             <Link
               to="/akun"
-              onClick={onNavigate}
               className="grid size-10 shrink-0 place-items-center rounded-[4px] text-white/55 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Ganti password"
               title="Ganti password"
             >
               <KeyRound className="size-4" aria-hidden="true" />
             </Link>
-            <button
-              type="button"
-              onClick={() => {
-                void logout().then(() => navigate('/login'));
-              }}
-              className="grid size-10 shrink-0 place-items-center rounded-[4px] text-white/55 transition-colors hover:bg-white/10 hover:text-white"
-              aria-label="Keluar"
-              title="Keluar"
-            >
-              <LogOut className="size-4" aria-hidden="true" />
-            </button>
           </div>
         ) : null}
       </div>
@@ -192,94 +172,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function AppShell() {
-  const [drawerMounted, setDrawerMounted] = useState(false);
-  const [drawerState, setDrawerState] = useState<'open' | 'closing'>('closing');
-  const closeTimer = useRef<number | null>(null);
-  const drawerRef = useRef<HTMLElement>(null);
-  const drawerCloseRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const section = sectionLabel(location.pathname);
-  const refreshWorkspace = useCallback(
-    async () => {
-      await queryClient.refetchQueries({ type: 'active' });
-    },
-    [queryClient],
-  );
+  const refreshWorkspace = useCallback(async () => {
+    await queryClient.refetchQueries({ type: 'active' });
+  }, [queryClient]);
   const isNavActive = (to: string, end?: boolean) =>
     end
       ? location.pathname === to
       : location.pathname === to || location.pathname.startsWith(`${to}/`);
-
-  const openDrawer = () => {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    setDrawerMounted(true);
-    setDrawerState('closing');
-    requestAnimationFrame(() => requestAnimationFrame(() => setDrawerState('open')));
-  };
-
-  const closeDrawer = () => {
-    setDrawerState('closing');
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setDrawerMounted(false), 200);
-  };
-
-  useEffect(
-    () => () => {
-      if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!drawerMounted) return;
-    closeDrawer();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (!drawerMounted || drawerState !== 'open') return;
-    const previousOverflow = document.body.style.overflow;
-    const previousActive = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    document.body.style.overflow = 'hidden';
-    window.setTimeout(() => drawerCloseRef.current?.focus({ preventScroll: true }), 0);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeDrawer();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const panel = drawerRef.current;
-      if (!panel) return;
-      const nodes = Array.from(
-        panel.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((node) => node.offsetParent !== null);
-      if (nodes.length === 0) {
-        event.preventDefault();
-        return;
-      }
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || !panel.contains(active))) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-      previousActive?.focus({ preventScroll: true });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawerMounted, drawerState]);
 
   return (
     <div className="min-h-dvh bg-canvas">
@@ -295,41 +198,6 @@ export function AppShell() {
         <SidebarContent />
       </aside>
 
-      {drawerMounted ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className={clsx(
-              'absolute inset-0 bg-ink/65 transition-opacity duration-200 ease-out',
-              drawerState === 'open' ? 'opacity-100' : 'opacity-0',
-            )}
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-          <aside
-            ref={drawerRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigasi utama"
-            data-state={drawerState}
-            className={clsx(
-              'absolute inset-y-0 left-0 w-[min(88vw,300px)] bg-ink shadow-2xl transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
-              drawerState === 'open' ? 'translate-x-0' : '-translate-x-full',
-            )}
-          >
-            <button
-              ref={drawerCloseRef}
-              type="button"
-              onClick={closeDrawer}
-              className="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-[4px] text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-              aria-label="Tutup menu"
-            >
-              <X className="size-5" aria-hidden="true" />
-            </button>
-            <SidebarContent onNavigate={closeDrawer} />
-          </aside>
-        </div>
-      ) : null}
-
       <BottomNav label="Navigasi bawah" className="lg:hidden">
         {NAV.map((item) => {
           const Icon = item.icon;
@@ -344,12 +212,10 @@ export function AppShell() {
           );
         })}
         <BottomNavItem
-          icon={Menu}
-          label="Menu"
-          onClick={openDrawer}
-          ariaLabel="Buka menu"
-          ariaHaspopup="dialog"
-          ariaExpanded={drawerMounted && drawerState === 'open'}
+          to="/akun"
+          icon={UserRound}
+          label="Akun"
+          active={isNavActive('/akun')}
         />
       </BottomNav>
 
@@ -358,16 +224,6 @@ export function AppShell() {
           className="sticky top-0 z-30 flex min-h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-line bg-canvas px-4 pb-0 sm:px-6 lg:px-8"
           style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         >
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="icon-button lg:hidden"
-            aria-label="Buka menu"
-            aria-haspopup="dialog"
-          >
-            <Menu className="size-5" aria-hidden="true" />
-          </button>
-
           <div className="flex min-w-0 items-center gap-2 leading-none">
             <span className="hidden text-[12px] text-muted sm:inline">Ruang kerja</span>
             <span className="hidden text-[12px] text-faint sm:inline" aria-hidden="true">
@@ -395,7 +251,7 @@ export function AppShell() {
 
         <main
           id="main-content"
-          className="mx-auto w-full max-w-[1480px] px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom)+1.5rem)] pt-6 sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto w-full max-w-[1480px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:px-8 lg:py-8"
         >
           <div key={location.pathname} className="page-enter">
             <Outlet />

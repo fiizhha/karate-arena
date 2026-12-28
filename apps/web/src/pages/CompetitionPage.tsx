@@ -1030,12 +1030,12 @@ export function CompetitionPage() {
                     <Copy className="size-3.5" aria-hidden="true" />
                   </button>
                 </div>
-                <Link
-                  to={`/live/${competition.slug}`}
+                <a
+                  href={`/live/${competition.slug}`}
                   className={buttonClass('secondary', 'md', 'mt-3 w-full border-transparent bg-paper text-ink hover:border-transparent hover:bg-paper/90')}
                 >
                   Buka halaman live <ArrowUpRight className="size-4" aria-hidden="true" />
-                </Link>
+                </a>
               </section>
 
               <Card className="p-5 sm:p-6">
@@ -2380,9 +2380,9 @@ export function CompetitionPage() {
                   <Copy className="size-3.5" aria-hidden="true" />
                 </button>
               </div>
-              <Link to={`/live/${competition.slug}`} className={buttonClass('secondary', 'md', 'mt-3 w-full')}>
+              <a href={`/live/${competition.slug}`} className={buttonClass('secondary', 'md', 'mt-3 w-full')}>
                 Buka halaman live <ArrowUpRight className="size-4" aria-hidden="true" />
-              </Link>
+              </a>
             </Card>
 
             <Card className="p-5 sm:p-6">

@@ -18,9 +18,9 @@ export function NotFoundPage() {
               <Link to="/" className={buttonClass('primary', 'md')}>
                 <ArrowLeft className="size-4" aria-hidden="true" /> Dashboard
               </Link>
-              <Link to="/live" className={buttonClass('secondary', 'md')}>
+              <a href="/live/" className={buttonClass('secondary', 'md')}>
                 Halaman live
-              </Link>
+              </a>
             </>
           }
         />

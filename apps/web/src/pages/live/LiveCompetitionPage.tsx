@@ -459,7 +459,7 @@ export function LiveCompetitionPage() {
             title="Turnamen tidak ditemukan"
             description={formatApiError(mainQuery.error)}
             action={
-              <Link to="/live" className={buttonClass('secondary')}>
+              <Link to="/live/" className={buttonClass('secondary')}>
                 <ArrowLeft className="size-4" aria-hidden="true" /> Semua turnamen
               </Link>
             }
@@ -470,14 +470,14 @@ export function LiveCompetitionPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="flex min-h-dvh flex-col bg-canvas pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-0">
       <PullToRefresh onRefresh={() => queryClient.refetchQueries({ type: 'active' })} />
       <header
         className="sticky top-0 z-40 border-b border-white/10 bg-ink text-white"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/live" aria-label="Tatami Arena" className="shrink-0 rounded-[4px]">
+          <Link to="/live/" aria-label="Tatami Arena" className="shrink-0 rounded-[4px]">
             <Brand compact />
           </Link>
           <nav
@@ -1384,7 +1384,6 @@ export function LiveCompetitionPage() {
             icon={item.icon}
             label={item.label}
             active={tab === item.value}
-            ariaCurrent="page"
             onClick={() => setTab(item.value)}
           />
         ))}

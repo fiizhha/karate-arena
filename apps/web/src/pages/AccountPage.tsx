@@ -6,12 +6,13 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  LogOut,
   Mail,
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, formatApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { accountRoleLabel } from '../lib/labels';
@@ -91,7 +92,8 @@ function Requirement({ met, children }: { met: boolean; children: string }) {
 }
 
 export function AccountPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [form, setForm] = useState({
     currentPassword: '',
@@ -100,6 +102,7 @@ export function AccountPage() {
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     document.title = 'Akun & Password — Tatami Arena';
@@ -154,6 +157,16 @@ export function AccountPage() {
     }
   };
 
+  const onLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
   const roleLabel = accountRoleLabel(user);
   const roleDescription = user.isSuperAdmin
     ? 'Dapat mengelola semua kompetisi di arena ini dan mengundang Pemilik baru.'
@@ -185,50 +198,78 @@ export function AccountPage() {
       />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
-        <Card className="overflow-hidden p-0">
-          <div className="flex items-center gap-4 p-5 sm:p-6">
-            <Avatar name={user.name} size="lg" />
-            <div className="min-w-0 flex-1">
-              <h2 className="break-words font-display text-[25px] font-semibold uppercase leading-[1.04] text-fg">
-                {user.name}
-              </h2>
+        <div className="space-y-5">
+          <Card className="overflow-hidden p-0">
+            <div className="flex items-center gap-4 p-5 sm:p-6">
+              <Avatar name={user.name} size="lg" />
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-display text-[25px] font-semibold uppercase leading-[1.04] text-fg">
+                  {user.name}
+                </h2>
+              </div>
             </div>
-          </div>
 
-          <dl className="border-t border-line">
-            <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
-              <Mail className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Email</dt>
-                <dd className="mt-1 break-all text-[13.5px] font-semibold text-fg">{user.email}</dd>
+            <dl className="border-t border-line">
+              <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
+                <Mail className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Email</dt>
+                  <dd className="mt-1 break-all text-[13.5px] font-semibold text-fg">{user.email}</dd>
+                </div>
               </div>
-            </div>
-            <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
-              <UserRound className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Peran</dt>
-                <dd className="mt-1 text-[13.5px] font-semibold text-fg">{roleLabel}</dd>
-                <p className="mt-1 text-[12px] leading-relaxed text-muted">{roleDescription}</p>
+              <div className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
+                <UserRound className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Peran</dt>
+                  <dd className="mt-1 text-[13.5px] font-semibold text-fg">{roleLabel}</dd>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted">{roleDescription}</p>
+                </div>
               </div>
-            </div>
-            <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-jade-text" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Status sesi</dt>
-                <dd className="mt-1 flex items-center gap-2 text-[13.5px] font-semibold text-jade-text">
-                  <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" />
-                  Aktif
-                </dd>
+              <div className="flex items-start gap-3 px-5 py-4 sm:px-6">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-jade-text" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Status sesi</dt>
+                  <dd className="mt-1 flex items-center gap-2 text-[13.5px] font-semibold text-jade-text">
+                    <span className="size-1.5 rounded-full bg-jade" aria-hidden="true" />
+                    Aktif
+                  </dd>
+                </div>
               </div>
-            </div>
-          </dl>
+            </dl>
 
-          <div className="border-t border-line bg-surface-2 px-5 py-4 sm:px-6">
-            <p className="text-[12.5px] leading-relaxed text-muted">
-              Password disimpan sebagai hash bcrypt dan tidak bisa dilihat kembali dari database.
-            </p>
-          </div>
-        </Card>
+            <div className="border-t border-line bg-surface-2 px-5 py-4 sm:px-6">
+              <p className="text-[12.5px] leading-relaxed text-muted">
+                Password disimpan sebagai hash bcrypt dan tidak bisa dilihat kembali dari database.
+              </p>
+            </div>
+          </Card>
+
+          <Card className="p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-[4px] border border-line bg-surface-2 text-muted">
+                <LogOut className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-[22px] font-semibold uppercase leading-none text-fg">
+                  Keluar dari akun
+                </h2>
+                <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                  Akhiri sesi di perangkat ini. Untuk masuk kembali, gunakan email dan password
+                  akun Anda.
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="danger"
+              icon={LogOut}
+              loading={loggingOut}
+              onClick={() => void onLogout()}
+              className="mt-4 w-full sm:w-auto"
+            >
+              Keluar dari akun
+            </Button>
+          </Card>
+        </div>
 
         <Card className="p-5 sm:p-6">
           <div className="border-b border-line pb-4">

@@ -110,24 +110,29 @@ export function DashboardPage() {
           title: 'Impor peserta',
           text: 'Tarik data dari Google Sheets, XLSX, atau CSV.',
           to: `/kompetisi/${featured.id}/import`,
+          external: false,
         },
         {
           icon: LayoutGrid,
           title: 'Undi bagan',
           text: 'Bye ke unggulan dan kontingen dipisah otomatis.',
           to: `/kompetisi/${featured.id}`,
+          external: false,
         },
         {
           icon: MonitorPlay,
           title: 'Jalankan desktop',
           text: 'Pasangkan perangkat tatami, lalu mulai scoring.',
           to: `/kompetisi/${featured.id}?tab=perangkat`,
+          external: false,
         },
         {
           icon: Radio,
           title: 'Bagikan live page',
           text: 'Penonton melihat bagan dan hasil secara langsung.',
-          to: '/live',
+          // Full navigation: the public live pages are a separate installable PWA.
+          to: '/live/',
+          external: true,
         },
       ]
     : [];
@@ -145,10 +150,10 @@ export function DashboardPage() {
         description="Kelola peserta, undian, bagan, dan hasil turnamen dari satu ruang kerja. Semua perubahan langsung tampil di halaman live."
         actions={
           <>
-            <Link to="/live" className={buttonClass('secondary', 'md')}>
+            <a href="/live/" className={buttonClass('secondary', 'md')}>
               <Radio className="size-4 text-aka-text" aria-hidden="true" />
               Live publik
-            </Link>
+            </a>
             {canCreateCompetition ? (
               <Button icon={Plus} onClick={() => setCreateOpen(true)}>
                 Buat kompetisi
@@ -326,12 +331,10 @@ export function DashboardPage() {
               <div className="card-surface mt-4 overflow-hidden">
                 {workflow.map((step) => {
                   const Icon = step.icon;
-                  return (
-                    <Link
-                      key={step.title}
-                      to={step.to}
-                      className="group flex items-center gap-3.5 border-b border-line px-4 py-3.5 transition-colors last:border-b-0 hover:bg-surface-2 sm:px-5"
-                    >
+                  const rowClass =
+                    'group flex items-center gap-3.5 border-b border-line px-4 py-3.5 transition-colors last:border-b-0 hover:bg-surface-2 sm:px-5';
+                  const body = (
+                    <>
                       <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-semibold leading-snug text-fg">
@@ -345,6 +348,15 @@ export function DashboardPage() {
                         className="size-4 shrink-0 text-faint transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-fg"
                         aria-hidden="true"
                       />
+                    </>
+                  );
+                  return step.external ? (
+                    <a key={step.title} href={step.to} className={rowClass}>
+                      {body}
+                    </a>
+                  ) : (
+                    <Link key={step.title} to={step.to} className={rowClass}>
+                      {body}
                     </Link>
                   );
                 })}

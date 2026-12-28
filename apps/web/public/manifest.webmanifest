@@ -1,7 +1,8 @@
 {
-  "name": "Tatami Arena — Turnamen Karate",
-  "short_name": "Tatami Arena",
-  "description": "Undian bagan, papan skor, dan hasil live turnamen karate.",
+  "id": "/",
+  "name": "Tatami Arena Admin",
+  "short_name": "Tatami Admin",
+  "description": "Ruang kerja panitia: undian bagan, peserta, jadwal, dan hasil turnamen karate.",
   "lang": "id",
   "dir": "ltr",
   "start_url": "/",
@@ -10,7 +11,7 @@
   "orientation": "portrait",
   "theme_color": "#0d1218",
   "background_color": "#f1eadc",
-  "categories": ["sports", "productivity"],
+  "categories": ["productivity", "sports"],
   "icons": [
     {
       "src": "/icon-192x192.png",

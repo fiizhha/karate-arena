@@ -1,10 +1,11 @@
 /*
- * Tatami Arena service worker.
- * App-shell caching only: API calls, WebSockets and non-GET requests always go
- * straight to the network. Pages use network-first with a cached shell
- * fallback so the installed app still opens when offline.
+ * Tatami Arena Admin service worker (scope: /).
+ * App-shell caching only: API calls, WebSockets, non-GET requests, and every
+ * public live path (/live, /live/*) always go straight to the network. Live
+ * pages have their own manifest, icons, and service worker under /live/.
+ * Pages use network-first with the cached admin shell as the offline fallback.
  */
-const CACHE_NAME = 'tatami-arena-v0.2.1';
+const CACHE_NAME = 'tatami-admin-v0.2.1';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon-192x192.png', '/icon-512x512.png'];
 const STATIC_PATH = /^\/(assets\/|icon-\d+x\d+\.png$|manifest\.webmanifest$)/;
 
@@ -22,7 +23,17 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter(
+              (key) =>
+                (key.startsWith('tatami-admin-') && key !== CACHE_NAME) ||
+                key.startsWith('tatami-arena-'),
+            )
+            .map((key) => caches.delete(key)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -70,7 +81,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // API, auth, realtime sockets and the service worker itself stay network-only.
+  // The public live PWA is handled by /live/sw.js, never by the admin worker.
+  if (url.pathname === '/live' || url.pathname.startsWith('/live/')) return;
+  // API, auth, realtime sockets and service workers stay network-only.
   if (
     url.pathname.startsWith('/api') ||
     url.pathname.startsWith('/socket.io') ||

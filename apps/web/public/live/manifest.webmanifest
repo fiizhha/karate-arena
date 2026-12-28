@@ -1,0 +1,29 @@
+{
+  "id": "/live/",
+  "name": "Tatami Arena Live",
+  "short_name": "Tatami Live",
+  "description": "Bagan, jadwal, skor, dan hasil live turnamen karate untuk penonton.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "/live/",
+  "scope": "/live/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0d1218",
+  "background_color": "#0d1218",
+  "categories": ["sports", "entertainment"],
+  "icons": [
+    {
+      "src": "/live/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/live/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
