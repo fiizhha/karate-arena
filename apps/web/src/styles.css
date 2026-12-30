@@ -715,41 +715,22 @@ html[data-theme='dark'] {
     color: var(--t-text);
   }
 
-  /* ---------- Scroll-snap strips ---------- */
-  .snap-row {
-    @apply flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1;
+  /* ---------- Scroll-snap banner ---------- */
+  .snap-banner {
+    @apply flex snap-x snap-mandatory overflow-x-auto;
     scrollbar-width: none;
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
   }
-  .snap-row::-webkit-scrollbar {
+  .snap-banner::-webkit-scrollbar {
     display: none;
   }
-  /* Card widths live here so every strip shares the same rhythm and the
-     peeking next card signals that the row scrolls. */
-  .snap-row > * {
+  /* Each slide fills the track so one swipe moves exactly one banner slide. */
+  .snap-banner > * {
     @apply snap-start;
-    flex: 0 0 auto;
-    width: min(82%, 320px);
-  }
-  .snap-row[data-single='true'] > * {
-    width: 100%;
-  }
-  @media (min-width: 640px) {
-    .snap-row > * {
-      width: 320px;
-    }
-    .snap-row[data-single='true'] > * {
-      width: min(100%, 420px);
-    }
-  }
-  @media (min-width: 1280px) {
-    .snap-row > * {
-      width: 340px;
-    }
-    .snap-row[data-single='true'] > * {
-      width: min(100%, 420px);
-    }
+    flex: 0 0 100%;
+    min-width: 0;
+    scroll-snap-stop: always;
   }
 
   /* ---------- Modal ---------- */
