@@ -15,14 +15,17 @@ export interface SnapBannerSlide {
   id: string;
   /** Short slide name used by the dots, arrows, and slide label. */
   title: string;
+  /** Optional classes on the slide wrapper, e.g. a minimum height. */
+  className?: string;
   content: ReactNode;
 }
 
 /**
  * Full-width banner carousel: one slide per view with horizontal scroll-snap.
  * Touch users swipe slide by slide; dots jump directly and desktop users get
- * previous/next controls. Arrow keys move between slides while the track has
- * focus. A single slide renders as a plain banner without carousel controls.
+ * previous/next controls. Arrow keys move between slides while the track
+ * itself has focus (a slide can host its own keyboard-scrollable content).
+ * A single slide renders as a plain banner without carousel controls.
  */
 export function SnapBanner({
   label,
@@ -96,6 +99,9 @@ export function SnapBanner({
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Only steer slides when the track itself is focused; arrow keys inside a
+    // slide (e.g. a scrollable list) belong to that content.
+    if (event.target !== event.currentTarget) return;
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
       goTo(activeRef.current - 1);
@@ -131,7 +137,7 @@ export function SnapBanner({
             role="group"
             aria-roledescription="slide"
             aria-label={`${index + 1} dari ${count}: ${slide.title}`}
-            className="min-w-0"
+            className={clsx('min-w-0', slide.className)}
           >
             {slide.content}
           </div>
