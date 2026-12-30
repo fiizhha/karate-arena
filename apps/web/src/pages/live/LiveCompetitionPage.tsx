@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
   ArrowLeft,
   CalendarDays,
   CalendarClock,
+  Check,
   CheckCircle2,
   ChevronDown,
   CircleDot,
@@ -13,8 +14,12 @@ import {
   MapPin,
   Medal as MedalIcon,
   Radio,
+  Search,
+  SearchX,
+  SlidersHorizontal,
   Trophy,
   Users,
+  X,
 } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { formatClock, formatDate, PENALTY_SHORT, type PenaltyType } from '@karate/core';
@@ -35,16 +40,24 @@ import type {
 import { Brand } from '../../components/Brand';
 import { BottomNav, BottomNavItem } from '../../components/BottomNav';
 import { PullToRefresh } from '../../components/PullToRefresh';
+import { SiteFooter } from '../../components/SiteFooter';
+import { SnapSection } from '../../components/SnapSection';
 import { BracketBoard } from '../../components/Bracket';
 import { FestivalBoard } from '../../components/FestivalBoard';
-import {
-  FESTIVAL_STANDINGS_NOTE,
-  FestivalMedalList,
-  FestivalMedalTable,
-} from '../../components/FestivalMedalTable';
+import { FESTIVAL_STANDINGS_NOTE, FestivalMedalTable } from '../../components/FestivalMedalTable';
 import { EventStatusBadge, MatchStatusBadge, MedalBadge } from '../../components/StatusBadge';
 import { ThemeToggle } from '../../components/ThemeToggle';
-import { Badge, Card, EmptyState, LoadingPanel, Select, buttonClass } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  LoadingPanel,
+  Modal,
+  Select,
+  buttonClass,
+} from '../../components/ui';
 
 interface PublicCompetitionResponse {
   competition: Competition;
@@ -108,6 +121,31 @@ interface PublicBracketResponse {
 
 type LiveTab = 'live' | 'bagan' | 'jadwal' | 'hasil';
 type ScheduleStatusFilter = 'all' | 'done' | 'upcoming';
+type ResultFormatFilter = 'all' | 'festival' | 'open';
+
+interface ScheduleFilters {
+  tatami: string;
+  classId: string;
+  status: ScheduleStatusFilter;
+}
+
+const EMPTY_SCHEDULE_FILTERS: ScheduleFilters = { tatami: 'all', classId: 'all', status: 'all' };
+
+const SCHEDULE_STATUS_OPTIONS: Array<{ value: ScheduleStatusFilter; label: string }> = [
+  { value: 'all', label: 'Semua' },
+  { value: 'upcoming', label: 'Belum selesai' },
+  { value: 'done', label: 'Sudah selesai' },
+];
+
+const RESULT_FORMAT_OPTIONS: Array<{ value: ResultFormatFilter; label: string }> = [
+  { value: 'all', label: 'Semua' },
+  { value: 'festival', label: 'Festival' },
+  { value: 'open', label: 'Open' },
+];
+
+function scheduleStatusLabel(status: ScheduleStatusFilter): string {
+  return SCHEDULE_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? 'Semua';
+}
 
 function isFinishedMatchStatus(status: string): boolean {
   return status === 'completed' || status === 'walkover' || status === 'empty';
@@ -150,19 +188,34 @@ export function LiveCompetitionPage() {
   const { slug = '' } = useParams();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [medalClass, setMedalClass] = useState('all');
   const [liveTatami, setLiveTatami] = useState('all');
   const [scheduleClass, setScheduleClass] = useState('all');
   const [scheduleTatami, setScheduleTatami] = useState('all');
   const [scheduleStatus, setScheduleStatus] = useState<ScheduleStatusFilter>('all');
+  const [scheduleFilterOpen, setScheduleFilterOpen] = useState(false);
+  const [scheduleDraft, setScheduleDraft] = useState<ScheduleFilters>(EMPTY_SCHEDULE_FILTERS);
+  const [resultSearch, setResultSearch] = useState('');
+  const [resultFormat, setResultFormat] = useState<ResultFormatFilter>('all');
+  const resultSearchRef = useRef<HTMLInputElement>(null);
+  const scheduleFilterButtonRef = useRef<HTMLButtonElement>(null);
   const requestedTab = searchParams.get('tab');
   const tab: LiveTab = TABS.some((item) => item.value === requestedTab)
     ? (requestedTab as LiveTab)
     : 'live';
 
+  // Leaving the tab (browser back, a shared link) must not leave the sheet
+  // armed to pop open again when Jadwal is revisited.
+  useEffect(() => {
+    if (tab !== 'jadwal') setScheduleFilterOpen(false);
+  }, [tab]);
+
   // Keep the active tab (and bracket event) in the URL so a hard refresh on
   // the bracket does not send the audience back to the live tab.
   const setTab = (value: LiveTab) => {
+    if (value === tab) return;
+    // Each tab is a separate view: start it at the top instead of inheriting
+    // how far the audience had scrolled in the previous one.
+    window.scrollTo({ top: 0, behavior: 'auto' });
     const next = new URLSearchParams(searchParams);
     next.set('tab', value);
     setSearchParams(next, { replace: true });
@@ -262,9 +315,6 @@ export function LiveCompetitionPage() {
   const recentMatches = liveQuery.data?.recent ?? [];
   const stats = mainQuery.data?.stats;
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
-  const festivalMedalRows = mainQuery.data?.festivalMedalTable ?? [];
-  const hasFestivalEvents =
-    festivalMedalRows.length > 0 || events.some((event) => event.format === 'festival');
   const bracketIsFestival = bracketQuery.data
     ? bracketQuery.data.format === 'festival'
     : selectedEvent?.format === 'festival';
@@ -290,18 +340,6 @@ export function LiveCompetitionPage() {
   const visibleLiveMatches = matchesActiveLiveTatami(liveMatches);
   const visibleRecentMatches = matchesActiveLiveTatami(recentMatches);
   const visibleUpcomingMatches = matchesActiveLiveTatami(upcoming);
-
-  // Medalists are grouped by event (the competition class). The dropdown keeps
-  // one class on screen instead of mixing every class in the sidebar.
-  const medalResults = mainQuery.data?.results ?? [];
-  const medalClasses = Array.from(
-    new Map(medalResults.map((row) => [row.eventId, row.eventName])).entries(),
-  );
-  const activeMedalClass = medalClasses.some(([id]) => id === medalClass) ? medalClass : 'all';
-  const medalList =
-    activeMedalClass === 'all'
-      ? medalResults.slice(0, 6)
-      : medalResults.filter((row) => row.eventId === activeMedalClass);
 
   // The schedule tab defaults to every tatami. Each card lists the classes
   // playing there; opening a class shows its running order and participants.
@@ -379,6 +417,90 @@ export function LiveCompetitionPage() {
       };
     })
     .filter((group) => group.classes.length > 0);
+  const scheduleTotalMatches = scheduleTatamiGroups.reduce(
+    (total, group) =>
+      total + group.classes.reduce((sum, item) => sum + item.totalMatches, 0),
+    0,
+  );
+  const visibleScheduleMatchCount = visibleScheduleTatamis.reduce(
+    (total, group) =>
+      total + group.classes.reduce((sum, item) => sum + item.matches.length, 0),
+    0,
+  );
+  const activeScheduleFilterCount =
+    (activeScheduleTatami !== 'all' ? 1 : 0) +
+    (activeScheduleClass !== 'all' ? 1 : 0) +
+    (scheduleStatus !== 'all' ? 1 : 0);
+  const activeScheduleClassName =
+    scheduleClassOptions.find(([id]) => id === activeScheduleClass)?.[1] ?? null;
+
+  const openScheduleFilter = () => {
+    setScheduleDraft({
+      tatami: activeScheduleTatami,
+      classId: activeScheduleClass,
+      status: scheduleStatus,
+    });
+    setScheduleFilterOpen(true);
+  };
+  const focusScheduleFilterButton = () => {
+    scheduleFilterButtonRef.current?.focus();
+  };
+  const clearScheduleFilters = () => {
+    setScheduleTatami('all');
+    setScheduleClass('all');
+    setScheduleStatus('all');
+    focusScheduleFilterButton();
+  };
+  const applyScheduleFilter = () => {
+    setScheduleTatami(scheduleDraft.tatami);
+    setScheduleClass(scheduleDraft.classId);
+    setScheduleStatus(scheduleDraft.status);
+    setScheduleFilterOpen(false);
+  };
+  const scheduleDraftIsDefault =
+    scheduleDraft.tatami === 'all' &&
+    scheduleDraft.classId === 'all' &&
+    scheduleDraft.status === 'all';
+
+  // The results tab keeps one card per class. Search matches the class name,
+  // every medalist, and their contingents; classes with decided results lead
+  // so the champions are the first thing the audience sees.
+  const resultEvents = resultsQuery.data?.events ?? [];
+  const completedResultEventCount = resultEvents.filter(
+    (event) => event.results.length > 0,
+  ).length;
+  const normalizedResultQuery = resultSearch.trim().toLocaleLowerCase('id-ID');
+  const resultFilterActive = normalizedResultQuery.length > 0 || resultFormat !== 'all';
+  const visibleResultEvents = resultEvents
+    .filter((event) => {
+      const isFestival = event.format === 'festival';
+      if (resultFormat === 'festival' && !isFestival) return false;
+      if (resultFormat === 'open' && isFestival) return false;
+      if (!normalizedResultQuery) return true;
+      return [event.name, ...event.results.flatMap((row) => [row.athleteName, row.contingent ?? ''])]
+        .join(' ')
+        .toLocaleLowerCase('id-ID')
+        .includes(normalizedResultQuery);
+    })
+    .sort(
+      (a, b) =>
+        Number(b.results.length > 0) - Number(a.results.length > 0) || a.sortOrder - b.sortOrder,
+    );
+  const clearResultFilters = () => {
+    setResultSearch('');
+    setResultFormat('all');
+    resultSearchRef.current?.focus();
+  };
+  const clearResultQuery = () => {
+    setResultSearch('');
+    resultSearchRef.current?.focus();
+  };
+  const resultEmptyDescription =
+    normalizedResultQuery && resultFormat !== 'all'
+      ? 'Coba kata kunci lain atau pilih format pertandingan yang berbeda.'
+      : normalizedResultQuery
+        ? 'Coba kata kunci lain, misalnya nama atlet, kontingen, atau kelas.'
+        : 'Belum ada kelas untuk format ini. Pilih format pertandingan lain.';
 
   // A hard refresh reloads the SPA at the top of the page. Remember where the
   // audience was reading (typically deep in the bracket) and return there once
@@ -588,288 +710,133 @@ export function LiveCompetitionPage() {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         {tab === 'live' ? (
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-8">
-              <section className="space-y-4">
-                <div className="section-head">
-                  <div className="min-w-0">
-                    <h2 className="break-words font-display text-[24px] font-semibold uppercase leading-none text-fg sm:text-[28px]">
-                      Sedang bertanding
-                    </h2>
-                    <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-muted">
-                      Papan skor langsung dari tatami. Diperbarui otomatis saat operator mencatat
-                      poin.
-                    </p>
-                  </div>
-                  {liveMatches.length > 0 ? (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[3px] border border-aka-line bg-aka-soft px-2 py-1 text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-aka-ink">
-                      <span className="size-1.5 animate-pulse rounded-full bg-aka" aria-hidden="true" />
-                      {visibleLiveMatches.length} berlangsung
-                    </span>
+          <div className="space-y-8">
+            <section className="space-y-4">
+              <div className="section-head">
+                <div className="min-w-0">
+                  <h2 className="break-words font-display text-[24px] font-semibold uppercase leading-none text-fg sm:text-[28px]">
+                    Sedang bertanding
+                  </h2>
+                  <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-muted">
+                    Papan skor langsung dari tatami. Diperbarui otomatis saat operator mencatat
+                    poin.
+                  </p>
+                </div>
+                {liveMatches.length > 0 ? (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[3px] border border-aka-line bg-aka-soft px-2 py-1 text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-aka-ink">
+                    <span className="size-1.5 animate-pulse rounded-full bg-aka" aria-hidden="true" />
+                    {visibleLiveMatches.length} berlangsung
+                  </span>
+                ) : null}
+              </div>
+
+              {liveTatamiOptions.length > 1 &&
+              (liveMatches.length > 0 || upcoming.length > 0 || recentMatches.length > 0) ? (
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                  <label
+                    htmlFor="live-tatami"
+                    className="text-[12px] font-semibold text-muted-strong"
+                  >
+                    Tatami
+                  </label>
+                  <Select
+                    id="live-tatami"
+                    value={activeLiveTatami}
+                    onChange={(event) => setLiveTatami(event.target.value)}
+                    className="w-auto min-w-[10rem]"
+                  >
+                    <option value="all">Semua tatami</option>
+                    {liveTatamiOptions.map((tatami) => (
+                      <option key={tatami} value={tatami}>
+                        Tatami {tatami}
+                      </option>
+                    ))}
+                  </Select>
+                  {activeLiveTatami !== 'all' ? (
+                    <button
+                      type="button"
+                      onClick={() => setLiveTatami('all')}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-[4px] px-2 text-[12px] font-semibold text-aka-ink transition-colors hover:bg-aka-soft"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                      Hapus filter
+                    </button>
                   ) : null}
                 </div>
+              ) : null}
 
-                {liveTatamiOptions.length > 1 &&
-                (liveMatches.length > 0 || upcoming.length > 0 || recentMatches.length > 0) ? (
-                  <div className="panel-flat p-4">
-                    <label htmlFor="live-tatami" className="field-label">
-                      Filter tatami
-                    </label>
-                    <Select
-                      id="live-tatami"
-                      value={activeLiveTatami}
-                      onChange={(event) => setLiveTatami(event.target.value)}
-                    >
-                      <option value="all">Semua tatami</option>
-                      {liveTatamiOptions.map((tatami) => (
-                        <option key={tatami} value={tatami}>
-                          Tatami {tatami}
-                        </option>
-                      ))}
-                    </Select>
-                    <p className="field-hint">
-                      Tampilkan pertandingan live, pemenang terbaru, dan antrean berikutnya pada
-                      tatami tertentu.
-                    </p>
-                  </div>
-                ) : null}
-
-                {liveQuery.isLoading ? (
-                  <LoadingPanel label="Memuat papan live" rows={3} />
-                ) : liveMatches.length === 0 ? (
-                  <div className="space-y-4">
-                    <EmptyState
-                      icon={Clock3}
-                      title="Belum ada pertandingan berjalan"
-                      description="Halaman ini diperbarui otomatis. Pertandingan yang dimulai operator akan langsung muncul di sini."
-                    />
-                    {visibleUpcomingMatches.length > 0 ? (
-                      <Card className="overflow-hidden p-0">
-                        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-                          <div className="min-w-0">
-                            <h3 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
-                              Berikutnya
-                            </h3>
-                          </div>
-                          <Badge tone="neutral" className="shrink-0">
-                            {visibleUpcomingMatches.length} match
-                          </Badge>
-                        </div>
-                        <div className="divide-y divide-line px-4 sm:px-5">
-                          {visibleUpcomingMatches.slice(0, 6).map((match) => (
-                            <UpcomingRow key={match.id} match={match} />
-                          ))}
-                        </div>
-                      </Card>
-                    ) : null}
-                  </div>
-                ) : visibleLiveMatches.length === 0 ? (
+              {liveQuery.isLoading ? (
+                <LoadingPanel label="Memuat papan live" rows={3} />
+              ) : liveMatches.length === 0 ? (
+                <div className="space-y-6">
                   <EmptyState
                     icon={Clock3}
-                    title={`Tidak ada pertandingan live di Tatami ${activeLiveTatami}`}
-                    description={
-                      visibleUpcomingMatches.length > 0
-                        ? 'Pilih tatami lain atau lihat antrean pertandingan berikutnya di bawah.'
-                        : 'Pilih tatami lain untuk melihat pertandingan yang sedang berjalan.'
-                    }
+                    title="Belum ada pertandingan berjalan"
+                    description="Halaman ini diperbarui otomatis. Pertandingan yang dimulai operator akan langsung muncul di sini."
                   />
-                ) : (
-                  <div className="space-y-4">
-                    {visibleLiveMatches.map((match) => (
-                      <LiveMatchCard key={match.id} match={match} />
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {visibleRecentMatches.length > 0 ? (
-                <section className="space-y-3">
-                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
-                    <div className="min-w-0">
-                      <h3 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
-                        Pemenang pertandingan
-                      </h3>
-                    </div>
-                    <span className="text-[12px] text-muted">Baru diputuskan</span>
-                  </div>
-                  <Card className="overflow-hidden p-0">
-                    <div className="divide-y divide-line">
-                      {visibleRecentMatches.slice(0, 8).map((match) => (
-                        <DecidedMatchRow key={match.id} match={match} />
-                      ))}
-                    </div>
-                  </Card>
-                </section>
-              ) : null}
-
-              {liveMatches.length > 0 && visibleUpcomingMatches.length > 0 ? (
-                <section className="space-y-3">
-                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
-                    <div className="min-w-0">
-                      <h3 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
-                        Pertandingan berikutnya
-                      </h3>
-                      <p className="mt-1 text-[12px] text-muted">Antrean sesudah pertandingan live</p>
-                    </div>
-                    <Badge tone="neutral" className="shrink-0">
-                      {visibleUpcomingMatches.length} match
-                    </Badge>
-                  </div>
-                  <Card className="overflow-hidden p-0">
-                    <div className="divide-y divide-line px-4 sm:px-5">
-                      {visibleUpcomingMatches.slice(0, 8).map((match) => (
-                        <UpcomingRow key={match.id} match={match} />
-                      ))}
-                    </div>
-                  </Card>
-                </section>
-              ) : null}
-            </div>
-
-            <aside className="min-w-0 space-y-5" aria-label="Klasemen dan medali">
-              <Card className="overflow-hidden p-0">
-                <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-                  <div className="min-w-0">
-                    <h3 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
-                      Medali kontingen
-                    </h3>
-                  </div>
-                  <Trophy className="size-4 shrink-0 text-gold-text" aria-hidden="true" />
-                </div>
-                {(mainQuery.data?.medalTable.length ?? 0) === 0 ? (
-                  <p className="px-4 py-5 text-center text-[12px] leading-relaxed text-muted">
-                    Medali akan tampil setelah nomor pertama selesai.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-line px-4 sm:px-5">
-                    {mainQuery.data?.medalTable.slice(0, 8).map((row, index) => (
-                      <div
-                        key={row.contingentId ?? row.contingent}
-                        className="flex items-center gap-3 py-2.5"
-                      >
-                        <span
-                          className={clsx(
-                            'grid size-5 shrink-0 place-items-center rounded-[2px] border text-[11px] font-bold tnum',
-                            rankChipClass(index),
-                          )}
-                        >
-                          {index + 1}
-                        </span>
-                        <span className="min-w-0 flex-1 break-words text-[12.5px] font-semibold leading-snug text-fg">
-                          {row.contingent}
-                        </span>
-                        <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-semibold tnum">
-                          <span className="text-gold-ink" title="Emas">
-                            {row.gold}
-                            <span className="sr-only"> emas</span>
-                          </span>
-                          <span className="text-faint" aria-hidden="true">
-                            /
-                          </span>
-                          <span className="text-muted-strong" title="Perak">
-                            {row.silver}
-                            <span className="sr-only"> perak</span>
-                          </span>
-                          <span className="text-faint" aria-hidden="true">
-                            /
-                          </span>
-                          <span className="text-fg/70" title="Perunggu">
-                            {row.bronze}
-                            <span className="sr-only"> perunggu</span>
-                          </span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Card>
-
-              {hasFestivalEvents ? (
-                <Card className="overflow-hidden p-0">
-                  <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-                    <div className="min-w-0">
-                      <h3 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
-                        Klasemen festival
-                      </h3>
-                    </div>
-                    <MedalIcon className="size-4 shrink-0 text-gold-text" aria-hidden="true" />
-                  </div>
-                  <div className="px-4 py-3 sm:px-5">
-                    {festivalMedalRows.length === 0 ? (
-                      <p className="py-4 text-center text-[12px] leading-relaxed text-muted">
-                        Medali festival akan tampil setelah nomor festival selesai.
-                      </p>
-                    ) : (
-                      <FestivalMedalList rows={festivalMedalRows} />
-                    )}
-                    <p className="mt-2 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
-                      {FESTIVAL_STANDINGS_NOTE}
-                    </p>
-                  </div>
-                </Card>
-              ) : null}
-
-              <Card className="p-4 sm:p-5">
-                <div className="border-b border-line pb-3">
-                  <h3 className="break-words font-display text-[20px] font-semibold uppercase leading-none text-fg">
-                    Peraih medali terbaru
-                  </h3>
-                  <p className="mt-1.5 text-[12px] text-muted">
-                    Hasil nomor yang sudah diputuskan
-                  </p>
-                </div>
-                {medalClasses.length > 0 ? (
-                  <div className="mt-3">
-                    <label htmlFor="medal-class" className="field-label">
-                      Kelas
-                    </label>
-                    <Select
-                      id="medal-class"
-                      value={activeMedalClass}
-                      onChange={(event) => setMedalClass(event.target.value)}
+                  {visibleUpcomingMatches.length > 0 ? (
+                    <SnapSection
+                      title="Pertandingan berikutnya"
+                      label="Pertandingan berikutnya"
+                      meta={
+                        <Badge tone="neutral" className="shrink-0">
+                          {visibleUpcomingMatches.length} match
+                        </Badge>
+                      }
                     >
-                      <option value="all">Semua kelas</option>
-                      {medalClasses.map(([id, name]) => (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
+                      {visibleUpcomingMatches.map((match) => (
+                        <UpcomingCard key={match.id} match={match} />
                       ))}
-                    </Select>
-                  </div>
-                ) : null}
-                <div className="mt-3">
-                  {medalList.length === 0 ? (
-                    <p className="rounded-[5px] border border-dashed border-line-strong bg-surface-2 px-3.5 py-4 text-[12px] leading-relaxed text-muted">
-                      Belum ada medali yang diputuskan.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-line">
-                      {medalList.map((row) => (
-                        <div
-                          key={`${row.eventId}-${row.rank}-${row.athleteName}`}
-                          className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0"
-                        >
-                          <span className="shrink-0">
-                            <MedalBadge medal={row.medal} />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="break-words text-[12.5px] font-semibold leading-snug text-fg">
-                              {row.athleteName}
-                            </p>
-                            <p className="mt-0.5 break-words text-[11px] font-medium uppercase leading-snug tracking-[0.04em] text-muted">
-                              {row.contingent ?? 'Tanpa dojo'}
-                            </p>
-                            <p className="mt-0.5 break-words text-[12px] leading-snug text-muted">
-                              {row.eventName}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                    </SnapSection>
+                  ) : null}
                 </div>
-              </Card>
-            </aside>
+              ) : visibleLiveMatches.length === 0 ? (
+                <EmptyState
+                  icon={Clock3}
+                  title={`Tidak ada pertandingan live di Tatami ${activeLiveTatami}`}
+                  description={
+                    visibleUpcomingMatches.length > 0
+                      ? 'Pilih tatami lain atau lihat antrean pertandingan berikutnya di bawah.'
+                      : 'Pilih tatami lain untuk melihat pertandingan yang sedang berjalan.'
+                  }
+                />
+              ) : (
+                <div className="space-y-4">
+                  {visibleLiveMatches.map((match) => (
+                    <LiveMatchCard key={match.id} match={match} />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {visibleRecentMatches.length > 0 ? (
+              <SnapSection
+                title="Pemenang pertandingan"
+                label="Pemenang pertandingan"
+                meta={<span className="text-[12px] text-muted">Baru diputuskan</span>}
+              >
+                {visibleRecentMatches.map((match) => (
+                  <DecidedCard key={match.id} match={match} />
+                ))}
+              </SnapSection>
+            ) : null}
+
+            {liveMatches.length > 0 && visibleUpcomingMatches.length > 0 ? (
+              <SnapSection
+                title="Pertandingan berikutnya"
+                description="Antrean sesudah pertandingan live"
+                label="Pertandingan berikutnya"
+                meta={
+                  <Badge tone="neutral" className="shrink-0">
+                    {visibleUpcomingMatches.length} match
+                  </Badge>
+                }
+              >
+                {visibleUpcomingMatches.map((match) => (
+                  <UpcomingCard key={match.id} match={match} />
+                ))}
+              </SnapSection>
+            ) : null}
           </div>
         ) : null}
 
@@ -1018,70 +985,101 @@ export function LiveCompetitionPage() {
               />
             ) : (
               <>
-                <div className="panel-flat p-4 sm:p-5">
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <div>
-                      <label htmlFor="schedule-tatami" className="field-label">
-                        Filter tatami
-                      </label>
-                      <Select
-                        id="schedule-tatami"
-                        value={activeScheduleTatami}
-                        onChange={(event) => setScheduleTatami(event.target.value)}
-                      >
-                        <option value="all">Semua tatami</option>
-                        {scheduleTatamiOptions.map((tatami) => (
-                          <option key={tatami} value={tatami}>
-                            {tatami === 0 ? 'Belum ditentukan' : `Tatami ${tatami}`}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <div>
-                      <label htmlFor="schedule-class" className="field-label">
-                        Filter kelas
-                      </label>
-                      <Select
-                        id="schedule-class"
-                        value={activeScheduleClass}
-                        onChange={(event) => setScheduleClass(event.target.value)}
-                      >
-                        <option value="all">Semua kelas</option>
-                        {scheduleClassOptions.map(([id, name]) => (
-                          <option key={id} value={id}>
-                            {name}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <div>
-                      <label htmlFor="schedule-status" className="field-label">
-                        Filter status
-                      </label>
-                      <Select
-                        id="schedule-status"
-                        value={scheduleStatus}
-                        onChange={(event) =>
-                          setScheduleStatus(event.target.value as ScheduleStatusFilter)
-                        }
-                      >
-                        <option value="all">Semua pertandingan</option>
-                        <option value="upcoming">Belum selesai</option>
-                        <option value="done">Sudah selesai</option>
-                      </Select>
-                    </div>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <p
+                      className="text-[12px] leading-snug text-muted tnum"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {activeScheduleFilterCount > 0
+                        ? `${visibleScheduleTatamis.length} dari ${scheduleTatamiGroups.length} tatami · ${visibleScheduleMatchCount} match`
+                        : `${scheduleTatamiGroups.length} tatami · ${scheduleTotalMatches} match`}
+                    </p>
+                    <button
+                      ref={scheduleFilterButtonRef}
+                      type="button"
+                      onClick={openScheduleFilter}
+                      aria-haspopup="dialog"
+                      aria-expanded={scheduleFilterOpen}
+                      aria-label={
+                        activeScheduleFilterCount > 0
+                          ? `Filter jadwal, ${activeScheduleFilterCount} filter aktif`
+                          : 'Filter jadwal'
+                      }
+                      className={buttonClass('secondary', 'md', 'shrink-0')}
+                    >
+                      <SlidersHorizontal className="size-4" aria-hidden="true" />
+                      Filter
+                      {activeScheduleFilterCount > 0 ? (
+                        <span
+                          className="grid min-w-5 place-items-center rounded-full bg-fg px-1.5 text-[11px] font-bold leading-5 text-canvas tnum"
+                          aria-hidden="true"
+                        >
+                          {activeScheduleFilterCount}
+                        </span>
+                      ) : null}
+                    </button>
                   </div>
-                  <p className="field-hint">
-                    Default menampilkan semua tatami, kelas, dan status. Gunakan filter untuk
-                    menyaring jadwal.
-                  </p>
+                  {activeScheduleFilterCount > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {activeScheduleTatami !== 'all' ? (
+                        <FilterChip
+                          label={
+                            activeScheduleTatami === '0'
+                              ? 'Belum ditentukan'
+                              : `Tatami ${activeScheduleTatami}`
+                          }
+                          removeLabel="Hapus filter tatami"
+                          onRemove={() => {
+                            setScheduleTatami('all');
+                            focusScheduleFilterButton();
+                          }}
+                        />
+                      ) : null}
+                      {activeScheduleClassName ? (
+                        <FilterChip
+                          label={activeScheduleClassName}
+                          removeLabel="Hapus filter kelas"
+                          onRemove={() => {
+                            setScheduleClass('all');
+                            focusScheduleFilterButton();
+                          }}
+                        />
+                      ) : null}
+                      {scheduleStatus !== 'all' ? (
+                        <FilterChip
+                          label={scheduleStatusLabel(scheduleStatus)}
+                          removeLabel="Hapus filter status"
+                          onRemove={() => {
+                            setScheduleStatus('all');
+                            focusScheduleFilterButton();
+                          }}
+                        />
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={clearScheduleFilters}
+                        className="ml-0.5 inline-flex min-h-9 items-center px-1.5 text-[12px] font-semibold text-aka-ink underline-offset-2 hover:underline"
+                      >
+                        Hapus semua
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
 
                 {visibleScheduleTatamis.length === 0 ? (
                   <EmptyState
                     icon={CalendarClock}
                     title="Tidak ada pertandingan yang cocok"
-                    description="Coba pilih tatami, kelas, atau status lain. Jadwal akan muncul setelah panitia menetapkan pertandingan."
+                    description="Tidak ada jadwal yang cocok dengan filter ini. Ubah atau hapus filter untuk melihat semua pertandingan."
+                    action={
+                      activeScheduleFilterCount > 0 ? (
+                        <Button variant="secondary" onClick={clearScheduleFilters}>
+                          Hapus filter
+                        </Button>
+                      ) : undefined
+                    }
                   />
                 ) : (
                   <div className="grid gap-4 xl:grid-cols-2">
@@ -1160,6 +1158,102 @@ export function LiveCompetitionPage() {
           </div>
         ) : null}
 
+        <Modal
+          open={tab === 'jadwal' && scheduleFilterOpen}
+          onClose={() => setScheduleFilterOpen(false)}
+          title="Filter jadwal"
+          description="Pilih tatami, kelas, atau status pertandingan, lalu terapkan."
+          size="sm"
+          footer={
+            <div className="flex w-full gap-2.5 sm:w-auto">
+              <Button
+                variant="secondary"
+                onClick={() => setScheduleDraft(EMPTY_SCHEDULE_FILTERS)}
+                disabled={scheduleDraftIsDefault}
+                className="flex-1 sm:flex-none"
+              >
+                Reset
+              </Button>
+              <Button onClick={applyScheduleFilter} className="flex-1 sm:flex-none">
+                Terapkan
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-5">
+            <div>
+              <p id="schedule-filter-tatami" className="field-label">
+                Tatami
+              </p>
+              <div
+                role="group"
+                aria-labelledby="schedule-filter-tatami"
+                className="flex flex-wrap gap-2"
+              >
+                <FilterOption
+                  active={scheduleDraft.tatami === 'all'}
+                  onClick={() => setScheduleDraft((draft) => ({ ...draft, tatami: 'all' }))}
+                >
+                  Semua
+                </FilterOption>
+                {scheduleTatamiOptions.map((tatami) => {
+                  const value = String(tatami);
+                  return (
+                    <FilterOption
+                      key={tatami}
+                      active={scheduleDraft.tatami === value}
+                      onClick={() => setScheduleDraft((draft) => ({ ...draft, tatami: value }))}
+                    >
+                      {tatami === 0 ? 'Belum ditentukan' : `Tatami ${tatami}`}
+                    </FilterOption>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <p id="schedule-filter-status" className="field-label">
+                Status pertandingan
+              </p>
+              <div
+                role="group"
+                aria-labelledby="schedule-filter-status"
+                className="flex flex-wrap gap-2"
+              >
+                {SCHEDULE_STATUS_OPTIONS.map((option) => (
+                  <FilterOption
+                    key={option.value}
+                    active={scheduleDraft.status === option.value}
+                    onClick={() =>
+                      setScheduleDraft((draft) => ({ ...draft, status: option.value }))
+                    }
+                  >
+                    {option.label}
+                  </FilterOption>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label htmlFor="schedule-filter-class" className="field-label">
+                Kelas
+              </label>
+              <Select
+                id="schedule-filter-class"
+                value={scheduleDraft.classId}
+                onChange={(event) =>
+                  setScheduleDraft((draft) => ({ ...draft, classId: event.target.value }))
+                }
+              >
+                <option value="all">Semua kelas</option>
+                {scheduleClassOptions.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        </Modal>
+
         {tab === 'hasil' ? (
           <div className="space-y-5">
             <div className="min-w-0">
@@ -1167,7 +1261,7 @@ export function LiveCompetitionPage() {
                 Medali &amp; juara
               </h2>
               <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-muted">
-                Klasemen resmi dan hasil setiap nomor yang sudah diputuskan.
+                Klasemen resmi dan hasil setiap kelas yang sudah diputuskan.
               </p>
             </div>
 
@@ -1181,7 +1275,7 @@ export function LiveCompetitionPage() {
               />
             ) : (
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-                <div className="min-w-0 space-y-5">
+                <div className="order-2 min-w-0 space-y-5 xl:order-1">
                   <Card className="overflow-hidden p-0">
                     <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
                       <div className="min-w-0">
@@ -1193,7 +1287,7 @@ export function LiveCompetitionPage() {
                     </div>
                     {(resultsQuery.data?.medalTable.length ?? 0) === 0 ? (
                       <p className="px-5 py-10 text-center text-[12.5px] leading-relaxed text-muted">
-                        Belum ada medali. Klasemen akan diperbarui otomatis setelah nomor selesai.
+                        Belum ada medali. Klasemen akan diperbarui otomatis setelah kelas selesai.
                       </p>
                     ) : (
                       <table className="w-full text-left text-[12.5px] tnum">
@@ -1261,7 +1355,7 @@ export function LiveCompetitionPage() {
                       </div>
                       {(resultsQuery.data?.festivalMedalTable?.length ?? 0) === 0 ? (
                         <p className="px-5 py-8 text-center text-[12.5px] leading-relaxed text-muted">
-                          Medali festival akan tampil setelah nomor festival selesai.
+                          Medali festival akan tampil setelah kelas festival selesai.
                         </p>
                       ) : (
                         <FestivalMedalTable
@@ -1275,88 +1369,183 @@ export function LiveCompetitionPage() {
                   ) : null}
                 </div>
 
-                <div className="min-w-0 space-y-4">
+                <div className="order-1 min-w-0 space-y-4 xl:order-2">
                   {(resultsQuery.data?.events.length ?? 0) === 0 ? (
                     <EmptyState
                       icon={MedalIcon}
-                      title="Belum ada nomor selesai"
-                      description="Hasil per nomor akan muncul di sini setelah bagan diterbitkan dan pertandingan selesai."
+                      title="Belum ada kelas selesai"
+                      description="Hasil per kelas akan muncul di sini setelah bagan diterbitkan dan pertandingan selesai."
                     />
                   ) : (
-                    resultsQuery.data?.events.map((event) => {
-                      const isFestivalEvent = event.format === 'festival';
-                      return (
-                        <Card key={event.id} className="overflow-hidden p-0">
-                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
-                            <div className="min-w-0 flex-1 basis-56">
-                              <h3 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
-                                {event.name}
-                              </h3>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {isFestivalEvent ? <Badge tone="gold">Festival</Badge> : null}
-                              <Badge tone={event.results.length > 0 ? 'green' : 'neutral'}>
-                                {event.results.length > 0
-                                  ? 'Selesai'
-                                  : isFestivalEvent
-                                    ? 'Belum selesai'
-                                    : 'Belum ada hasil'}
-                              </Badge>
-                            </div>
+                    <>
+                      <div className="space-y-2.5">
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                          <div className="relative min-w-0 flex-1">
+                            <label htmlFor="results-search" className="sr-only">
+                              Cari atlet, kontingen, atau kelas
+                            </label>
+                            <Search
+                              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                              aria-hidden="true"
+                            />
+                            <Input
+                              ref={resultSearchRef}
+                              id="results-search"
+                              type="search"
+                              value={resultSearch}
+                              onChange={(event) => setResultSearch(event.target.value)}
+                              placeholder="Cari atlet, kontingen, atau kelas"
+                              className="pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden"
+                              autoComplete="off"
+                              enterKeyHint="search"
+                            />
+                            {resultSearch ? (
+                              <button
+                                type="button"
+                                onClick={clearResultQuery}
+                                aria-label="Hapus pencarian"
+                                className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-[4px] text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                              >
+                                <X className="size-4" aria-hidden="true" />
+                              </button>
+                            ) : null}
                           </div>
-                          {isFestivalEvent ? (
-                            <p className="border-y border-gold-line bg-gold-soft px-4 py-2.5 text-[12px] leading-relaxed text-gold-ink sm:px-5">
-                              Semua peserta mendapat medali setelah seluruh pertandingan selesai:
-                              emas untuk atlet yang pernah menang, perak untuk atlet yang kalah.
-                            </p>
+                          <div
+                            role="group"
+                            aria-label="Filter format pertandingan"
+                            className="grid shrink-0 grid-cols-3 gap-1 rounded-[5px] border border-line bg-surface-2 p-1 sm:inline-flex"
+                          >
+                            {RESULT_FORMAT_OPTIONS.map((option) => (
+                              <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={resultFormat === option.value}
+                                onClick={() => setResultFormat(option.value)}
+                                className={clsx(
+                                  'min-h-9 rounded-[3px] border px-3 text-[12px] font-semibold transition-colors duration-150',
+                                  resultFormat === option.value
+                                    ? 'border-line bg-surface text-fg'
+                                    : 'border-transparent text-muted hover:text-fg',
+                                )}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <p
+                            className="text-[12px] leading-snug text-muted tnum"
+                            role="status"
+                            aria-live="polite"
+                          >
+                            {resultFilterActive
+                              ? `Menampilkan ${visibleResultEvents.length} dari ${resultEvents.length} kelas`
+                              : `${completedResultEventCount} dari ${resultEvents.length} kelas sudah memiliki juara`}
+                          </p>
+                          {resultFilterActive && visibleResultEvents.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={clearResultFilters}
+                              className="inline-flex min-h-9 items-center px-1.5 text-[12px] font-semibold text-aka-ink underline-offset-2 hover:underline"
+                            >
+                              Hapus pencarian &amp; filter
+                            </button>
                           ) : null}
-                          {event.results.length > 0 ? (
-                            <div className="mt-3 divide-y divide-line px-4 sm:px-5">
-                              {event.results.map((row) => (
-                                <div
-                                  key={`${event.id}-${row.rank}-${row.athleteName}`}
-                                  className="flex items-center gap-2.5 py-2.5"
-                                >
-                                  {isFestivalEvent ? (
-                                    <span className="shrink-0">
-                                      <MedalBadge medal={row.medal} />
-                                    </span>
-                                  ) : (
-                                    <span
-                                      className={clsx(
-                                        'grid size-5 shrink-0 place-items-center rounded-[2px] border text-[11px] font-bold tnum',
-                                        rankChipClass(row.rank - 1),
-                                      )}
-                                    >
-                                      {row.rank}
-                                    </span>
-                                  )}
-                                  <div className="min-w-0 flex-1">
-                                    <p className="break-words text-[12.5px] font-semibold leading-snug text-fg">
-                                      {row.athleteName}
-                                    </p>
-                                    <p className="mt-0.5 break-words text-[12px] uppercase leading-snug tracking-[0.04em] text-muted">
-                                      {row.contingent ?? '—'}
-                                    </p>
-                                  </div>
-                                  {isFestivalEvent ? null : (
-                                    <span className="shrink-0">
-                                      <MedalBadge medal={row.medal} />
-                                    </span>
-                                  )}
+                        </div>
+                      </div>
+
+                      {visibleResultEvents.length === 0 ? (
+                        <EmptyState
+                          icon={SearchX}
+                          title="Tidak ada hasil yang cocok"
+                          description={resultEmptyDescription}
+                          action={
+                            <Button variant="secondary" onClick={clearResultFilters}>
+                              Hapus pencarian &amp; filter
+                            </Button>
+                          }
+                        />
+                      ) : (
+                        visibleResultEvents.map((event) => {
+                          const isFestivalEvent = event.format === 'festival';
+                          const hasResults = event.results.length > 0;
+                          return (
+                            <Card key={event.id} className="overflow-hidden p-0">
+                              <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-line px-4 py-3.5 sm:px-5">
+                                <div className="min-w-0 flex-1 basis-56">
+                                  <h3 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
+                                    {event.name}
+                                  </h3>
                                 </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="px-4 pb-4 pt-3 text-[12.5px] leading-relaxed text-muted sm:px-5">
-                              {isFestivalEvent
-                                ? 'Medali peserta muncul setelah seluruh pertandingan festival selesai.'
-                                : 'Pertandingan masih berjalan atau belum dimulai.'}
-                            </p>
-                          )}
-                        </Card>
-                      );
-                    })
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Badge tone={isFestivalEvent ? 'gold' : 'neutral'}>
+                                    {isFestivalEvent ? 'Festival' : 'Open'}
+                                  </Badge>
+                                  <Badge tone={hasResults ? 'green' : 'neutral'}>
+                                    {hasResults
+                                      ? 'Selesai'
+                                      : isFestivalEvent
+                                        ? 'Belum selesai'
+                                        : 'Belum ada hasil'}
+                                  </Badge>
+                                </div>
+                              </div>
+                              {isFestivalEvent && hasResults ? (
+                                <p className="border-b border-gold-line bg-gold-soft px-4 py-2.5 text-[12px] leading-relaxed text-gold-ink sm:px-5">
+                                  Semua peserta mendapat medali setelah seluruh pertandingan selesai:
+                                  emas untuk atlet yang pernah menang, perak untuk atlet yang kalah.
+                                </p>
+                              ) : null}
+                              {hasResults ? (
+                                <div className="divide-y divide-line px-4 sm:px-5">
+                                  {event.results.map((row) => (
+                                    <div
+                                      key={`${event.id}-${row.rank}-${row.athleteName}`}
+                                      className="flex items-center gap-2.5 py-2.5"
+                                    >
+                                      {isFestivalEvent ? (
+                                        <span className="shrink-0">
+                                          <MedalBadge medal={row.medal} />
+                                        </span>
+                                      ) : (
+                                        <span
+                                          className={clsx(
+                                            'grid size-5 shrink-0 place-items-center rounded-[2px] border text-[11px] font-bold tnum',
+                                            rankChipClass(row.rank - 1),
+                                          )}
+                                        >
+                                          {row.rank}
+                                        </span>
+                                      )}
+                                      <div className="min-w-0 flex-1">
+                                        <p className="break-words text-[12.5px] font-semibold leading-snug text-fg">
+                                          {row.athleteName}
+                                        </p>
+                                        <p className="mt-0.5 break-words text-[12px] uppercase leading-snug tracking-[0.04em] text-muted">
+                                          {row.contingent ?? '—'}
+                                        </p>
+                                      </div>
+                                      {isFestivalEvent ? null : (
+                                        <span className="shrink-0">
+                                          <MedalBadge medal={row.medal} />
+                                        </span>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="px-4 py-3 text-[12.5px] leading-relaxed text-muted sm:px-5">
+                                  {isFestivalEvent
+                                    ? 'Medali peserta muncul setelah seluruh pertandingan festival selesai.'
+                                    : 'Pertandingan masih berjalan atau belum dimulai.'}
+                                </p>
+                              )}
+                            </Card>
+                          );
+                        })
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -1365,17 +1554,7 @@ export function LiveCompetitionPage() {
         ) : null}
       </main>
 
-      <footer className="border-t border-white/10 bg-ink text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-[12px] text-white/55 sm:px-6">
-          <span className="inline-flex items-center gap-2.5">
-            <Trophy className="size-4 text-gold-bright" aria-hidden="true" />
-            <span className="font-display text-[18px] font-semibold uppercase leading-none tracking-[0.08em] text-white">
-              Tatami Arena
-            </span>
-          </span>
-          <span className="min-w-0 break-words">{competition.name} • diperbarui otomatis</span>
-        </div>
-      </footer>
+      <SiteFooter tone="dark" meta={`${competition.name} · diperbarui otomatis`} />
 
       <BottomNav label="Tab turnamen live" className="md:hidden">
         {TABS.map((item) => (
@@ -1593,7 +1772,7 @@ function ScheduleClassDetails({
               <p className="mt-1 break-words text-[12px] leading-snug text-jade-ink">
                 Pemenang: {match.winner?.name ?? '—'}
                 {match.scoreA != null || match.scoreB != null
-                  ? ` • ${match.scoreA ?? 0}—${match.scoreB ?? 0}`
+                  ? ` • ${match.scoreA ?? 0}–${match.scoreB ?? 0}`
                   : ''}
               </p>
             ) : null}
@@ -1739,61 +1918,130 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
   );
 }
 
-function UpcomingRow({ match }: { match: PublicMatch }) {
+function UpcomingCard({ match }: { match: PublicMatch }) {
   return (
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-3">
-      <span className="w-5 shrink-0 pt-0.5 text-[12px] font-semibold text-muted-strong tnum">
-        {match.matchNo}
-      </span>
-      <div className="min-w-0 flex-1 basis-40">
-        <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted">
-          {match.eventName} • {match.label}
+    <article className="card-surface flex min-w-0 flex-col p-4">
+      <div className="flex items-start justify-between gap-2.5">
+        <p className="min-w-0 break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted">
+          Match {match.matchNo} • {match.label}
         </p>
-        <p className="mt-0.5 break-words text-[12.5px] font-semibold leading-snug text-fg">
-          {match.a?.name ?? 'Menunggu'} <span className="font-normal text-muted">vs</span>{' '}
+        <span className="shrink-0 text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted-strong">
+          {match.tatami ? `Tatami ${match.tatami}` : 'Belum dijadwalkan'}
+        </span>
+      </div>
+      <p className="mt-2 break-words font-display text-[19px] font-semibold uppercase leading-[1.06] text-fg">
+        {match.eventName}
+      </p>
+      <div className="mt-3.5 flex-1 border-t border-line pt-3">
+        <p className="break-words text-[13px] font-semibold leading-snug text-fg">
+          {match.a?.name ?? 'Menunggu'}
+        </p>
+        <p className="my-1 text-[11px] font-semibold uppercase leading-none tracking-[0.1em] text-faint">
+          vs
+        </p>
+        <p className="break-words text-[13px] font-semibold leading-snug text-fg">
           {match.b?.name ?? 'Menunggu'}
         </p>
       </div>
-      <span className="w-full shrink-0 pl-10 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted sm:ml-auto sm:w-auto sm:pl-0">
-        {match.tatami ? `Tatami ${match.tatami}` : 'Belum dijadwalkan'}
-      </span>
-    </div>
+    </article>
   );
 }
 
-function DecidedMatchRow({ match }: { match: PublicMatch }) {
+function DecidedCard({ match }: { match: PublicMatch }) {
   return (
-    <div className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
-      <Trophy className="mt-0.5 size-4 shrink-0 text-jade-ink" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted">
-          {match.eventName} • {match.label}
-          {match.tatami ? ` • Tatami ${match.tatami}` : ''}
+    <article className="card-surface flex min-w-0 flex-col p-4">
+      <div className="flex items-start justify-between gap-2.5">
+        <p className="min-w-0 break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted">
+          {match.eventName}
         </p>
-        <p className="mt-0.5 break-words text-[13px] font-semibold leading-snug text-fg">
-          {match.winner?.name ?? 'Pemenang belum ditetapkan'}
-        </p>
-        <p className="mt-0.5 break-words text-[12px] leading-snug text-muted">
-          {match.winner?.contingent ?? '—'}
-          {match.loser?.name ? ` · mengalahkan ${match.loser.name}` : ''}
-        </p>
+        <Trophy className="mt-0.5 size-4 shrink-0 text-jade-ink" aria-hidden="true" />
       </div>
-      <div className="shrink-0 text-right">
-        {match.scoreA != null || match.scoreB != null ? (
-          <p className="font-display text-[20px] font-semibold leading-none tabular-nums text-fg">
-            {match.scoreA ?? 0}
-            <span className="mx-1 text-faint">—</span>
-            {match.scoreB ?? 0}
+      <p className="mt-2 break-words text-[13.5px] font-semibold leading-snug text-fg">
+        {match.winner?.name ?? 'Pemenang belum ditetapkan'}
+      </p>
+      <p className="mt-0.5 break-words text-[12px] leading-snug text-muted">
+        {match.winner?.contingent ?? '—'}
+      </p>
+      <div className="mt-3.5 flex flex-1 items-end justify-between gap-3 border-t border-line pt-3">
+        <div className="min-w-0">
+          <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted">
+            {match.label}
+            {match.tatami ? ` • Tatami ${match.tatami}` : ''}
           </p>
-        ) : (
-          <p className="font-display text-[14px] font-semibold uppercase tracking-[0.06em] text-muted">
-            {match.discipline === 'kata' ? 'Kata' : '—'}
+          {match.loser?.name ? (
+            <p className="mt-0.5 break-words text-[12px] leading-snug text-muted">
+              mengalahkan {match.loser.name}
+            </p>
+          ) : null}
+        </div>
+        <div className="shrink-0 text-right">
+          {match.scoreA != null || match.scoreB != null ? (
+            <p className="font-display text-[22px] font-semibold leading-none tabular-nums text-fg">
+              {match.scoreA ?? 0}
+              <span className="mx-1 text-faint">–</span>
+              {match.scoreB ?? 0}
+            </p>
+          ) : (
+            <p className="font-display text-[14px] font-semibold uppercase tracking-[0.06em] text-muted">
+              {match.discipline === 'kata' ? 'Kata' : '—'}
+            </p>
+          )}
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-jade-ink">
+            {match.status === 'walkover' ? 'WO' : 'Menang'}
           </p>
-        )}
-        <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-jade-ink">
-          {match.status === 'walkover' ? 'WO' : 'Menang'}
-        </p>
+        </div>
       </div>
-    </div>
+    </article>
+  );
+}
+
+/** Removable chip for an active schedule filter; the whole chip clears it. */
+function FilterChip({
+  label,
+  removeLabel,
+  onRemove,
+}: {
+  label: string;
+  removeLabel: string;
+  onRemove: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`${removeLabel}: ${label}`}
+      className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-[4px] border border-line bg-surface py-1 pl-2.5 pr-2 text-[12px] font-semibold leading-none text-fg transition-colors hover:border-line-strong hover:bg-surface-2"
+    >
+      <span className="min-w-0 truncate">{label}</span>
+      <X className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Single-select option row in the schedule filter sheet. */
+function FilterOption({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={clsx(
+        'inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-left text-[12.5px] font-semibold leading-snug transition-colors duration-150',
+        active
+          ? 'border-fg bg-fg text-canvas'
+          : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2',
+      )}
+    >
+      {active ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+      <span className="min-w-0 break-words">{children}</span>
+    </button>
   );
 }

@@ -7,6 +7,7 @@ import { api } from '../../lib/api';
 import type { PublicCompetition } from '../../lib/types';
 import { Brand } from '../../components/Brand';
 import { PullToRefresh } from '../../components/PullToRefresh';
+import { SiteFooter } from '../../components/SiteFooter';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { Badge, EmptyState, LoadingPanel } from '../../components/ui';
 
@@ -183,14 +184,7 @@ export function LiveIndexPage() {
         )}
       </main>
 
-      <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-[12px] text-muted sm:px-6">
-          <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-[0.12em] text-fg">
-            <Trophy className="size-4 text-gold-text" aria-hidden="true" /> Tatami Arena
-          </span>
-          <span>Papan skor & manajemen turnamen karate</span>
-        </div>
-      </footer>
+      <SiteFooter meta="Papan skor & manajemen turnamen karate" />
     </div>
   );
 }

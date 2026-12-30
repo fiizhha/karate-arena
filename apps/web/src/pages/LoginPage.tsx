@@ -90,7 +90,9 @@ export function LoginPage() {
         </div>
 
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">Tatami Arena © 2026</p>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">
+            Tatami Arena · © 2026 HikariCoding
+          </p>
           <a href="/live/" className="text-[12px] font-semibold text-white/70 transition-colors hover:text-white">
             Buka halaman live publik →
           </a>
