@@ -159,7 +159,7 @@ export function SnapBanner({
                   aria-hidden="true"
                   className={clsx(
                     'block h-1.5 rounded-full transition-[width,background-color] duration-200',
-                    index === active ? 'w-5 bg-ink' : 'w-1.5 bg-line-strong',
+                    index === active ? 'w-5 bg-fg' : 'w-1.5 bg-faint',
                   )}
                 />
               </button>
