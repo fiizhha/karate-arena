@@ -99,16 +99,16 @@ export function SnapBanner({
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    // Only steer slides when the track itself is focused; arrow keys inside a
-    // slide (e.g. a scrollable list) belong to that content.
-    if (event.target !== event.currentTarget) return;
-    if (event.key === 'ArrowLeft') {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    // Arrow keys steer slides only while the track itself has focus. Inside a
+    // slide (e.g. a scrollable list) they belong to that content, so stop the
+    // browser from scrolling the track horizontally when the slide cannot.
+    if (event.target !== event.currentTarget) {
       event.preventDefault();
-      goTo(activeRef.current - 1);
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      goTo(activeRef.current + 1);
+      return;
     }
+    event.preventDefault();
+    goTo(activeRef.current + (event.key === 'ArrowLeft' ? -1 : 1));
   };
 
   if (count === 0) return null;

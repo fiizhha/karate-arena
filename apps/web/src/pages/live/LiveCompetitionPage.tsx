@@ -340,8 +340,6 @@ export function LiveCompetitionPage() {
   const visibleLiveMatches = matchesActiveLiveTatami(liveMatches);
   const visibleRecentMatches = matchesActiveLiveTatami(recentMatches);
   const visibleUpcomingMatches = matchesActiveLiveTatami(upcoming);
-  const latestRecentMatch = visibleRecentMatches[0] ?? null;
-  const nextUpcomingMatch = visibleUpcomingMatches[0] ?? null;
 
   // The schedule tab defaults to every tatami. Each card lists the classes
   // playing there; opening a class shows its running order and participants.
@@ -794,44 +792,28 @@ export function LiveCompetitionPage() {
               )}
             </section>
 
-            {latestRecentMatch || nextUpcomingMatch ? (
+            {visibleRecentMatches.length > 0 || visibleUpcomingMatches.length > 0 ? (
               <SnapBanner
                 label="Banner pertandingan"
                 slides={[
-                  ...(latestRecentMatch
+                  ...(visibleRecentMatches.length > 0
                     ? [
                         {
-                          id: `winner-${latestRecentMatch.id}`,
+                          id: 'winners',
                           title: 'Pemenang pertandingan',
-                          content: <WinnerBannerSlide match={latestRecentMatch} />,
+                          content: <WinnersBannerSlide matches={visibleRecentMatches} />,
                         },
                       ]
                     : []),
-                  ...(nextUpcomingMatch
+                  ...(visibleUpcomingMatches.length > 0
                     ? [
                         {
-                          id: `upcoming-${nextUpcomingMatch.id}`,
+                          id: 'upcoming',
                           title: 'Pertandingan berikutnya',
-                          content: (
-                            <UpcomingBannerSlide
-                              match={nextUpcomingMatch}
-                              total={visibleUpcomingMatches.length}
-                            />
-                          ),
+                          content: <UpcomingBannerSlide matches={visibleUpcomingMatches} />,
                         },
                       ]
                     : []),
-                  {
-                    id: 'full-list',
-                    title: 'Daftar lengkap',
-                    className: 'relative min-h-[320px] sm:min-h-[280px]',
-                    content: (
-                      <FullListSlide
-                        recentMatches={visibleRecentMatches}
-                        upcomingMatches={visibleUpcomingMatches}
-                      />
-                    ),
-                  },
                 ]}
               />
             ) : null}
@@ -1916,179 +1898,86 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
   );
 }
 
-function FullListSlide({
-  recentMatches,
-  upcomingMatches,
+function ListBannerSlide({
+  id,
+  title,
+  count,
+  icon,
+  iconClassName,
+  children,
 }: {
-  recentMatches: PublicMatch[];
-  upcomingMatches: PublicMatch[];
+  id: string;
+  title: string;
+  count: number;
+  icon: ReactNode;
+  iconClassName: string;
+  children: ReactNode;
 }) {
+  const headingId = `${id}-heading`;
   return (
-    <article className="card-surface absolute inset-0 flex flex-col overflow-hidden">
-      <div className="shrink-0 border-b border-line px-4 pb-3 pt-4 sm:px-5">
-        <h2
-          id="live-lists-heading"
-          className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg"
-        >
-          Daftar lengkap
-        </h2>
-        <p className="mt-1 text-[12px] text-muted">
-          Semua pemenang dan antrean pertandingan berikutnya.
-        </p>
-      </div>
-      <div
-        role="region"
-        aria-labelledby="live-lists-heading"
-        tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto focus-visible:[outline-offset:-3px]"
-      >
-        <div className="grid items-start sm:grid-cols-2">
-          {recentMatches.length > 0 ? (
-            <section
-              aria-labelledby="live-winners-heading"
-              className="min-w-0 sm:border-r sm:border-line"
-            >
-              <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-3 sm:px-5">
-                <h3
-                  id="live-winners-heading"
-                  className="break-words font-display text-[18px] font-semibold uppercase leading-none text-fg"
-                >
-                  Pemenang pertandingan
-                </h3>
-                <Badge tone="neutral" className="shrink-0">
-                  {recentMatches.length} match
-                </Badge>
-              </div>
-              <div className="divide-y divide-line">
-                {recentMatches.map((match) => (
-                  <DecidedMatchRow key={match.id} match={match} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {upcomingMatches.length > 0 ? (
-            <section aria-labelledby="live-upcoming-heading" className="min-w-0">
-              <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-3 sm:px-5">
-                <h3
-                  id="live-upcoming-heading"
-                  className="break-words font-display text-[18px] font-semibold uppercase leading-none text-fg"
-                >
-                  Pertandingan berikutnya
-                </h3>
-                <Badge tone="neutral" className="shrink-0">
-                  {upcomingMatches.length} match
-                </Badge>
-              </div>
-              <div className="divide-y divide-line">
-                {upcomingMatches.map((match) => (
-                  <UpcomingRow key={match.id} match={match} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function WinnerBannerSlide({ match }: { match: PublicMatch }) {
-  return (
-    <article className="card-surface flex h-full flex-col gap-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[5px] border border-jade-line bg-jade-soft text-jade-ink">
-            <Trophy className="size-4" aria-hidden="true" />
+    <article className="card-surface flex h-[340px] flex-col overflow-hidden sm:h-[320px]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-line px-4 py-3 sm:gap-x-4 sm:px-5 sm:py-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <span
+            className={clsx(
+              'grid size-8 shrink-0 place-items-center rounded-[5px] border sm:size-9',
+              iconClassName,
+            )}
+          >
+            {icon}
           </span>
-          <h2 className="min-w-0 break-words font-display text-[22px] font-semibold uppercase leading-none text-fg sm:text-[26px]">
-            Pemenang pertandingan
-          </h2>
-        </div>
-        <span className="shrink-0 text-[12px] text-muted">Baru diputuskan</span>
-      </div>
-      <div className="my-auto flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-t border-line pt-4 sm:gap-x-6">
-        <div className="min-w-0 flex-1 basis-40">
-          <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted">
-            {match.eventName} • {match.label}
-            {match.tatami ? ` • Tatami ${match.tatami}` : ''}
-          </p>
-          <p className="mt-1.5 break-words font-display text-[25px] font-semibold uppercase leading-[1.04] text-fg sm:text-[28px]">
-            {match.winner?.name ?? 'Pemenang belum ditetapkan'}
-          </p>
-          <p className="mt-1 break-words text-[12.5px] leading-snug text-muted">
-            {match.winner?.contingent ?? '—'}
-            {match.loser?.name ? ` · mengalahkan ${match.loser.name}` : ''}
-          </p>
-        </div>
-        <div className="shrink-0 text-right">
-          {match.scoreA != null || match.scoreB != null ? (
-            <p className="font-display text-[32px] font-semibold leading-none tabular-nums text-fg sm:text-[36px]">
-              {match.scoreA ?? 0}
-              <span className="mx-1 text-faint">–</span>
-              {match.scoreB ?? 0}
-            </p>
-          ) : (
-            <p className="font-display text-[15px] font-semibold uppercase tracking-[0.06em] text-muted">
-              {match.discipline === 'kata' ? 'Kata' : '—'}
-            </p>
-          )}
-          <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-jade-ink">
-            {match.status === 'walkover' ? 'WO' : 'Menang'}
-          </p>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function UpcomingBannerSlide({ match, total }: { match: PublicMatch; total: number }) {
-  return (
-    <article className="card-surface flex h-full flex-col gap-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[5px] border border-line bg-surface-2 text-muted-strong">
-            <CalendarClock className="size-4" aria-hidden="true" />
-          </span>
-          <h2 className="min-w-0 break-words font-display text-[22px] font-semibold uppercase leading-none text-fg sm:text-[26px]">
-            Pertandingan berikutnya
+          <h2
+            id={headingId}
+            className="min-w-0 break-words font-display text-[20px] font-semibold uppercase leading-none text-fg sm:text-[26px]"
+          >
+            {title}
           </h2>
         </div>
         <Badge tone="neutral" className="shrink-0">
-          {total} match
+          {count} match
         </Badge>
       </div>
-      <div className="my-auto flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-t border-line pt-4 sm:gap-x-6">
-        <div className="min-w-0 flex-1 basis-40">
-          <p className="break-words text-[11px] font-semibold uppercase leading-snug tracking-[0.06em] text-muted">
-            Match {match.matchNo} • {match.label}
-          </p>
-          <p className="mt-1.5 break-words font-display text-[23px] font-semibold uppercase leading-[1.05] text-fg sm:text-[26px]">
-            {match.eventName}
-          </p>
-          <p className="mt-1.5 break-words text-[13px] font-semibold leading-snug text-fg">
-            {match.a?.name ?? 'Menunggu'} <span className="font-normal text-muted">vs</span>{' '}
-            {match.b?.name ?? 'Menunggu'}
-          </p>
-        </div>
-        <div className="shrink-0 text-right">
-          {match.tatami != null ? (
-            <>
-              <p className="text-[11px] font-semibold uppercase leading-none tracking-[0.1em] text-muted-strong">
-                Tatami
-              </p>
-              <p className="mt-1.5 font-display text-[30px] font-semibold leading-none tabular-nums text-fg sm:text-[34px]">
-                {match.tatami}
-              </p>
-            </>
-          ) : (
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-              Belum dijadwalkan
-            </p>
-          )}
-        </div>
+      <div
+        role="region"
+        aria-labelledby={headingId}
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto focus-visible:[outline-offset:-3px]"
+      >
+        <div className="divide-y divide-line">{children}</div>
       </div>
     </article>
+  );
+}
+
+function WinnersBannerSlide({ matches }: { matches: PublicMatch[] }) {
+  return (
+    <ListBannerSlide
+      id="live-winners"
+      title="Pemenang pertandingan"
+      count={matches.length}
+      icon={<Trophy className="size-4" aria-hidden="true" />}
+      iconClassName="border-jade-line bg-jade-soft text-jade-ink"
+    >
+      {matches.map((match) => (
+        <DecidedMatchRow key={match.id} match={match} />
+      ))}
+    </ListBannerSlide>
+  );
+}
+
+function UpcomingBannerSlide({ matches }: { matches: PublicMatch[] }) {
+  return (
+    <ListBannerSlide
+      id="live-upcoming"
+      title="Pertandingan berikutnya"
+      count={matches.length}
+      icon={<CalendarClock className="size-4" aria-hidden="true" />}
+      iconClassName="border-line bg-surface-2 text-muted-strong"
+    >
+      {matches.map((match) => (
+        <UpcomingRow key={match.id} match={match} />
+      ))}
+    </ListBannerSlide>
   );
 }
 
