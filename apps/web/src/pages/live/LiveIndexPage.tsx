@@ -183,7 +183,7 @@ export function LiveIndexPage() {
         )}
       </main>
 
-      <SiteFooter meta="Papan skor & manajemen turnamen karate" />
+      <SiteFooter meta="Papan skor & manajemen turnamen karate" className="hidden md:block" />
     </div>
   );
 }

@@ -1583,11 +1583,15 @@ export function LiveCompetitionPage() {
                 </dl>
               </div>
             </div>
+
+            <p className="pt-1 text-[11px] font-semibold uppercase leading-snug tracking-[0.12em] text-muted">
+              © {new Date().getFullYear()} HikariCoding
+            </p>
           </section>
         ) : null}
       </main>
 
-      <SiteFooter tone="dark" meta={`${competition.name}`} />
+      <SiteFooter tone="dark" meta={competition.name} className="hidden md:block" />
 
       <BottomNav label="Tab turnamen live" className="md:hidden">
         {TABS.map((item) => (

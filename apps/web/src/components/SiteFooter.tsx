@@ -8,9 +8,11 @@ import type { ReactNode } from 'react';
 export function SiteFooter({
   tone = 'light',
   meta,
+  className,
 }: {
   tone?: 'light' | 'dark';
   meta?: ReactNode;
+  className?: string;
 }) {
   const dark = tone === 'dark';
   return (
@@ -18,6 +20,7 @@ export function SiteFooter({
       className={clsx(
         'border-t',
         dark ? 'border-white/10 bg-ink text-white' : 'border-line bg-surface text-fg',
+        className,
       )}
     >
       <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
