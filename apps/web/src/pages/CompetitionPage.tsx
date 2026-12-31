@@ -27,8 +27,6 @@ import {
   Search,
   Sheet,
   ShieldCheck,
-  Sparkles,
-  Swords,
   Trash2,
   Trophy,
   UserPlus,
@@ -832,7 +830,7 @@ export function CompetitionPage() {
               <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-faint" aria-hidden="true" />
               <span className="min-w-0 break-words">
                 {formatDate(competition.startDate)}
-                {competition.endDate ? ` – ${formatDate(competition.endDate)}` : ''}
+                {competition.endDate ? ` sd. ${formatDate(competition.endDate)}` : ''}
               </span>
             </span>
             <span className="inline-flex min-w-0 max-w-full items-start gap-1.5">
@@ -841,10 +839,6 @@ export function CompetitionPage() {
                 {[competition.venue, competition.city].filter(Boolean).join(', ') ||
                   'Lokasi belum diisi'}
               </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Users className="size-3.5 shrink-0 text-faint" aria-hidden="true" />
-              {competition.athleteCount ?? 0} atlet
             </span>
           </span>
         }
@@ -928,85 +922,7 @@ export function CompetitionPage() {
             />
           </MetricStrip>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-            <Card className="p-5 sm:p-6">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="break-words font-display text-[21px] font-semibold uppercase leading-none text-fg">
-                    Status pertandingan
-                  </h2>
-                  <p className="mt-1.5 text-[12px] text-muted tnum">
-                    {events.length} nomor, {stats.running} sedang berjalan.
-                  </p>
-                </div>
-                <Button variant="secondary" size="sm" onClick={() => setTab('nomor')} className="shrink-0">
-                  Lihat semua
-                </Button>
-              </div>
-
-              {events.length === 0 ? (
-                <EmptyState
-                  className="mt-5"
-                  icon={ClipboardList}
-                  title="Belum ada nomor"
-                  description="Tambahkan nomor pertandingan untuk mulai mendaftarkan peserta."
-                  action={
-                    <Button size="sm" icon={Plus} onClick={() => setEventModalOpen(true)}>
-                      Tambah nomor
-                    </Button>
-                  }
-                />
-              ) : (
-                <div className="mt-5 divide-y divide-line border-y border-line">
-                  {events.slice(0, 5).map((event) => {
-                    const total = event.matchCount ?? 0;
-                    const done = event.completedCount ?? 0;
-                    const percent = total > 0 ? (done / total) * 100 : 0;
-                    return (
-                      <Link
-                        key={event.id}
-                        to={`/kompetisi/${competitionId}/nomor/${event.id}`}
-                        className="group flex items-start gap-3 py-3.5 transition-colors"
-                      >
-                        <span
-                          className={clsx(
-                            'mt-0.5 size-4 shrink-0',
-                            event.discipline === 'kata' ? 'text-kata-text' : 'text-aka-text',
-                          )}
-                        >
-                          {event.discipline === 'kata' ? (
-                            <Sparkles className="size-4" aria-hidden="true" />
-                          ) : (
-                            <Swords className="size-4" aria-hidden="true" />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="min-w-0 break-words text-[13.5px] font-semibold leading-snug text-fg">
-                              {event.name}
-                            </p>
-                            <EventStatusBadge status={event.status} />
-                          </div>
-                          <p className="mt-1 break-words text-[12px] text-muted">
-                            {eventMeta(event)}, {event.entryCount ?? 0} peserta
-                          </p>
-                          <div className="mt-2.5 flex items-center gap-3">
-                            <ProgressBar value={percent} className="flex-1" />
-                            <span className="w-11 text-right text-[12px] font-semibold text-muted tnum">
-                              {done}/{total}
-                            </span>
-                          </div>
-                        </div>
-                        <ChevronRight
-                          className="mt-2 size-4 shrink-0 text-faint transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-fg"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
+          <div className="min-w-0">
 
             <div className="min-w-0 space-y-5">
               <section className="ink-sheet overflow-hidden p-5 sm:p-6">
@@ -1174,23 +1090,8 @@ export function CompetitionPage() {
                 return (
                   <Card key={event.id} className="flex flex-col p-4 transition-colors hover:border-line-strong sm:p-5">
                     <div className="flex items-start gap-3">
-                      <span
-                        className={clsx(
-                          'mt-0.5 size-4 shrink-0',
-                          event.discipline === 'kata' ? 'text-kata-text' : 'text-aka-text',
-                        )}
-                      >
-                        {event.discipline === 'kata' ? (
-                          <Sparkles className="size-4" aria-hidden="true" />
-                        ) : (
-                          <Swords className="size-4" aria-hidden="true" />
-                        )}
-                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge tone={event.discipline === 'kata' ? 'violet' : 'red'}>
-                            {event.discipline === 'kata' ? 'Kata' : 'Kumite'}
-                          </Badge>
                           {isFestivalSummary(event) ? <Badge tone="amber">Festival</Badge> : null}
                           <DrawStatusBadge status={event.drawStatus} />
                           <EventStatusBadge status={event.status} />
@@ -1198,7 +1099,6 @@ export function CompetitionPage() {
                         <h2 className="mt-2 break-words font-display text-[21px] font-semibold uppercase leading-[1.04] text-fg">
                           {event.name}
                         </h2>
-                        <p className="mt-1 break-words text-[12px] text-muted">{eventMeta(event)}</p>
                       </div>
                       <span className="shrink-0 text-right">
                         <span className="block font-display text-[26px] font-semibold leading-none text-fg tnum">
