@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import { Trophy } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /**
@@ -29,10 +28,6 @@ export function SiteFooter({
               dark ? 'text-white' : 'text-fg',
             )}
           >
-            <Trophy
-              className={clsx('size-4', dark ? 'text-gold-bright' : 'text-gold-text')}
-              aria-hidden="true"
-            />
             Tatami Arena
           </span>
           <p
