@@ -10,6 +10,8 @@ import {
   ChevronDown,
   CircleDot,
   Clock3,
+  Flag,
+  Info,
   LayoutGrid,
   MapPin,
   Medal as MedalIcon,
@@ -119,7 +121,7 @@ interface PublicBracketResponse {
   }>;
 }
 
-type LiveTab = 'live' | 'bagan' | 'jadwal' | 'hasil';
+type LiveTab = 'live' | 'bagan' | 'jadwal' | 'hasil' | 'info';
 type ScheduleStatusFilter = 'all' | 'done' | 'upcoming';
 type ResultFormatFilter = 'all' | 'festival' | 'open';
 
@@ -157,6 +159,15 @@ function matchesScheduleStatusFilter(match: PublicMatch, filter: ScheduleStatusF
   return !isFinishedMatchStatus(match.status);
 }
 
+function competitionDateRange(competition: Competition): string {
+  if (!competition.startDate) return 'Belum diisi';
+  return `${formatDate(competition.startDate)}${
+    competition.endDate && competition.endDate !== competition.startDate
+      ? ` — ${formatDate(competition.endDate)}`
+      : ''
+  }`;
+}
+
 interface ScheduleClassItem {
   eventId: string;
   eventName: string;
@@ -175,6 +186,7 @@ const TABS: Array<{ value: LiveTab; label: string; icon: typeof Radio }> = [
   { value: 'bagan', label: 'Bagan', icon: LayoutGrid },
   { value: 'jadwal', label: 'Jadwal', icon: CalendarClock },
   { value: 'hasil', label: 'Hasil', icon: Trophy },
+  { value: 'info', label: 'Info', icon: Info },
 ];
 
 function rankChipClass(index: number): string {
@@ -628,7 +640,7 @@ export function LiveCompetitionPage() {
             })}
           </nav>
           <div className="flex items-center gap-2.5">
-            <span className="hidden items-center gap-2 rounded-[4px] border border-white/12 px-2.5 py-2 text-[11px] font-semibold uppercase leading-none tracking-[0.1em] text-white/80 sm:inline-flex">
+            <span className="hidden items-center gap-2 rounded-[4px] border border-white/12 px-2.5 py-2 text-[11px] font-semibold uppercase leading-none tracking-[0.1em] text-white/80 lg:inline-flex">
               <span className="relative flex size-2" aria-hidden="true">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-aka opacity-60" />
                 <span className="relative inline-flex size-2 rounded-full bg-aka" />
@@ -640,75 +652,17 @@ export function LiveCompetitionPage() {
         </div>
       </header>
 
-      <section className="border-b border-white/10 bg-ink pb-8 pt-8 text-white sm:pb-10 sm:pt-10">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <h1 className="display-title max-w-4xl break-words text-[34px] leading-[0.94] sm:text-[44px] lg:text-[52px]">
-            {competition.name}
-          </h1>
-          {competition.organizer ? (
-            <p className="mt-3.5 break-words text-[13.5px] leading-relaxed text-white/60">
-              Diselenggarakan oleh{' '}
-              <span className="font-semibold text-white/85">{competition.organizer}</span>
-            </p>
-          ) : null}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[12.5px] text-white/65">
-            <span className="inline-flex min-w-0 max-w-full items-start gap-2">
-              <CalendarDays className="mt-0.5 size-4 shrink-0 text-white/45" aria-hidden="true" />
-              <span className="min-w-0 break-words">
-                {formatDate(competition.startDate)}
-                {competition.endDate && competition.endDate !== competition.startDate
-                  ? ` — ${formatDate(competition.endDate)}`
-                  : ''}
-              </span>
-            </span>
-            <span className="inline-flex min-w-0 max-w-full items-start gap-2">
-              <MapPin className="mt-0.5 size-4 shrink-0 text-white/45" aria-hidden="true" />
-              <span className="min-w-0 break-words">
-                {[competition.venue, competition.city].filter(Boolean).join(', ') ||
-                  'Lokasi belum diisi'}
-              </span>
-            </span>
-          </div>
-
-          <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[7px] border border-white/12 bg-white/12 sm:grid-cols-4">
-            {[
-              { label: 'Pertandingan', value: stats?.matches ?? 0, icon: Trophy },
-              { label: 'Atlet', value: stats?.athletes ?? 0, icon: Users },
-              { label: 'Berlangsung', value: liveMatches.length, icon: CircleDot, live: true },
-              { label: 'Selesai', value: stats?.completed ?? 0, icon: CheckCircle2 },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.label}
-                  className="flex min-w-0 flex-col justify-between gap-3 bg-ink px-4 py-4 sm:px-5 sm:py-5"
-                >
-                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase leading-snug tracking-[0.1em] text-white/50">
-                    <Icon
-                      className={clsx(
-                        'size-3.5 shrink-0',
-                        item.live ? 'text-aka-bright' : 'text-white/50',
-                      )}
-                      aria-hidden="true"
-                    />
-                    {item.label}
-                  </dt>
-                  <dd
-                    className={clsx(
-                      'font-display text-[32px] font-semibold leading-none tnum sm:text-[38px]',
-                      item.live ? 'text-aka-bright' : 'text-white',
-                    )}
-                  >
-                    {item.value}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </div>
-      </section>
-
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        {tab === 'live' ? (
+          <h1 className="sr-only">{competition.name}</h1>
+        ) : (
+          <div className="mb-6 border-b border-line pb-4 sm:mb-7 sm:pb-5">
+            <h1 className="display-title max-w-4xl break-words text-[30px] leading-[0.96] sm:text-[38px] lg:text-[44px]">
+              {competition.name}
+            </h1>
+          </div>
+        )}
+
         {tab === 'live' ? (
           <div className="space-y-8">
             <section className="space-y-4">
@@ -1531,6 +1485,108 @@ export function LiveCompetitionPage() {
               </div>
             )}
           </div>
+        ) : null}
+
+        {tab === 'info' ? (
+          <section aria-labelledby="live-info-heading" className="space-y-5">
+            <div className="min-w-0">
+              <h2
+                id="live-info-heading"
+                className="break-words font-display text-[24px] font-semibold uppercase leading-none text-fg sm:text-[28px]"
+              >
+                Info kompetisi
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-muted">
+                Penyelenggara, tanggal, lokasi, dan ringkasan pertandingan.
+              </p>
+            </div>
+
+            <div className="overflow-hidden rounded-[7px] border border-white/10 bg-ink text-white">
+              <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+                <div className="flex min-w-0 flex-col p-5 sm:p-7">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase leading-none tracking-[0.1em] text-white/50">
+                      Penyelenggara
+                    </p>
+                    <p className="mt-2 break-words font-display text-[25px] font-semibold uppercase leading-[1.02] text-white sm:text-[30px]">
+                      {competition.organizer?.trim() || 'Belum diisi'}
+                    </p>
+                  </div>
+
+                  <div className="mt-6 flex flex-1 flex-col justify-end lg:mt-8">
+                    <dl className="grid gap-4 border-t border-white/10 pt-5 sm:grid-cols-2">
+                      <div className="min-w-0">
+                        <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase leading-none tracking-[0.1em] text-white/50">
+                          <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+                          Tanggal
+                        </dt>
+                        <dd className="mt-2 break-words text-[14px] font-medium leading-snug text-white/90 tnum">
+                          {competitionDateRange(competition)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase leading-none tracking-[0.1em] text-white/50">
+                          <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                          Lokasi
+                        </dt>
+                        <dd className="mt-2 break-words text-[14px] font-medium leading-snug text-white/90">
+                          {[competition.venue, competition.city].filter(Boolean).join(', ') ||
+                            'Belum diisi'}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/12 lg:border-l lg:border-t-0">
+                  {[
+                    { label: 'Pertandingan', value: stats?.matches ?? 0, icon: Trophy },
+                    { label: 'Atlet', value: stats?.athletes ?? 0, icon: Users },
+                    { label: 'Kontingen', value: stats?.contingents ?? 0, icon: Flag },
+                    {
+                      label: 'Berlangsung',
+                      value: liveMatches.length,
+                      icon: CircleDot,
+                      live: true,
+                    },
+                    { label: 'Selesai', value: stats?.completed ?? 0, icon: CheckCircle2 },
+                    {
+                      label: 'Tatami',
+                      value: mainQuery.data?.tatamis.length ?? 0,
+                      icon: LayoutGrid,
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.label}
+                        className="flex min-w-0 flex-col justify-between gap-3 bg-ink px-4 py-4 sm:px-5 sm:py-5"
+                      >
+                        <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase leading-snug tracking-[0.1em] text-white/50">
+                          <Icon
+                            className={clsx(
+                              'size-3.5 shrink-0',
+                              item.live ? 'text-aka-bright' : 'text-white/50',
+                            )}
+                            aria-hidden="true"
+                          />
+                          {item.label}
+                        </dt>
+                        <dd
+                          className={clsx(
+                            'font-display text-[32px] font-semibold leading-none tnum sm:text-[38px]',
+                            item.live ? 'text-aka-bright' : 'text-white',
+                          )}
+                        >
+                          {item.value}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            </div>
+          </section>
         ) : null}
       </main>
 
