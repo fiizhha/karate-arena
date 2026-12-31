@@ -31,7 +31,7 @@ import { formatDate, isFestivalEvent } from '@karate/core';
 import { ApiError, api, formatApiError } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { useRoom } from '../lib/socket';
-import { eventMeta, genderLabel } from '../lib/labels';
+import { genderLabel } from '../lib/labels';
 import type {
   Athlete,
   AthleteRef,
@@ -432,31 +432,12 @@ export function EventPage() {
         description={
           <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="inline-flex flex-wrap items-center gap-2">
-              <Badge tone={isKata ? 'violet' : 'red'}>
-                {isKata ? (
-                  <Sparkles className="size-3" aria-hidden="true" />
-                ) : (
-                  <Swords className="size-3" aria-hidden="true" />
-                )}
-                {isKata ? 'Kata' : 'Kumite'}
-              </Badge>
               <EventStatusBadge status={event.status} />
             </span>
-            <span className="min-w-0 break-words">{eventMeta(event)}</span>
             <span className="inline-flex items-center gap-1.5">
               <Users className="size-3.5 shrink-0 text-faint" aria-hidden="true" />
               {entries.length} peserta
             </span>
-            {event.competitionSlug ? (
-              <a
-                href={`/live/${event.competitionSlug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-semibold text-ao-text hover:underline"
-              >
-                <CircleDot className="size-3.5" aria-hidden="true" /> Lihat halaman live
-              </a>
-            ) : null}
           </span>
         }
         actions={
