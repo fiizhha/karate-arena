@@ -819,9 +819,6 @@ export function LiveCompetitionPage() {
                     <h3 className="break-words font-display text-[23px] font-semibold uppercase leading-none text-fg sm:text-[26px]">
                       {selectedEvent.name}
                     </h3>
-                    <p className="mt-1.5 break-words text-[12.5px] text-muted tnum">
-                      {eventMeta(selectedEvent)} • {selectedEvent.entryCount ?? 0} peserta
-                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <EventStatusBadge status={selectedEvent.status} />
@@ -1590,7 +1587,7 @@ export function LiveCompetitionPage() {
         ) : null}
       </main>
 
-      <SiteFooter tone="dark" meta={`${competition.name} · diperbarui otomatis`} />
+      <SiteFooter tone="dark" meta={`${competition.name}`} />
 
       <BottomNav label="Tab turnamen live" className="md:hidden">
         {TABS.map((item) => (
