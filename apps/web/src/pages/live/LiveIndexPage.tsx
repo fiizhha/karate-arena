@@ -66,8 +66,7 @@ export function LiveIndexPage() {
               <span className="text-white/40">langsung dari tatami.</span>
             </h1>
             <p className="mt-4 max-w-xl text-[13.5px] leading-relaxed text-white/70">
-              Ikuti bagan, jadwal pertandingan, dan hasil setiap nomor secara langsung. Tidak perlu
-              akun — cukup pilih turnamen di bawah.
+              Ikuti bagan, jadwal pertandingan, dan hasil setiap nomor secara langsung.
             </p>
           </div>
 
