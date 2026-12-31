@@ -55,7 +55,7 @@ export function LoginPage() {
             <span className="text-white/35">Satu sistem.</span>
           </h1>
           <p className="mt-5 max-w-md text-[14px] leading-relaxed text-white/70">
-            Dari undian bagan, papan skor ring, sampai hasil live untuk penonton — semuanya bergerak
+            Dari undian bagan, papan skor tatami, sampai hasil live untuk penonton semuanya bergerak
             dalam satu alur yang rapi.
           </p>
 
@@ -93,9 +93,6 @@ export function LoginPage() {
           <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">
             Tatami Arena · © 2026 HikariCoding
           </p>
-          <a href="/live/" className="text-[12px] font-semibold text-white/70 transition-colors hover:text-white">
-            Buka halaman live publik →
-          </a>
         </div>
       </section>
 
