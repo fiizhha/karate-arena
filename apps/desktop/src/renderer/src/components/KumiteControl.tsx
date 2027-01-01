@@ -21,7 +21,7 @@ import {
   type Side,
 } from '@karate/core';
 import type { OperatorMatch } from '../lib/pack';
-import { playAtoshiCue, playTimeUpCue, unlockAudio } from '../lib/sound';
+import { cancelKumiteCues, scheduleKumiteCues, unlockAudio } from '../lib/sound';
 import { Button, SectionLabel } from './ui';
 
 const PENALTIES: PenaltyType[] = ['chukoku', 'keikoku', 'hansoku_chui', 'hansoku', 'shikkaku'];
@@ -245,37 +245,112 @@ export function KumiteControl({
     Math.min(100, (state.remainingMs / Math.max(1, state.durationMs)) * 100),
   );
 
-  const previousRemaining = useRef(state.remainingMs);
-  const wasRunning = useRef(state.running);
-  const previousStatus = useRef(state.status);
+  // Cue scheduling is anchored to the running clock's epoch timestamps so the
+  // warning lands at exactly 15.000s remaining and time-up at exactly 0.000s,
+  // independent of the UI refresh interval. The warning is considered handled
+  // once its scheduled moment passes so pausing inside the last 15 seconds does
+  // not replay it on resume.
+  const warnedRef = useRef(state.running && state.remainingMs <= ATOSHI_THRESHOLD_MS);
+  const warnedTimerRef = useRef<number | null>(null);
+  const matchIdRef = useRef(state.matchId);
+
+  useEffect(
+    () => () => {
+      if (warnedTimerRef.current != null) {
+        window.clearTimeout(warnedTimerRef.current);
+        warnedTimerRef.current = null;
+      }
+      cancelKumiteCues();
+    },
+    [],
+  );
 
   useEffect(() => {
-    const previous = previousRemaining.current;
-    const next = state.remainingMs;
-    if (soundsEnabled) {
-      const joinedThreshold =
-        previous > ATOSHI_THRESHOLD_MS && next <= ATOSHI_THRESHOLD_MS && next > 0;
-      // A fresh start on an already-short clock (at or below 15s) belongs to
-      // the final stretch immediately, but resuming from a pause in that same
-      // stretch should not repeat the warning.
-      const startedShort =
-        previousStatus.current === 'idle' &&
-        state.status === 'running' &&
-        next <= ATOSHI_THRESHOLD_MS &&
-        next > 0;
-      if (wasRunning.current && joinedThreshold) {
-        playAtoshiCue();
-      } else if (startedShort) {
-        playAtoshiCue();
+    const clearWarnTimer = () => {
+      if (warnedTimerRef.current != null) {
+        window.clearTimeout(warnedTimerRef.current);
+        warnedTimerRef.current = null;
       }
-      if (wasRunning.current && previous > 0 && next <= 0) {
-        playTimeUpCue();
+    };
+
+    const switchedMatch = matchIdRef.current !== state.matchId;
+    if (switchedMatch) {
+      matchIdRef.current = state.matchId;
+      warnedRef.current = false;
+      cancelKumiteCues();
+    }
+
+    if (!soundsEnabled) {
+      clearWarnTimer();
+      cancelKumiteCues();
+      return;
+    }
+
+    // The clock tick that reaches 0 turns a running match into paused. Keep
+    // the just-started time-up audio alive instead of cancelling it with the
+    // state change.
+    if (
+      !switchedMatch &&
+      !state.running &&
+      state.status === 'paused' &&
+      state.remainingMs <= 0
+    ) {
+      return;
+    }
+
+    clearWarnTimer();
+
+    if (!state.running || state.startedAt == null) {
+      cancelKumiteCues();
+      if (state.status === 'idle' || state.status === 'ended') {
+        warnedRef.current = false;
+      } else if (state.status === 'paused' && state.remainingMs > ATOSHI_THRESHOLD_MS) {
+        warnedRef.current = false;
+      }
+      return;
+    }
+
+    cancelKumiteCues();
+
+    const now = Date.now();
+    const remaining = Math.max(0, state.remainingAtStart - (now - state.startedAt));
+    const timeUpAt = state.startedAt + state.remainingAtStart;
+
+    if (remaining > ATOSHI_THRESHOLD_MS) {
+      warnedRef.current = false;
+    }
+
+    let atoshiAt: number | null = null;
+    if (remaining > 0 && !warnedRef.current) {
+      if (remaining > ATOSHI_THRESHOLD_MS) {
+        atoshiAt = state.startedAt + (state.remainingAtStart - ATOSHI_THRESHOLD_MS);
+        warnedTimerRef.current = window.setTimeout(
+          () => {
+            warnedRef.current = true;
+            warnedTimerRef.current = null;
+          },
+          Math.max(0, atoshiAt - Date.now()),
+        );
+      } else {
+        // Starting or resuming a clock already inside the last 15 seconds
+        // without a prior warning plays the cue immediately.
+        atoshiAt = now;
+        warnedRef.current = true;
       }
     }
-    previousRemaining.current = next;
-    wasRunning.current = state.running;
-    previousStatus.current = state.status;
-  }, [state.remainingMs, state.running, state.status, soundsEnabled]);
+
+    scheduleKumiteCues({
+      atoshiAt,
+      timeUpAt: timeUpAt > now ? timeUpAt : now,
+    });
+  }, [
+    state.matchId,
+    state.running,
+    state.startedAt,
+    state.remainingAtStart,
+    state.status,
+    soundsEnabled,
+  ]);
 
   return (
     <div className="mt-4">

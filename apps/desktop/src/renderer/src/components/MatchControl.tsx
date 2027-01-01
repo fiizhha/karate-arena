@@ -207,7 +207,7 @@ export function MatchControl({
         if (!previous?.running) return previous;
         return syncKumiteClock(previous);
       });
-    }, 100);
+    }, 25);
     return () => window.clearInterval(id);
   }, [kumite?.running]);
 

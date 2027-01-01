@@ -3,8 +3,10 @@ import finishMatchAudio from '../assets/finish-match.mp3?inline';
 /**
  * Kumite cue set. The final-15-seconds warning and the time-up cue use the
  * bundled finish-match recording; Web Audio lets time-up replay it twice at a
- * faster tempo. The AudioContext is created lazily so the renderer starts
- * without touching the audio device.
+ * faster tempo with no gap. Timer cues are scheduled on the AudioContext clock
+ * against epoch timestamps so they start on the exact clock tick rather than
+ * waiting for the next React render. The AudioContext is created lazily so the
+ * renderer starts without touching the audio device.
  */
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -12,7 +14,24 @@ let samplePromise: Promise<AudioBuffer | null> | null = null;
 let sampleBuffer: AudioBuffer | null = null;
 
 const TIME_UP_PLAYBACK_RATE = 1.3;
-const TIME_UP_REPEAT_GAP_SEC = 0.12;
+const NOW_START_LEAD_SEC = 0.01;
+
+type KumiteCueKind = 'atoshi' | 'timeup';
+
+export interface KumiteCueSchedule {
+  /** Epoch milliseconds (Date.now) for the 15-second warning. */
+  atoshiAt?: number | null;
+  /** Epoch milliseconds (Date.now) for time-up. */
+  timeUpAt?: number | null;
+}
+
+interface ScheduledVoice {
+  node: AudioScheduledSourceNode;
+  cleanup: () => void;
+}
+
+const pendingTimerCues = new Set<() => void>();
+let timerCueVersion = 0;
 
 function audioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -30,6 +49,12 @@ function audioContext(): AudioContext | null {
   } catch {
     return null;
   }
+}
+
+function ensureRunning(ctx: AudioContext): Promise<void> {
+  return ctx.state === 'suspended'
+    ? ctx.resume().catch(() => undefined)
+    : Promise.resolve();
 }
 
 function loadFinishMatch(ctx: AudioContext): Promise<AudioBuffer | null> {
@@ -57,19 +82,19 @@ function loadFinishMatch(ctx: AudioContext): Promise<AudioBuffer | null> {
 export function unlockAudio(): void {
   const ctx = audioContext();
   if (!ctx) return;
-  if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+  void ensureRunning(ctx);
   void loadFinishMatch(ctx);
 }
 
-function tone(
+function playToneNode(
   ctx: AudioContext,
   frequency: number,
   start: number,
   duration: number,
   volume: number,
   type: OscillatorType = 'sine',
-): void {
-  if (!master) return;
+): ScheduledVoice | null {
+  if (!master) return null;
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
   oscillator.type = type;
@@ -81,15 +106,29 @@ function tone(
   gain.connect(master);
   oscillator.start(start);
   oscillator.stop(start + duration + 0.03);
+  const cleanup = () => {
+    try {
+      oscillator.stop(0);
+    } catch {
+      // Already stopped or ended.
+    }
+    try {
+      oscillator.disconnect();
+      gain.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+  };
+  return { node: oscillator, cleanup };
 }
 
-function playBuffer(
+function playBufferNode(
   ctx: AudioContext,
   buffer: AudioBuffer,
   when: number,
   playbackRate: number,
-): void {
-  if (!master) return;
+): ScheduledVoice | null {
+  if (!master) return null;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.playbackRate.setValueAtTime(playbackRate, when);
@@ -98,56 +137,144 @@ function playBuffer(
   source.connect(gain);
   gain.connect(master);
   source.start(when);
+  const cleanup = () => {
+    try {
+      source.stop(0);
+    } catch {
+      // Already stopped or ended.
+    }
+    try {
+      source.disconnect();
+      gain.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+  };
+  return { node: source, cleanup };
 }
 
-function withFinishMatch(
-  play: (ctx: AudioContext, buffer: AudioBuffer, start: number) => void,
-  fallback: (ctx: AudioContext, start: number) => void,
+function registerTimerCue(voice: ScheduledVoice): void {
+  let active = true;
+  const stop = () => {
+    if (!active) return;
+    active = false;
+    pendingTimerCues.delete(stop);
+    voice.cleanup();
+  };
+  pendingTimerCues.add(stop);
+  voice.node.addEventListener(
+    'ended',
+    () => {
+      active = false;
+      pendingTimerCues.delete(stop);
+    },
+    { once: true },
+  );
+}
+
+function startBufferCue(
+  ctx: AudioContext,
+  buffer: AudioBuffer,
+  kind: KumiteCueKind,
+  start: number,
+  tracked: boolean,
 ): void {
+  const play = (when: number, rate: number) => {
+    const voice = playBufferNode(ctx, buffer, when, rate);
+    if (voice && tracked) registerTimerCue(voice);
+  };
+  if (kind === 'atoshi') {
+    play(start, 1);
+    return;
+  }
+  const clipDuration = buffer.duration / TIME_UP_PLAYBACK_RATE;
+  play(start, TIME_UP_PLAYBACK_RATE);
+  play(start + clipDuration, TIME_UP_PLAYBACK_RATE);
+}
+
+function startFallbackCue(
+  ctx: AudioContext,
+  kind: KumiteCueKind,
+  start: number,
+  tracked: boolean,
+): void {
+  const voices =
+    kind === 'atoshi'
+      ? [
+          playToneNode(ctx, 880, start, 0.14, 0.32, 'triangle'),
+          playToneNode(ctx, 1174.66, start + 0.17, 0.22, 0.28, 'triangle'),
+        ]
+      : [
+          playToneNode(ctx, 220, start, 0.32, 0.36, 'square'),
+          playToneNode(ctx, 220, start + 0.4, 0.32, 0.36, 'square'),
+          playToneNode(ctx, 165, start + 0.8, 0.6, 0.4, 'square'),
+        ];
+  for (const voice of voices) {
+    if (voice && tracked) registerTimerCue(voice);
+  }
+}
+
+/** Cancel any timer cues that were scheduled ahead of time. */
+export function cancelKumiteCues(): void {
+  timerCueVersion += 1;
+  const pending = [...pendingTimerCues];
+  pendingTimerCues.clear();
+  for (const stop of pending) {
+    try {
+      stop();
+    } catch {
+      // Nothing left to stop.
+    }
+  }
+}
+
+/**
+ * Schedule the kumite warning and/or time-up cue against epoch timestamps.
+ * Calling this again replaces any previously scheduled timer cues.
+ */
+export function scheduleKumiteCues(schedule: KumiteCueSchedule): void {
+  cancelKumiteCues();
+  const version = timerCueVersion;
+  const cues: Array<{ kind: KumiteCueKind; targetWall: number }> = [];
+  if (schedule.atoshiAt != null) cues.push({ kind: 'atoshi', targetWall: schedule.atoshiAt });
+  if (schedule.timeUpAt != null) cues.push({ kind: 'timeup', targetWall: schedule.timeUpAt });
+  if (cues.length === 0) return;
+
   const ctx = audioContext();
   if (!ctx) return;
-  const resumed =
-    ctx.state === 'suspended' ? ctx.resume().catch(() => undefined) : Promise.resolve();
-  void resumed
+  void ensureRunning(ctx)
     .then(() => loadFinishMatch(ctx))
     .then((buffer) => {
-      if (ctx.state !== 'running') return;
-      const start = ctx.currentTime + 0.02;
-      if (buffer) play(ctx, buffer, start);
-      else fallback(ctx, start);
+      if (version !== timerCueVersion || ctx.state !== 'running') return;
+      const nowCtx = ctx.currentTime;
+      const nowWall = Date.now();
+      for (const cue of cues) {
+        const start = Math.max(nowCtx, nowCtx + (cue.targetWall - nowWall) / 1000);
+        if (buffer) startBufferCue(ctx, buffer, cue.kind, start, true);
+        else startFallbackCue(ctx, cue.kind, start, true);
+      }
     });
 }
 
-/** Atoshi baraku: finish-match audio as the clock enters its last 15 seconds. */
-export function playAtoshiCue(): void {
-  withFinishMatch(
-    (ctx, buffer, start) => {
-      playBuffer(ctx, buffer, start, 1);
-    },
-    (ctx, start) => {
-      tone(ctx, 880, start, 0.14, 0.32, 'triangle');
-      tone(ctx, 1174.66, start + 0.17, 0.22, 0.28, 'triangle');
-    },
-  );
+function playNow(kind: KumiteCueKind): void {
+  const ctx = audioContext();
+  if (!ctx) return;
+  void ensureRunning(ctx)
+    .then(() => loadFinishMatch(ctx))
+    .then((buffer) => {
+      if (ctx.state !== 'running') return;
+      const start = ctx.currentTime + NOW_START_LEAD_SEC;
+      if (buffer) startBufferCue(ctx, buffer, kind, start, false);
+      else startFallbackCue(ctx, kind, start, false);
+    });
 }
 
-/** Time up: finish-match audio played twice back-to-back at a faster tempo. */
+/** Atoshi baraku preview / immediate cue. */
+export function playAtoshiCue(): void {
+  playNow('atoshi');
+}
+
+/** Time up preview / immediate cue: two gapless replays at a faster tempo. */
 export function playTimeUpCue(): void {
-  withFinishMatch(
-    (ctx, buffer, start) => {
-      const clipDuration = buffer.duration / TIME_UP_PLAYBACK_RATE;
-      playBuffer(ctx, buffer, start, TIME_UP_PLAYBACK_RATE);
-      playBuffer(
-        ctx,
-        buffer,
-        start + clipDuration + TIME_UP_REPEAT_GAP_SEC,
-        TIME_UP_PLAYBACK_RATE,
-      );
-    },
-    (ctx, start) => {
-      tone(ctx, 220, start, 0.32, 0.36, 'square');
-      tone(ctx, 220, start + 0.4, 0.32, 0.36, 'square');
-      tone(ctx, 165, start + 0.8, 0.6, 0.4, 'square');
-    },
-  );
+  playNow('timeup');
 }
