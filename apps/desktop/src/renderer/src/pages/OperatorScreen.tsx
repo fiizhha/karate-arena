@@ -872,8 +872,8 @@ export function OperatorScreen({
                     <div>
                       <p className="text-[12px] font-semibold text-ink">Suara kumite</p>
                       <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500">
-                        Bunyi peringatan saat sisa 15 detik (atoshi baraku) dan saat waktu
-                        habis.
+                        Bunyi saat sisa 15 detik (atoshi baraku), lalu berbunyi dua kali
+                        dengan tempo lebih cepat saat waktu habis.
                       </p>
                     </div>
                   </div>

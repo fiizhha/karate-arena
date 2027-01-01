@@ -247,21 +247,35 @@ export function KumiteControl({
 
   const previousRemaining = useRef(state.remainingMs);
   const wasRunning = useRef(state.running);
+  const previousStatus = useRef(state.status);
 
   useEffect(() => {
     const previous = previousRemaining.current;
     const next = state.remainingMs;
-    if (soundsEnabled && wasRunning.current) {
-      if (previous > ATOSHI_THRESHOLD_MS && next <= ATOSHI_THRESHOLD_MS && next > 0) {
+    if (soundsEnabled) {
+      const joinedThreshold =
+        previous > ATOSHI_THRESHOLD_MS && next <= ATOSHI_THRESHOLD_MS && next > 0;
+      // A fresh start on an already-short clock (at or below 15s) belongs to
+      // the final stretch immediately, but resuming from a pause in that same
+      // stretch should not repeat the warning.
+      const startedShort =
+        previousStatus.current === 'idle' &&
+        state.status === 'running' &&
+        next <= ATOSHI_THRESHOLD_MS &&
+        next > 0;
+      if (wasRunning.current && joinedThreshold) {
+        playAtoshiCue();
+      } else if (startedShort) {
         playAtoshiCue();
       }
-      if (previous > 0 && next <= 0) {
+      if (wasRunning.current && previous > 0 && next <= 0) {
         playTimeUpCue();
       }
     }
     previousRemaining.current = next;
     wasRunning.current = state.running;
-  }, [state.remainingMs, state.running, soundsEnabled]);
+    previousStatus.current = state.status;
+  }, [state.remainingMs, state.running, state.status, soundsEnabled]);
 
   return (
     <div className="mt-4">
