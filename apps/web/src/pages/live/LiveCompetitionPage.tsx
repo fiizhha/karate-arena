@@ -168,6 +168,8 @@ function competitionDateRange(competition: Competition): string {
   }`;
 }
 
+type ScheduleClassStatus = 'upcoming' | 'partial' | 'live' | 'done';
+
 interface ScheduleClassItem {
   eventId: string;
   eventName: string;
@@ -179,7 +181,34 @@ interface ScheduleClassItem {
   totalMatches: number;
   remainingMatches: number;
   allFinished: boolean;
+  status: ScheduleClassStatus;
 }
+
+const SCHEDULE_CLASS_TONES: Record<
+  ScheduleClassStatus,
+  { row: string; pill: string; text: string }
+> = {
+  upcoming: {
+    row: 'border-ao-line bg-ao-soft/50 hover:bg-ao-soft/80',
+    pill: 'border-ao-line bg-surface text-ao-ink',
+    text: 'text-ao-ink',
+  },
+  partial: {
+    row: 'border-gold-line bg-gold-soft/60 hover:bg-gold-soft',
+    pill: 'border-gold-line bg-surface text-gold-ink',
+    text: 'text-gold-ink',
+  },
+  live: {
+    row: 'border-aka bg-aka-soft hover:bg-aka-soft',
+    pill: 'border-aka-line bg-surface text-aka-ink',
+    text: 'text-aka-ink',
+  },
+  done: {
+    row: 'border-jade bg-jade-soft/70 hover:bg-jade-soft',
+    pill: 'border-jade-line bg-surface text-jade-ink',
+    text: 'text-jade-ink',
+  },
+};
 
 const TABS: Array<{ value: LiveTab; label: string; icon: typeof Radio }> = [
   { value: 'live', label: 'Live', icon: Radio },
@@ -379,12 +408,22 @@ export function LiveCompetitionPage() {
       const remainingMatches = item.matches.filter(
         (match) => !isFinishedMatchStatus(match.status),
       ).length;
+      const liveMatch = item.matches.find((match) => match.status === 'live') ?? null;
+      const allFinished = item.matches.length > 0 && remainingMatches === 0;
+      const status: ScheduleClassStatus = liveMatch
+        ? 'live'
+        : allFinished
+          ? 'done'
+          : remainingMatches === item.matches.length
+            ? 'upcoming'
+            : 'partial';
       return {
         ...item,
-        liveMatch: item.matches.find((match) => match.status === 'live') ?? null,
+        liveMatch,
         totalMatches: item.matches.length,
         remainingMatches,
-        allFinished: item.matches.length > 0 && remainingMatches === 0,
+        allFinished,
+        status,
       };
     });
     return { tatami: group.tatami, classes };
@@ -1013,7 +1052,7 @@ export function LiveCompetitionPage() {
                     }
                   />
                 ) : (
-                  <div className="grid gap-4 xl:grid-cols-2">
+                  <div className="grid items-start gap-4 xl:grid-cols-2">
                     {visibleScheduleTatamis.map((group) => {
                       const total = group.classes.reduce(
                         (sum, item) => sum + item.matches.length,
@@ -1716,64 +1755,76 @@ function ScheduleClassDetails({
     if (isLive && detailsRef.current) detailsRef.current.open = true;
   }, [isLive]);
 
+  const tone = SCHEDULE_CLASS_TONES[item.status];
+  const statusLabel =
+    item.status === 'live'
+      ? 'Sedang bertanding'
+      : item.status === 'done'
+        ? 'Selesai'
+        : item.status === 'partial'
+          ? `Sisa ${item.remainingMatches} match`
+          : 'Belum dimulai';
+
   return (
-    <details ref={detailsRef} className={clsx('group', isLive && 'bg-aka-soft/35')}>
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+    <details ref={detailsRef} className="group">
+      <summary
+        className={clsx(
+          'flex min-h-14 cursor-pointer list-none items-center gap-3 border-l-4 px-4 py-3 transition-colors duration-150 sm:px-5 [&::-webkit-details-marker]:hidden',
+          tone.row,
+        )}
+      >
         <div className="min-w-0 flex-1">
           <p className="break-words text-[13px] font-semibold leading-snug text-fg">
             {item.eventName}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
-            {isLive ? (
-              <>
-                <span className="inline-flex items-center gap-1 font-semibold text-aka-ink">
-                  <span className="size-1.5 rounded-full bg-aka" aria-hidden="true" />
-                  Sedang bertanding
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+            <span
+              className={clsx(
+                'inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-semibold leading-none tracking-[0.06em]',
+                tone.pill,
+              )}
+            >
+              {item.status === 'live' ? (
+                <span className="relative flex size-1.5" aria-hidden="true">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-aka opacity-60" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-aka" />
                 </span>
-                <span className="text-faint" aria-hidden="true">
-                  •
-                </span>
-                <span className="font-semibold text-aka-ink">
-                  sisa {item.remainingMatches} dari {item.totalMatches} match
-                </span>
-              </>
-            ) : item.allFinished ? (
-              <>
-                <span className="inline-flex items-center gap-1 font-semibold text-jade-ink">
-                  <CheckCircle2 className="size-3" aria-hidden="true" />
-                  Selesai
-                </span>
-                <span className="text-faint" aria-hidden="true">
-                  •
-                </span>
-                <span>{item.totalMatches} match</span>
-              </>
-            ) : (
-              <>
-                <span>{item.discipline === 'kata' ? 'Kata' : 'Kumite'}</span>
-                <span className="text-faint" aria-hidden="true">
-                  •
-                </span>
-                <span>{item.totalMatches} match</span>
-                {item.remainingMatches > 0 && item.remainingMatches < item.totalMatches ? (
-                  <>
-                    <span className="text-faint" aria-hidden="true">
-                      •
-                    </span>
-                    <span className="font-semibold text-gold-ink">
-                      sisa {item.remainingMatches} match
-                    </span>
-                  </>
-                ) : null}
-              </>
-            )}
+              ) : item.status === 'done' ? (
+                <CheckCircle2 className="size-3" aria-hidden="true" />
+              ) : item.status === 'partial' ? (
+                <CircleDot className="size-3" aria-hidden="true" />
+              ) : (
+                <Clock3 className="size-3" aria-hidden="true" />
+              )}
+              {statusLabel}
+            </span>
+            <span className="text-faint" aria-hidden="true">
+              •
+            </span>
+            <span>{item.discipline === 'kata' ? 'Kata' : 'Kumite'}</span>
+            <span className="text-faint" aria-hidden="true">
+              •
+            </span>
+            <span className={clsx(item.status === 'live' && 'font-semibold text-aka-ink')}>
+              {item.status === 'live'
+                ? `sisa ${item.remainingMatches} dari ${item.totalMatches} match`
+                : `${item.totalMatches} match`}
+            </span>
           </div>
         </div>
-        <span className="hidden shrink-0 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted group-open:hidden sm:inline">
+        <span
+          className={clsx(
+            'hidden shrink-0 text-[11px] font-semibold uppercase tracking-[0.06em] group-open:hidden sm:inline',
+            tone.text,
+          )}
+        >
           Lihat urutan
         </span>
         <ChevronDown
-          className="size-4 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180"
+          className={clsx(
+            'size-4 shrink-0 transition-transform duration-150 group-open:rotate-180',
+            tone.text,
+          )}
           aria-hidden="true"
         />
       </summary>
@@ -1786,7 +1837,11 @@ function ScheduleClassDetails({
               'border-l-[3px] px-3 py-2.5',
               match.status === 'live'
                 ? 'border-aka bg-aka-soft'
-                : 'border-line bg-surface-2',
+                : match.status === 'completed' || match.status === 'walkover'
+                  ? 'border-jade bg-jade-soft/60'
+                  : match.status === 'ready'
+                    ? 'border-ao-line bg-ao-soft/45'
+                    : 'border-line bg-surface-2',
             )}
           >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
