@@ -1680,6 +1680,33 @@ function parseLiveState(result: Record<string, unknown> | null): LiveSnapshot | 
   return kind === 'kumite' || kind === 'kata' ? (result as unknown as LiveSnapshot) : null;
 }
 
+/**
+ * Kata has no score before judging starts. A 0 only becomes meaningful once at
+ * least one flag has been awarded (for example the losing side of a 5–0 vote)
+ * or a judge has entered a WKF value.
+ */
+function liveKataJudging(
+  kata: LiveKataState | null,
+  scoreA?: number | null,
+  scoreB?: number | null,
+): boolean {
+  if (kata?.mode === 'flag') {
+    return (
+      (kata.aka?.votes ?? 0) + (kata.ao?.votes ?? 0) > 0 ||
+      (scoreA ?? 0) + (scoreB ?? 0) > 0
+    );
+  }
+  if (kata) {
+    return (
+      (kata.aka?.total ?? 0) > 0 ||
+      (kata.ao?.total ?? 0) > 0 ||
+      (scoreA ?? 0) > 0 ||
+      (scoreB ?? 0) > 0
+    );
+  }
+  return (scoreA ?? 0) > 0 || (scoreB ?? 0) > 0;
+}
+
 function penaltyLabel(type?: string): string {
   return type && type in PENALTY_SHORT ? PENALTY_SHORT[type as PenaltyType] : '–';
 }
@@ -1881,6 +1908,12 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
   const kumite = snapshot?.kind === 'kumite' ? snapshot : null;
   const kata = snapshot?.kind === 'kata' ? snapshot : null;
   const running = kumite ? kumite.running !== false : true;
+  const kataJudged = isKata ? liveKataJudging(kata, match.scoreA, match.scoreB) : false;
+  const kataScore = kataJudged
+    ? kata?.mode === 'flag'
+      ? `${kata?.aka?.votes ?? match.scoreA ?? 0} : ${kata?.ao?.votes ?? match.scoreB ?? 0}`
+      : `${(kata?.aka?.total ?? match.scoreA ?? 0).toFixed(2)} : ${(kata?.ao?.total ?? match.scoreB ?? 0).toFixed(2)}`
+    : '– : –';
   return (
     <article className="card-surface overflow-hidden border-aka-line">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-surface-2 px-3.5 py-2.5 sm:px-4">
@@ -1931,9 +1964,7 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
                 {kata?.mode === 'flag' ? 'Bendera' : 'Kata'}
               </span>
               <span className="whitespace-nowrap font-display text-[20px] font-semibold leading-none tabular-nums text-white sm:text-[28px]">
-                {kata?.mode === 'flag'
-                  ? `${kata?.aka?.votes ?? match.scoreA ?? 0} : ${kata?.ao?.votes ?? match.scoreB ?? 0}`
-                  : `${(kata?.aka?.total ?? match.scoreA ?? 0).toFixed(2)} : ${(kata?.ao?.total ?? match.scoreB ?? 0).toFixed(2)}`}
+                {kataScore}
               </span>
               <span className="text-center text-[11px] font-medium uppercase leading-tight tracking-[0.08em] text-white/50">
                 {kata?.mode === 'flag' ? 'Suara juri' : 'Total nilai'}
@@ -1982,7 +2013,11 @@ function LiveMatchCard({ match }: { match: PublicMatch }) {
           <span className="min-w-0 break-words">
             {isKata
               ? kata?.mode === 'flag'
-                ? `Voting bendera · ${kata?.aka?.votes ?? 0} : ${kata?.ao?.votes ?? 0}`
+                ? `Voting bendera · ${
+                    kataJudged
+                      ? `${kata?.aka?.votes ?? match.scoreA ?? 0} : ${kata?.ao?.votes ?? match.scoreB ?? 0}`
+                      : '– : –'
+                  }`
                 : 'Penilaian juri berlangsung'
               : running
                 ? 'Pertandingan berlangsung'

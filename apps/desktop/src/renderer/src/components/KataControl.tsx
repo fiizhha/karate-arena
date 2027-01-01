@@ -46,6 +46,15 @@ function ScoreField({ value, onCommit }: { value: number; onCommit: (value: numb
   );
 }
 
+function hasKataJudging(state: KataState): boolean {
+  if (state.mode === 'flag') return state.aka.votes + state.ao.votes > 0;
+  return [state.aka, state.ao].some(
+    (side) =>
+      side.total > 0 ||
+      side.scores.some((judge) => judge.technical > 0 || judge.athletic > 0),
+  );
+}
+
 function KataSideCard({
   side,
   match,
@@ -63,6 +72,7 @@ function KataSideCard({
   const athlete = isAka ? match.a : match.b;
   const data = isAka ? state.aka : state.ao;
   const won = state.winner === side;
+  const judged = hasKataJudging(state);
   const judges = Array.from({ length: state.judgesCount }, (_, index) => data.scores[index]);
 
   return (
@@ -104,7 +114,13 @@ function KataSideCard({
                 isAka ? 'text-aka' : 'text-ao',
               )}
             >
-              {state.mode === 'flag' ? data.votes : data.total.toFixed(2)}
+              {state.mode === 'flag'
+                ? judged
+                  ? data.votes
+                  : '–'
+                : judged
+                  ? data.total.toFixed(2)
+                  : '–'}
             </p>
             {won ? (
               <span className="mt-1 inline-flex rounded-full bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-white">

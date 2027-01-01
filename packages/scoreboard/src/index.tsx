@@ -62,6 +62,31 @@ const SIDE_STYLES = {
 } as const;
 
 const PENALTY_SLOTS = ['C1', 'C2', 'C3', 'H', 'S'] as const;
+const SCORE_PLACEHOLDER = '–';
+
+/**
+ * A kata board has no score until the judges actually start scoring. For flag
+ * voting that means at least one flag has been awarded; for WKF at least one
+ * judge has entered a value. A valid 0 (for example the losing side of a 5–0
+ * flag decision) is still shown once judging exists.
+ */
+function hasKataJudging(data: ScoreboardData): boolean {
+  if (data.kind !== 'kata') return true;
+  if (data.kataMode === 'flag') {
+    return (
+      (data.aka?.votes ?? 0) + (data.ao?.votes ?? 0) > 0 ||
+      (data.aka?.score ?? 0) + (data.ao?.score ?? 0) > 0
+    );
+  }
+  return [data.aka, data.ao].some(
+    (athlete) =>
+      (athlete?.total ?? 0) > 0 ||
+      (athlete?.score ?? 0) > 0 ||
+      (athlete?.judges ?? []).some(
+        (judge) => judge.technical > 0 || judge.athletic > 0,
+      ),
+  );
+}
 
 function PenaltyChips({ penalties }: { penalties?: string[] }) {
   const counts = new Map<string, number>();
@@ -69,21 +94,26 @@ function PenaltyChips({ penalties }: { penalties?: string[] }) {
     counts.set(penalty, (counts.get(penalty) ?? 0) + 1);
   }
   return (
-    <div className="grid w-full grid-cols-5 gap-1.5">
+    <div className="grid w-full grid-cols-5 gap-1.5 sm:gap-2">
       {PENALTY_SLOTS.map((label) => {
         const count = counts.get(label) ?? 0;
+        const active = count > 0;
         return (
           <span
             key={label}
             className={clsx(
-              'grid h-[clamp(1.65rem,2.1vw,2.35rem)] w-full place-items-center rounded-lg font-display text-[clamp(0.8rem,1vw,1.05rem)] font-bold leading-none ring-1',
-              count > 0
-                ? 'bg-amber-400/20 text-amber-200 ring-amber-300/40'
-                : 'bg-white/[0.03] text-white/20 ring-white/10',
+              'relative grid h-[clamp(2.75rem,4.1vw,4.5rem)] w-full place-items-center rounded-xl font-display text-[clamp(1.15rem,2.1vw,2.35rem)] font-bold leading-none ring-1',
+              active
+                ? 'bg-amber-400 text-amber-950 ring-amber-200 shadow-[0_0_30px_-6px_rgba(251,191,36,0.7)]'
+                : 'bg-white/[0.035] text-white/25 ring-white/10',
             )}
           >
             {label}
-            {count > 1 ? <span className="ml-0.5 text-[0.68em]">×{count}</span> : null}
+            {count > 1 ? (
+              <span className="absolute right-1 top-1 rounded-md bg-amber-950/20 px-1 font-sans text-[0.43em] font-bold leading-[1.35]">
+                ×{count}
+              </span>
+            ) : null}
           </span>
         );
       })}
@@ -161,6 +191,7 @@ function AthletePanel({
   judgesCount,
   winner,
   leading,
+  judged,
 }: {
   side: ScoreboardSide;
   athlete?: ScoreboardAthlete | null;
@@ -168,9 +199,12 @@ function AthletePanel({
   judgesCount: number;
   winner?: ScoreboardSide | 'draw' | null;
   leading: boolean;
+  judged: boolean;
 }) {
   const styles = SIDE_STYLES[side];
   const won = winner === side;
+  const votes = athlete?.votes ?? 0;
+  const total = athlete?.total ?? 0;
   return (
     <section
       className={clsx(
@@ -215,68 +249,89 @@ function AthletePanel({
 
       {kataMode === 'flag' ? (
         <>
-          <div className="flex min-h-0 flex-1 items-center justify-end">
+          <div className="flex min-h-0 flex-1 items-center justify-center py-2">
             <p
               className={clsx(
                 'font-display text-[clamp(6.5rem,15vw,14rem)] font-bold leading-[0.8] tabular-nums',
                 styles.accent,
               )}
             >
-              {athlete?.votes ?? 0}
+              {judged ? votes : SCORE_PLACEHOLDER}
             </p>
           </div>
-          <div className="flex items-end justify-between gap-3">
-            <p className="pb-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+          <div className="mt-auto">
+            <p className="mb-2 text-center text-[clamp(0.65rem,0.9vw,0.85rem)] font-semibold uppercase tracking-[0.24em] text-white/45">
               Perolehan bendera
             </p>
             <div
-              className="flex shrink-0 items-center gap-1.5"
+              className="grid w-full gap-1.5 sm:gap-2"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(1, judgesCount)}, minmax(0, 1fr))`,
+              }}
               role="img"
-              aria-label={`${athlete?.votes ?? 0} dari ${judgesCount} bendera`}
+              aria-label={
+                judged
+                  ? `${votes} dari ${judgesCount} bendera`
+                  : `Belum ada penilaian dari ${judgesCount} bendera`
+              }
             >
-              {Array.from({ length: judgesCount }, (_, index) => (
-                <FlagMark
-                  key={index}
-                  filled={index < (athlete?.votes ?? 0)}
-                  className={clsx(
-                    'size-[clamp(1.6rem,2.8vw,2.6rem)] shrink-0',
-                    index < (athlete?.votes ?? 0) ? styles.accent : 'text-white/20',
-                  )}
-                />
-              ))}
+              {Array.from({ length: judgesCount }, (_, index) => {
+                const filled = index < votes;
+                return (
+                  <span
+                    key={index}
+                    className={clsx(
+                      'grid h-[clamp(3.8rem,6.8vw,7rem)] w-full place-items-center rounded-xl ring-1',
+                      filled
+                        ? side === 'aka'
+                          ? 'bg-red-500/15 ring-red-400/35'
+                          : 'bg-blue-500/15 ring-blue-400/35'
+                        : 'bg-white/[0.035] ring-white/10',
+                    )}
+                  >
+                    <FlagMark
+                      filled={filled}
+                      className={clsx(
+                        'size-[clamp(2.35rem,4.5vw,4.75rem)] shrink-0',
+                        filled ? styles.accent : 'text-white/20',
+                      )}
+                    />
+                  </span>
+                );
+              })}
             </div>
           </div>
         </>
       ) : kataMode === 'wkf' ? (
         <>
-          <div className="flex min-h-0 flex-1 items-center justify-end">
+          <div className="flex min-h-0 flex-1 items-center justify-center py-2">
             <p
               className={clsx(
-                'font-display text-[clamp(5rem,12vw,12rem)] font-bold leading-[0.8] tabular-nums',
+                'font-display text-[clamp(5.5rem,13vw,13rem)] font-bold leading-[0.8] tabular-nums',
                 styles.accent,
               )}
             >
-              {(athlete?.total ?? 0).toFixed(2)}
+              {judged ? total.toFixed(2) : SCORE_PLACEHOLDER}
             </p>
           </div>
-          <p className="pb-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+          <p className="mb-1.5 text-center text-[clamp(0.65rem,0.9vw,0.85rem)] font-semibold uppercase tracking-[0.24em] text-white/45">
             Total penilaian
           </p>
           <JudgeGrid judges={athlete?.judges} judgesCount={judgesCount} tone={side} />
         </>
       ) : (
         <>
-          <div className="flex min-h-0 flex-1 items-center justify-end">
-            <div className="relative">
+          <div className="flex min-h-0 flex-1 items-center justify-center py-2">
+            <div className="relative inline-flex items-center justify-center">
               {athlete?.senshu ? (
                 <span
                   aria-label="Senshu"
-                  className="absolute -left-6 top-1 size-0 border-x-[11px] border-b-[18px] border-x-transparent border-b-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.5)]"
+                  className="absolute right-full top-1 mr-2 size-0 border-x-[clamp(0.55rem,0.95vw,1rem)] border-b-[clamp(0.95rem,1.7vw,1.8rem)] border-x-transparent border-b-amber-300 drop-shadow-[0_0_8px_rgba(252,211,77,0.55)] sm:mr-3"
                 />
               ) : null}
               <p
                 className={clsx(
-                  'font-display text-[clamp(7.5rem,17vw,16rem)] font-bold leading-[0.8] tabular-nums',
+                  'font-display text-[clamp(6.5rem,15.5vw,15rem)] font-bold leading-[0.8] tabular-nums',
                   styles.accent,
                 )}
               >
@@ -284,11 +339,11 @@ function AthletePanel({
               </p>
             </div>
           </div>
-          <div className="flex items-end justify-between gap-3 pb-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/40">
+          <div className="mb-2 flex items-end justify-between gap-3">
+            <p className="text-[clamp(0.65rem,0.9vw,0.85rem)] font-semibold uppercase tracking-[0.24em] text-white/45">
               Penalti
             </p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/30">
+            <p className="text-[clamp(0.6rem,0.8vw,0.75rem)] font-semibold uppercase tracking-[0.18em] text-white/30">
               Video review · {athlete?.vrUsed ?? 0}
             </p>
           </div>
@@ -325,8 +380,11 @@ function WinnerOverlay({ data, winner }: { data: ScoreboardData; winner: Scorebo
   const side = winner === 'draw' ? null : winner;
   const athlete = side === 'aka' ? data.aka : side === 'ao' ? data.ao : null;
   const flagKata = data.kind === 'kata' && data.kataMode === 'flag';
-  const displayScore = (candidate?: ScoreboardAthlete | null) =>
-    flagKata ? candidate?.votes ?? 0 : candidate?.score ?? 0;
+  const kataUnjudged = data.kind === 'kata' && !hasKataJudging(data);
+  const displayScore = (candidate?: ScoreboardAthlete | null) => {
+    if (kataUnjudged) return SCORE_PLACEHOLDER;
+    return flagKata ? candidate?.votes ?? 0 : candidate?.score ?? 0;
+  };
   const accent = side === 'aka' ? 'text-red-300' : side === 'ao' ? 'text-blue-300' : 'text-white/70';
   const accentRing =
     side === 'aka'
@@ -421,6 +479,7 @@ export function Scoreboard({ data }: { data: ScoreboardData }) {
   const critical = isKumite && clock <= 30_000 && data.status !== 'ended';
   const timeUp = isKumite && clock <= 0 && data.status !== 'ended';
   const winner = data.status === 'ended' ? data.winner : null;
+  const kataJudged = hasKataJudging(data);
   const akaLeading = (data.aka?.score ?? 0) > (data.ao?.score ?? 0);
   const aoLeading = (data.ao?.score ?? 0) > (data.aka?.score ?? 0);
 
@@ -514,6 +573,7 @@ export function Scoreboard({ data }: { data: ScoreboardData }) {
             judgesCount={judgesCount}
             winner={winner}
             leading={akaLeading || !aoLeading}
+            judged={kataJudged}
           />
 
           <section className="flex min-w-0 flex-col items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center">
@@ -635,6 +695,7 @@ export function Scoreboard({ data }: { data: ScoreboardData }) {
             judgesCount={judgesCount}
             winner={winner}
             leading={aoLeading || !akaLeading}
+            judged={kataJudged}
           />
         </main>
       )}
