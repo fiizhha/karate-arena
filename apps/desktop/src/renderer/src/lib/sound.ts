@@ -1,22 +1,36 @@
-import finishMatchAudio from '../assets/finish-match.mp3?inline';
+import atoshiAudio from '../assets/atoshi.mp3?inline';
+import timeUpAudio from '../assets/time-up.mp3?inline';
 
 /**
- * Kumite cue set. The final-15-seconds warning and the time-up cue use the
- * bundled finish-match recording; Web Audio lets time-up replay it twice at a
- * faster tempo with no gap. Timer cues are scheduled on the AudioContext clock
- * against epoch timestamps so they start on the exact clock tick rather than
- * waiting for the next React render. The AudioContext is created lazily so the
- * renderer starts without touching the audio device.
+ * Kumite cue set. The final-15-seconds warning uses the bundled atoshi clip;
+ * time-up replays the bundled time-up clip twice back-to-back with no gap.
+ * Timer cues are scheduled on the AudioContext clock against epoch timestamps
+ * so they start on the exact clock tick rather than waiting for the next React
+ * render. The AudioContext is created lazily so the renderer starts without
+ * touching the audio device.
  */
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
-let samplePromise: Promise<AudioBuffer | null> | null = null;
-let sampleBuffer: AudioBuffer | null = null;
 
-const TIME_UP_PLAYBACK_RATE = 1.3;
+const TIME_UP_REPEATS = 2;
 const NOW_START_LEAD_SEC = 0.01;
 
 type KumiteCueKind = 'atoshi' | 'timeup';
+
+const CUE_AUDIO: Record<KumiteCueKind, string> = {
+  atoshi: atoshiAudio,
+  timeup: timeUpAudio,
+};
+
+const cueBuffers: Record<KumiteCueKind, AudioBuffer | null> = {
+  atoshi: null,
+  timeup: null,
+};
+
+const cuePromises: Record<KumiteCueKind, Promise<AudioBuffer | null> | null> = {
+  atoshi: null,
+  timeup: null,
+};
 
 export interface KumiteCueSchedule {
   /** Epoch milliseconds (Date.now) for the 15-second warning. */
@@ -57,25 +71,28 @@ function ensureRunning(ctx: AudioContext): Promise<void> {
     : Promise.resolve();
 }
 
-function loadFinishMatch(ctx: AudioContext): Promise<AudioBuffer | null> {
-  if (sampleBuffer) return Promise.resolve(sampleBuffer);
-  if (samplePromise) return samplePromise;
-  samplePromise = fetch(finishMatchAudio)
+function loadCue(ctx: AudioContext, kind: KumiteCueKind): Promise<AudioBuffer | null> {
+  const cached = cueBuffers[kind];
+  if (cached) return Promise.resolve(cached);
+  const pending = cuePromises[kind];
+  if (pending) return pending;
+  const promise = fetch(CUE_AUDIO[kind])
     .then((response) => {
       if (!response.ok) throw new Error(`Audio request failed: ${response.status}`);
       return response.arrayBuffer();
     })
     .then((data) => ctx.decodeAudioData(data))
     .then((buffer) => {
-      sampleBuffer = buffer;
+      cueBuffers[kind] = buffer;
       return buffer;
     })
     .catch(() => {
       // Allow a later cue to retry loading instead of caching the failure.
-      samplePromise = null;
+      cuePromises[kind] = null;
       return null;
     });
-  return samplePromise;
+  cuePromises[kind] = promise;
+  return promise;
 }
 
 /** Call from a click/tap handler so later timer cues are allowed to play. */
@@ -83,7 +100,8 @@ export function unlockAudio(): void {
   const ctx = audioContext();
   if (!ctx) return;
   void ensureRunning(ctx);
-  void loadFinishMatch(ctx);
+  void loadCue(ctx, 'atoshi');
+  void loadCue(ctx, 'timeup');
 }
 
 function playToneNode(
@@ -126,12 +144,10 @@ function playBufferNode(
   ctx: AudioContext,
   buffer: AudioBuffer,
   when: number,
-  playbackRate: number,
 ): ScheduledVoice | null {
   if (!master) return null;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
-  source.playbackRate.setValueAtTime(playbackRate, when);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.9, when);
   source.connect(gain);
@@ -179,17 +195,18 @@ function startBufferCue(
   start: number,
   tracked: boolean,
 ): void {
-  const play = (when: number, rate: number) => {
-    const voice = playBufferNode(ctx, buffer, when, rate);
+  const play = (when: number) => {
+    const voice = playBufferNode(ctx, buffer, when);
     if (voice && tracked) registerTimerCue(voice);
   };
   if (kind === 'atoshi') {
-    play(start, 1);
+    play(start);
     return;
   }
-  const clipDuration = buffer.duration / TIME_UP_PLAYBACK_RATE;
-  play(start, TIME_UP_PLAYBACK_RATE);
-  play(start + clipDuration, TIME_UP_PLAYBACK_RATE);
+  const clipDuration = buffer.duration;
+  for (let index = 0; index < TIME_UP_REPEATS; index += 1) {
+    play(start + index * clipDuration);
+  }
 }
 
 function startFallbackCue(
@@ -242,14 +259,19 @@ export function scheduleKumiteCues(schedule: KumiteCueSchedule): void {
 
   const ctx = audioContext();
   if (!ctx) return;
+  const atoshiLoad =
+    schedule.atoshiAt != null ? loadCue(ctx, 'atoshi') : Promise.resolve(null);
+  const timeUpLoad =
+    schedule.timeUpAt != null ? loadCue(ctx, 'timeup') : Promise.resolve(null);
   void ensureRunning(ctx)
-    .then(() => loadFinishMatch(ctx))
-    .then((buffer) => {
+    .then(() => Promise.all([atoshiLoad, timeUpLoad]))
+    .then(([atoshiBuffer, timeUpBuffer]) => {
       if (version !== timerCueVersion || ctx.state !== 'running') return;
       const nowCtx = ctx.currentTime;
       const nowWall = Date.now();
       for (const cue of cues) {
         const start = Math.max(nowCtx, nowCtx + (cue.targetWall - nowWall) / 1000);
+        const buffer = cue.kind === 'atoshi' ? atoshiBuffer : timeUpBuffer;
         if (buffer) startBufferCue(ctx, buffer, cue.kind, start, true);
         else startFallbackCue(ctx, cue.kind, start, true);
       }
@@ -260,7 +282,7 @@ function playNow(kind: KumiteCueKind): void {
   const ctx = audioContext();
   if (!ctx) return;
   void ensureRunning(ctx)
-    .then(() => loadFinishMatch(ctx))
+    .then(() => loadCue(ctx, kind))
     .then((buffer) => {
       if (ctx.state !== 'running') return;
       const start = ctx.currentTime + NOW_START_LEAD_SEC;
@@ -274,7 +296,7 @@ export function playAtoshiCue(): void {
   playNow('atoshi');
 }
 
-/** Time up preview / immediate cue: two gapless replays at a faster tempo. */
+/** Time up preview / immediate cue: two gapless replays of the time-up clip. */
 export function playTimeUpCue(): void {
   playNow('timeup');
 }
